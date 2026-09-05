@@ -20,7 +20,6 @@ export default function DashboardPage() {
 
   useEffect(() => {
     async function loadUserData() {
-      // 1. Session prüfen
       const { data: { session } } = await supabase.auth.getSession();
 
       if (!session) {
@@ -28,8 +27,7 @@ export default function DashboardPage() {
         return;
       }
 
-      // 2. Profil aus DB laden
-      const { data, error } = await supabase
+      const { data } = await supabase
         .from("profiles")
         .select("username")
         .eq("id", session.user.id)
@@ -38,7 +36,6 @@ export default function DashboardPage() {
       if (data) {
         setProfile(data);
       } else {
-        // Fallback, falls Metadaten existieren
         setProfile({
           username: session.user.user_metadata?.username || "Spieler",
         });
@@ -60,7 +57,7 @@ export default function DashboardPage() {
       <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center font-sans">
         <div className="flex flex-col items-center gap-3">
           <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-xs text-slate-400 uppercase tracking-widest font-mono">Lade AeroDart Dashboard...</p>
+          <p className="text-xs text-slate-400 uppercase tracking-widest font-mono">Lade AeroDart...</p>
         </div>
       </div>
     );
@@ -71,18 +68,23 @@ export default function DashboardPage() {
       {/* Top Navigation */}
       <header className="border-b border-slate-800/80 bg-slate-900/50 backdrop-blur-md sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <img src="/logo.png" alt="AeroDart Logo" className="h-8 w-auto object-contain" />
-            <span className="font-black tracking-widest text-lg text-white">AERODART</span>
+          
+          {/* Nur das Logo */}
+          <div className="flex items-center cursor-pointer" onClick={() => router.push("/dashboard")}>
+            <img src="/logo.png" alt="AeroDart Logo" className="h-9 w-auto object-contain" />
           </div>
 
           <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2 bg-slate-900 border border-slate-800 rounded-full px-3 py-1.5">
+            {/* Klickbarer Nutzername führt zum Profil */}
+            <button
+              onClick={() => router.push("/dashboard/profile")}
+              className="flex items-center gap-2 bg-slate-900 border border-slate-800 hover:border-emerald-500/50 rounded-full px-3.5 py-1.5 transition-all group"
+            >
               <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="text-xs font-mono font-medium text-slate-200">
+              <span className="text-xs font-mono font-medium text-slate-200 group-hover:text-emerald-400 transition-colors">
                 @{profile?.username}
               </span>
-            </div>
+            </button>
 
             <button
               onClick={handleLogout}
@@ -97,17 +99,14 @@ export default function DashboardPage() {
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         
-        {/* Banner / Schnellstart */}
+        {/* Banner */}
         <section className="relative overflow-hidden bg-gradient-to-r from-slate-900 via-slate-900/90 to-emerald-950/40 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-2xl">
           <div className="relative z-10 max-w-2xl space-y-4">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-mono">
-              Pro-Tour Ready
-            </div>
             <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-white">
               WILLKOMMEN ZURÜCK, <span className="text-emerald-400 uppercase">@{profile?.username}</span>!
             </h1>
             <p className="text-sm text-slate-400 leading-relaxed">
-              Starte ein lokales Spiel am Board, fordere Online-Gegner heraus oder analysiere deine Performance in den Echtzeit-Statistiken.
+              Starte ein lokales Spiel am Board, fordere Online-Gegner heraus oder analysiere deine Performance.
             </p>
             
             <div className="pt-2 flex flex-wrap gap-4">
@@ -154,12 +153,12 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        {/* Platzhalter für Match-Historie & Freundesliste */}
+        {/* Match-Historie & Freundesliste */}
         <div className="grid md:grid-cols-3 gap-8">
           <div className="md:col-span-2 bg-slate-900/40 border border-slate-800/80 rounded-2xl p-6">
             <h3 className="text-sm font-bold uppercase tracking-wider text-slate-300 mb-4">Letzte Matches</h3>
             <div className="text-center py-12 border border-dashed border-slate-800 rounded-xl">
-              <p className="text-xs text-slate-500">Noch keine Spiele absolviert. Starte dein erstes Match!</p>
+              <p className="text-xs text-slate-500">Noch keine Spiele absolviert.</p>
             </div>
           </div>
 
