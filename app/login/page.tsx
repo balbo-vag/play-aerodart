@@ -22,7 +22,7 @@ export default function LoginPage() {
       localStorage.setItem("aerodart_key", JSON.stringify(result.session));
       router.push("/dashboard");
     } else {
-      setError(result.message || "Benutzername oder Passwort falsch.");
+      setError(result.message || "Anmeldung fehlgeschlagen.");
       setLoading(false);
     }
   };
@@ -145,6 +145,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     borderRadius: "12px",
     fontSize: "12px",
     marginBottom: "20px",
+    wordBreak: "break-word",
   },
   form: {
     display: "flex",
