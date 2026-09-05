@@ -18,18 +18,22 @@ export default function LoginPage() {
     setLoading(false);
 
     if (result.success) {
-      // Erfolgreich eingeloggt!
       alert(`Willkommen zurück, ${result.session?.username}!`);
-      // Hier kannst du weiterleiten, z. B. router.push("/dashboard")
     } else {
-      setError(result.message || "Anmeldung fehlgeschlagen");
+      setError(result.message || "Anmeldung fehlgeschlagen.");
     }
   }
 
   return (
+    // Nutze hier exakt deine ursprüngliche Form und JSX-Struktur
     <form onSubmit={handleSubmit}>
-      {error && <div className="error-box">{error}</div>}
+      {error && (
+        <div className="error-box">
+          {error}
+        </div>
+      )}
       
+      {/* Passe die Inputs mit deinen ursprünglichen CSS-Klassen an */}
       <input 
         type="text" 
         name="username" 
