@@ -2,10 +2,11 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { authenticateKey } from "@/lib/keyauth";
+import { authenticateUser } from "@/lib/keyauth";
 
 export default function LoginPage() {
-  const [licenseKey, setLicenseKey] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const router = useRouter();
@@ -15,13 +16,13 @@ export default function LoginPage() {
     setLoading(true);
     setError("");
 
-    const result = await authenticateKey(licenseKey);
+    const result = await authenticateUser(username, password);
 
     if (result.success && result.session) {
       localStorage.setItem("aerodart_key", JSON.stringify(result.session));
       router.push("/dashboard");
     } else {
-      setError(result.message || "Anmeldung fehlgeschlagen.");
+      setError(result.message || "Benutzername oder Passwort falsch.");
       setLoading(false);
     }
   };
@@ -41,26 +42,38 @@ export default function LoginPage() {
 
         <form onSubmit={handleLogin} style={styles.form}>
           <div>
-            <label style={styles.label}>Lizenzschlüssel (KeyAuth)</label>
+            <label style={styles.label}>Benutzername</label>
             <input
               type="text"
               required
-              placeholder="AERO-XXXX-XXXX-XXXX"
-              value={licenseKey}
-              onChange={(e) => setLicenseKey(e.target.value)}
+              placeholder="Dein Spielername"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              style={styles.input}
+            />
+          </div>
+
+          <div>
+            <label style={styles.label}>Passwort</label>
+            <input
+              type="password"
+              required
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
               style={styles.input}
             />
           </div>
 
           <button type="submit" disabled={loading} style={styles.button}>
-            {loading ? "Verifiziere Key..." : "Zugang Verifizieren"}
+            {loading ? "Verifiziere Daten..." : "Anmelden & Spielen"}
           </button>
         </form>
 
         <div style={styles.footer}>
-          Noch keinen Lizenzschlüssel?{" "}
+          Noch keinen Account?{" "}
           <a href="https://aerodart.de" style={styles.link}>
-            Auf aerodart.de erwerben
+            Auf aerodart.de registrieren
           </a>
         </div>
       </div>
@@ -95,7 +108,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     borderRadius: "24px",
     padding: "40px",
     width: "90%",
-    maxWidth: "420px",
+    maxWidth: "400px",
     boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.7)",
     backdropFilter: "blur(16px)",
     textAlign: "center",
@@ -106,7 +119,7 @@ const styles: { [key: string]: React.CSSProperties } = {
   logo: {
     height: "44px",
     width: "auto",
-    marginBottom: "14px",
+    marginBottom: "12px",
     objectFit: "contain",
   },
   title: {
@@ -114,7 +127,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     fontWeight: "bold",
     letterSpacing: "3px",
     color: "#ffffff",
-    margin: "0 0 6px 0",
+    margin: "0 0 4px 0",
   },
   subtitle: {
     fontSize: "11px",
@@ -136,30 +149,28 @@ const styles: { [key: string]: React.CSSProperties } = {
   form: {
     display: "flex",
     flexDirection: "column",
-    gap: "20px",
+    gap: "18px",
     textAlign: "left",
   },
   label: {
     display: "block",
-    fontSize: "11px",
+    fontSize: "10px",
     textTransform: "uppercase",
     letterSpacing: "1px",
     color: "#94a3b8",
     fontWeight: 600,
-    marginBottom: "8px",
+    marginBottom: "6px",
   },
   input: {
     backgroundColor: "#020617",
     border: "1px solid #334155",
     borderRadius: "12px",
     color: "#ffffff",
-    padding: "14px",
+    padding: "12px 14px",
     fontSize: "13px",
-    textAlign: "center",
-    letterSpacing: "2px",
-    fontFamily: "monospace",
     width: "100%",
     outline: "none",
+    boxSizing: "border-box",
   },
   button: {
     backgroundColor: "#10b981",
@@ -173,6 +184,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     borderRadius: "12px",
     cursor: "pointer",
     width: "100%",
+    marginTop: "8px",
     boxShadow: "0 10px 15px -3px rgba(16, 185, 129, 0.2)",
   },
   footer: {
