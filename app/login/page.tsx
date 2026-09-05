@@ -1,7 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { loginUser } from "@/app/actions/auth";
+
+const KEYAUTH_CONFIG = {
+  name: "Aerodart",
+  ownerid: "6CJAFz0jP8", // Hier deine Owner ID aus KeyAuth eintragen
+  secret: "0a66de06c92d4c362466e23dfe8fe4296d81ca544e259b8f89636a9e8a79818d", // Hier dein Secret aus KeyAuth eintragen
+  version: "1.0",
+};
 
 export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
@@ -13,14 +19,60 @@ export default function LoginPage() {
     setLoading(true);
 
     const formData = new FormData(event.currentTarget);
-    const result = await loginUser(formData);
+    const username = formData.get("username") as string;
+    const password = formData.get("password") as string;
 
-    setLoading(false);
+    try {
+      const dummyHwid = "WEB-" + Math.floor(Math.random() * 1000000);
 
-    if (result.success) {
-      alert(`Willkommen zurück, ${result.session?.username}!`);
-    } else {
-      setError(result.message || "Anmeldung fehlgeschlagen.");
+      // 1. Init über den internen Next.js Rewrite
+      const initRes = await fetch("/keyauth-api", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          type: "init",
+          name: KEYAUTH_CONFIG.name,
+          ownerid: KEYAUTH_CONFIG.ownerid,
+          secret: KEYAUTH_CONFIG.secret,
+          version: KEYAUTH_CONFIG.version,
+        }),
+      });
+
+      const initData = await initRes.json();
+
+      if (!initData.success) {
+        setLoading(false);
+        setError(`Init-Fehler: ${initData.message}`);
+        return;
+      }
+
+      // 2. Login über den internen Next.js Rewrite
+      const loginRes = await fetch("/keyauth-api", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          type: "login",
+          username: username,
+          pass: password,
+          hwid: dummyHwid,
+          sessionid: initData.sessionid,
+          name: KEYAUTH_CONFIG.name,
+          ownerid: KEYAUTH_CONFIG.ownerid,
+        }),
+      });
+
+      const loginData = await loginRes.json();
+
+      setLoading(false);
+
+      if (loginData.success) {
+        alert(`Willkommen zurück, ${loginData.info?.username || username}!`);
+      } else {
+        setError(loginData.message || "Anmeldung fehlgeschlagen.");
+      }
+    } catch (err: any) {
+      setLoading(false);
+      setError(`Netzwerk-Fehler: ${err?.message || "Verbindung fehlgeschlagen"}`);
     }
   }
 
@@ -45,7 +97,6 @@ export default function LoginPage() {
         boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.5)",
         textAlign: "center"
       }}>
-        {/* Header */}
         <div style={{ marginBottom: "24px" }}>
           <h1 style={{ fontSize: "24px", fontWeight: "900", fontStyle: "italic", letterSpacing: "2px", margin: 0 }}>
             AERODART
@@ -55,7 +106,6 @@ export default function LoginPage() {
           </p>
         </div>
 
-        {/* Error Message */}
         {error && (
           <div style={{
             marginBottom: "20px",
@@ -71,7 +121,6 @@ export default function LoginPage() {
           </div>
         )}
 
-        {/* Form */}
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
           <div style={{ textAlign: "left" }}>
             <label style={{ display: "block", fontSize: "10px", fontWeight: "700", color: "#9CA3AF", letterSpacing: "1px", marginBottom: "6px", textTransform: "uppercase" }}>
@@ -142,7 +191,6 @@ export default function LoginPage() {
           </button>
         </form>
 
-        {/* Footer */}
         <p style={{ marginTop: "24px", fontSize: "12px", color: "#6B7280", margin: "24px 0 0 0" }}>
           Noch keinen Account?{" "}
           <a href="https://aerodart.de" style={{ color: "#D1D5DB", textDecoration: "underline" }}>
