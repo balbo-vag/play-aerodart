@@ -25,28 +25,14 @@ interface Friendship {
 export default function DashboardPage() {
   const [myProfile, setMyProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
-  const router = useRouter();
-
-  // Modals & Sliders
   const [showFriendsModal, setShowFriendsModal] = useState(false);
-  const [showNewGameModal, setShowNewGameModal] = useState(false);
-
-  // Friends System States
   const [activeFriendTab, setActiveFriendTab] = useState<"list" | "requests" | "search">("list");
   const [friends, setFriends] = useState<Friendship[]>([]);
   const [pendingRequests, setPendingRequests] = useState<Friendship[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<Profile[]>([]);
 
-  // Match Configuration States
-  const [selectedMode, setSelectedMode] = useState<"X01" | "BOBS_27" | "CRICKET" | "AROUND_THE_CLOCK">("X01");
-  const [x01Score, setX01Score] = useState<301 | 501 | 701>(501);
-  const [inRule, setInRule] = useState<"straight" | "double" | "master">("straight");
-  const [outRule, setOutRule] = useState<"straight" | "double" | "master">("double");
-  const [setsToWin, setSetsToWin] = useState(1);
-  const [legsToWin, setLegsToWin] = useState(3);
-  const [opponentType, setOpponentType] = useState<"local" | "bot" | "friend">("bot");
-  const [botLevel, setBotLevel] = useState<"easy" | "medium" | "hard" | "pro">("medium");
+  const router = useRouter();
 
   useEffect(() => {
     async function loadUserData() {
@@ -59,12 +45,11 @@ export default function DashboardPage() {
       const userId = session.user.id;
       const { data } = await supabase.from("profiles").select("id, username").eq("id", userId).single();
 
-      const currentProfile = {
+      setMyProfile({
         id: userId,
         username: data?.username || session.user.user_metadata?.username || "Spieler",
-      };
+      });
 
-      setMyProfile(currentProfile);
       await fetchFriendships(userId);
       setLoading(false);
     }
@@ -134,23 +119,6 @@ export default function DashboardPage() {
     if (myProfile) fetchFriendships(myProfile.id);
   };
 
-  const startMatch = () => {
-    const gameConfig = {
-      mode: selectedMode,
-      x01Score,
-      inRule,
-      outRule,
-      setsToWin,
-      legsToWin,
-      opponentType,
-      botLevel,
-    };
-    
-    // Konfiguration im LocalStorage speichern & zum Scorer navigieren
-    localStorage.setItem("aerodart_active_match", JSON.stringify(gameConfig));
-    router.push("/dashboard/game");
-  };
-
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center font-sans">
@@ -161,7 +129,6 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans flex flex-col">
-      {/* Navigation */}
       <header className="border-b border-slate-800/80 bg-slate-900/50 backdrop-blur-md sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center cursor-pointer" onClick={() => router.push("/dashboard")}>
@@ -169,7 +136,6 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            {/* Freundesliste-Button */}
             <button
               onClick={() => setShowFriendsModal(true)}
               className="relative p-2.5 bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-full transition-all"
@@ -183,7 +149,6 @@ export default function DashboardPage() {
               )}
             </button>
 
-            {/* Profil-Button */}
             <button
               onClick={() => router.push("/dashboard/profile")}
               className="flex items-center gap-2 bg-slate-900 border border-slate-800 hover:border-emerald-500/50 rounded-full px-3.5 py-1.5 transition-all group"
@@ -197,7 +162,6 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         <section className="relative overflow-hidden bg-gradient-to-r from-slate-900 via-slate-900/90 to-emerald-950/40 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-2xl">
           <div className="relative z-10 max-w-2xl space-y-4">
@@ -205,12 +169,12 @@ export default function DashboardPage() {
               WILLKOMMEN ZURÜCK, <span className="text-emerald-400 uppercase">@{myProfile?.username}</span>!
             </h1>
             <p className="text-sm text-slate-400 leading-relaxed">
-              Starte ein lokales Spiel am Board, spiele gegen Trainings-Bots oder verwalte deine Matches.
+              Wähle aus über 8 verschiedenen Spielmodi, passe die Regeln nach deinen Wünschen an und leg los.
             </p>
 
             <div className="pt-2 flex flex-wrap gap-4">
               <button
-                onClick={() => setShowNewGameModal(true)}
+                onClick={() => router.push("/dashboard/new-game")}
                 className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-6 py-3.5 rounded-xl transition-all text-sm uppercase tracking-wider shadow-lg shadow-emerald-500/20 active:scale-95"
               >
                 🎯 Neues Spiel Starten
@@ -219,7 +183,6 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        {/* Stats Grid */}
         <section className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 backdrop-blur-sm">
             <p className="text-xs text-slate-400 uppercase font-medium tracking-wider">3-Dart Average</p>
@@ -240,7 +203,7 @@ export default function DashboardPage() {
         </section>
       </main>
 
-      {/* MODAL: FREUNDESLISTE */}
+      {/* Friends Modal */}
       {showFriendsModal && (
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-6">
@@ -319,175 +282,6 @@ export default function DashboardPage() {
                 </div>
               </div>
             )}
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: NEUES SPIEL STARTEN */}
-      {showNewGameModal && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-2xl w-full p-6 md:p-8 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center pb-4 border-b border-slate-800">
-              <h2 className="text-xl font-bold text-white uppercase tracking-wider">Neues Match Konfigurieren</h2>
-              <button onClick={() => setShowNewGameModal(false)} className="text-slate-400 hover:text-white">✕</button>
-            </div>
-
-            {/* 1. Spielmodus */}
-            <div className="space-y-2">
-              <label className="text-xs uppercase tracking-wider text-slate-400 font-medium">Spielmodus</label>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                {[
-                  { id: "X01", label: "X01 Klassisch" },
-                  { id: "BOBS_27", label: "Bob's 27" },
-                  { id: "CRICKET", label: "Cricket" },
-                  { id: "AROUND_THE_CLOCK", label: "Around The Clock" },
-                ].map((mode) => (
-                  <button
-                    key={mode.id}
-                    onClick={() => setSelectedMode(mode.id as any)}
-                    className={`p-3 rounded-xl border text-xs font-bold transition-all ${
-                      selectedMode === mode.id
-                        ? "bg-emerald-500 border-emerald-400 text-slate-950"
-                        : "bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700"
-                    }`}
-                  >
-                    {mode.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Optionale Regeln für X01 */}
-            {selectedMode === "X01" && (
-              <div className="space-y-4 pt-2 border-t border-slate-800/80">
-                {/* Startpunkte */}
-                <div className="space-y-2">
-                  <label className="text-xs uppercase tracking-wider text-slate-400 font-medium">Startpunkte</label>
-                  <div className="flex gap-2">
-                    {[301, 501, 701].map((pts) => (
-                      <button
-                        key={pts}
-                        onClick={() => setX01Score(pts as any)}
-                        className={`flex-1 py-2 rounded-xl border text-xs font-mono font-bold transition-all ${
-                          x01Score === pts ? "bg-emerald-500/10 border-emerald-500 text-emerald-400" : "bg-slate-950 border-slate-800 text-slate-400"
-                        }`}
-                      >
-                        {pts}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* In / Out Mode */}
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <label className="text-xs uppercase tracking-wider text-slate-400 font-medium">In Mode</label>
-                    <select
-                      value={inRule}
-                      onChange={(e) => setInRule(e.target.value as any)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
-                    >
-                      <option value="straight">Straight In</option>
-                      <option value="double">Double In</option>
-                      <option value="master">Master In</option>
-                    </select>
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-xs uppercase tracking-wider text-slate-400 font-medium">Out Mode</label>
-                    <select
-                      value={outRule}
-                      onChange={(e) => setOutRule(e.target.value as any)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
-                    >
-                      <option value="double">Double Out</option>
-                      <option value="straight">Straight Out</option>
-                      <option value="master">Master Out</option>
-                    </select>
-                  </div>
-                </div>
-
-                {/* Legs & Sets */}
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <label className="text-xs uppercase tracking-wider text-slate-400 font-medium">First to Legs</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={20}
-                      value={legsToWin}
-                      onChange={(e) => setLegsToWin(parseInt(e.target.value) || 1)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-xs uppercase tracking-wider text-slate-400 font-medium">First to Sets</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={10}
-                      value={setsToWin}
-                      onChange={(e) => setSetsToWin(parseInt(e.target.value) || 1)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none"
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Gegner Auswahl */}
-            <div className="space-y-2 pt-2 border-t border-slate-800/80">
-              <label className="text-xs uppercase tracking-wider text-slate-400 font-medium">Gegner</label>
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  { id: "bot", label: "🤖 Bot / KI" },
-                  { id: "local", label: "🎯 Lokal (Passing)" },
-                  { id: "friend", label: "👥 Freund Online" },
-                ].map((op) => (
-                  <button
-                    key={op.id}
-                    onClick={() => setOpponentType(op.id as any)}
-                    className={`p-2.5 rounded-xl border text-xs font-bold transition-all ${
-                      opponentType === op.id ? "bg-emerald-500/10 border-emerald-500 text-emerald-400" : "bg-slate-950 border-slate-800 text-slate-400"
-                    }`}
-                  >
-                    {op.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* Bot Stärke */}
-              {opponentType === "bot" && (
-                <div className="pt-2 space-y-2">
-                  <label className="text-xs uppercase tracking-wider text-slate-400 font-medium">Bot Stärke</label>
-                  <div className="grid grid-cols-4 gap-2">
-                    {[
-                      { id: "easy", label: "Anfänger (~35 Avg)" },
-                      { id: "medium", label: "Fortgeschritten (~55 Avg)" },
-                      { id: "hard", label: "Pro (~75 Avg)" },
-                      { id: "pro", label: "Meister (~95 Avg)" },
-                    ].map((lvl) => (
-                      <button
-                        key={lvl.id}
-                        onClick={() => setBotLevel(lvl.id as any)}
-                        className={`p-2 rounded-xl border text-[11px] font-bold text-center transition-all ${
-                          botLevel === lvl.id ? "bg-slate-800 border-emerald-500 text-white" : "bg-slate-950 border-slate-800 text-slate-500"
-                        }`}
-                      >
-                        {lvl.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Match Start Button */}
-            <button
-              onClick={startMatch}
-              className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-4 rounded-xl transition-all text-sm uppercase tracking-wider shadow-lg shadow-emerald-500/20 active:scale-98"
-            >
-              🚀 Match Jetzt Starten
-            </button>
           </div>
         </div>
       )}
