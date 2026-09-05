@@ -1,13 +1,13 @@
-import { NextResponse } from "next/server";
+import { NextResponse, NextRequest } from "next/server";
 
 const KEYAUTH_CONFIG = {
   name: "Aerodart",
-  ownerid: "6CJAFz0jP8", // Bitte exakt überprüfen
-  secret: "0a66de06c92d4c362466e23dfe8fe4296d81ca544e259b8f89636a9e8a79818d", // Bitte exakt überprüfen
+  ownerid: "6CJAFz0jP8", // Bitte überprüfen
+  secret: "0a66de06c92d4c362466e23dfe8fe4296d81ca544e259b8f89636a9e8a79818d", // Bitte überprüfen
   version: "1.0",
 };
 
-export async function POST(req) {
+export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const { username, password } = body;
@@ -80,9 +80,9 @@ export async function POST(req) {
         { status: 400 }
       );
     }
-  } catch (error) {
+  } catch (error: any) {
     return NextResponse.json(
-      { success: false, message: `API-Verbindung gescheitert: ${error.message || "Unbekannter Fehler"}` },
+      { success: false, message: `API-Verbindung gescheitert: ${error?.message || "Unbekannter Fehler"}` },
       { status: 500 }
     );
   }
