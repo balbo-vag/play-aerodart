@@ -132,13 +132,7 @@ export default function DashboardPage() {
 
     async function loadUserData() {
       try {
-        const timeout = new Promise((resolve) => setTimeout(resolve, 2500));
-        const sessionPromise = supabase.auth.getSession();
-        const result: any = await Promise.race([sessionPromise, timeout]);
-
-        if (!isMounted) return;
-        const session = result?.data?.session;
-
+        const { data: { session } } = await supabase.auth.getSession();
         if (!session) {
           router.push("/login");
           return;
@@ -147,29 +141,55 @@ export default function DashboardPage() {
         const userId = session.user.id;
         setLoading(false);
 
-        // Name aus der DB hat IMMER Vorrang
-        const { data } = await supabase
-          .from("profiles")
-          .select("id, username, avatar_url, elo, games_played, avg_3dart, win_rate, checkout_pct")
-          .eq("id", userId)
-          .maybeSingle();
+        const fetchLatestProfile = async () => {
+          const { data } = await supabase
+            .from("profiles")
+            .select("id, username, avatar_url, elo, games_played, avg_3dart, win_rate, checkout_pct")
+            .eq("id", userId)
+            .maybeSingle();
 
-        if (isMounted) {
-          const finalUsername = data?.username || session.user.user_metadata?.username || session.user.email?.split("@")[0] || "Spieler";
+          if (isMounted && data) {
+            setMyProfile({
+              id: userId,
+              username: data.username || session.user.user_metadata?.username || "Spieler",
+              avatarUrl: data.avatar_url || null,
+              elo: data.elo || 1000,
+              gamesPlayed: data.games_played || 0,
+              avg3Dart: data.avg_3dart ?? null,
+              winRate: data.win_rate ?? null,
+              checkoutPct: data.checkout_pct ?? null,
+            });
+          }
+        };
 
-          setMyProfile({
-            id: userId,
-            username: finalUsername,
-            avatarUrl: data?.avatar_url || null,
-            elo: data?.elo || 1000,
-            gamesPlayed: data?.games_played || 0,
-            avg3Dart: data?.avg_3dart ?? null,
-            winRate: data?.win_rate ?? null,
-            checkoutPct: data?.checkout_pct ?? null,
-          });
-        }
-
+        await fetchLatestProfile();
         fetchFriendships(userId);
+
+        // Realtime Listener
+        const channel = supabase
+          .channel(`profile-updates-${userId}`)
+          .on(
+            "postgres_changes",
+            { event: "UPDATE", schema: "public", table: "profiles", filter: `id=eq.${userId}` },
+            (payload) => {
+              if (payload.new && isMounted) {
+                setMyProfile((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        username: payload.new.username,
+                        avatarUrl: payload.new.avatar_url,
+                      }
+                    : null
+                );
+              }
+            }
+          )
+          .subscribe();
+
+        return () => {
+          supabase.removeChannel(channel);
+        };
       } catch (err) {
         console.error("Dashboard Load Error:", err);
         if (isMounted) setLoading(false);
