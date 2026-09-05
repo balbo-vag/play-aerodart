@@ -39,9 +39,6 @@ const TRANSLATIONS: Record<string, Record<string, string>> = {
     cameraSetup: "Board-Kamera Setup",
     settings: "Einstellungen",
     logout: "Abmelden",
-    sound: "Sound-Effekte",
-    language: "Sprache / Language",
-    save: "Speichern",
     friends: "Freundesliste",
   },
 };
@@ -67,7 +64,6 @@ export default function DashboardPage() {
         const userId = session.user.id;
         const fallbackName = session.user.user_metadata?.username || session.user.email?.split("@")[0] || "Spieler";
 
-        // Immer sicherstellen, dass ein Profil existiert
         let { data } = await supabase
           .from("profiles")
           .select("id, username, avatar_url, elo, games_played, avg_3dart, win_rate, checkout_pct")
@@ -137,10 +133,17 @@ export default function DashboardPage() {
         <div className="flex items-center cursor-pointer" onClick={() => router.push("/dashboard")}>
           <img src="/logo.png" alt="AeroDart Logo" className="h-8 w-auto object-contain" />
         </div>
-        <div className="w-10" />
+
+        <button
+          onClick={() => router.push("/dashboard/friends")}
+          className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-slate-300 hover:text-rose-400"
+        >
+          👥
+        </button>
       </header>
 
       <main className="max-w-md mx-auto px-4 py-5 space-y-5">
+        {/* PROFIL & STATISTIKEN KARTE */}
         <div className="relative overflow-hidden bg-gradient-to-br from-[#160c10] via-[#0f0a0d] to-[#0d1410] border border-rose-900/40 rounded-2xl p-4 shadow-xl space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -177,8 +180,36 @@ export default function DashboardPage() {
               {currentRank.badge} {currentRank.name}
             </span>
           </div>
+
+          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-rose-950/60">
+            <div className="bg-slate-950/60 border border-slate-800/60 rounded-xl p-2.5 text-center">
+              <p className="text-[9px] text-slate-400 font-semibold uppercase">{t.avg}</p>
+              <p className="text-sm font-mono font-black text-white mt-0.5">
+                {hasMinMatches && myProfile?.avg3Dart != null ? myProfile.avg3Dart.toFixed(1) : "—"}
+              </p>
+            </div>
+            <div className="bg-slate-950/60 border border-slate-800/60 rounded-xl p-2.5 text-center">
+              <p className="text-[9px] text-slate-400 font-semibold uppercase">{t.winRate}</p>
+              <p className="text-sm font-mono font-black text-white mt-0.5">
+                {hasMinMatches && myProfile?.winRate != null ? `${myProfile.winRate.toFixed(0)}%` : "—"}
+              </p>
+            </div>
+            <div className="bg-slate-950/60 border border-slate-800/60 rounded-xl p-2.5 text-center">
+              <p className="text-[9px] text-slate-400 font-semibold uppercase">{t.checkout}</p>
+              <p className="text-sm font-mono font-black text-white mt-0.5">
+                {hasMinMatches && myProfile?.checkoutPct != null ? `${myProfile.checkoutPct.toFixed(0)}%` : "—"}
+              </p>
+            </div>
+          </div>
+
+          {!hasMinMatches && (
+            <p className="text-[10px] text-amber-400/90 font-medium text-center bg-amber-500/10 border border-amber-500/20 py-1.5 px-3 rounded-xl">
+              {t.statsLock}
+            </p>
+          )}
         </div>
 
+        {/* SPIELEN BUTTON */}
         <div
           onClick={() => router.push("/dashboard/new-game")}
           className="relative overflow-hidden rounded-2xl border border-rose-500/30 bg-gradient-to-r from-rose-950/60 via-slate-900 to-slate-950 p-5 cursor-pointer group shadow-xl hover:border-rose-500/60 transition-all"
@@ -230,6 +261,12 @@ export default function DashboardPage() {
               >
                 <span>🎯 {t.cameraSetup}</span><span>›</span>
               </button>
+              <button
+                onClick={() => { setShowSidebar(false); router.push("/dashboard/settings"); }}
+                className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-slate-900 text-slate-300"
+              >
+                <span>⚙️ {t.settings}</span><span>›</span>
+              </button>
               <hr className="border-slate-800/80 my-3" />
               <button
                 onClick={handleLogout}
@@ -242,6 +279,7 @@ export default function DashboardPage() {
         </div>
       )}
 
+      {/* BOTTOM NAVIGATION */}
       <div className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-[#120a0e]/90 border border-rose-900/50 backdrop-blur-md rounded-2xl px-6 py-2.5 flex items-center gap-8 shadow-2xl z-30">
         <button onClick={() => router.push("/dashboard")} className="flex flex-col items-center text-rose-500 text-[10px] font-extrabold">
           <span>🏠</span><span>Home</span>
@@ -259,4 +297,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
