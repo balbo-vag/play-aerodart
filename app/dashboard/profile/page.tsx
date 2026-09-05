@@ -9,7 +9,6 @@ const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 );
 
-// Banned-Words-Liste (kann beliebig erweitert werden)
 const BANNED_WORDS = [
   "admin", "administrator", "moderator", "aerodart", "support", "official",
   "hitler", "nazi", "fuck", "shit", "asshole", "bitch", "nigger", "cunt"
@@ -67,7 +66,6 @@ export default function ProfilePage() {
     loadUserData();
   }, [router]);
 
-  // Prüfung auf 14-Tage Sperre
   const getDaysUntilChange = (): number => {
     if (!profile?.usernameChangedAt) return 0;
     const lastChanged = new Date(profile.usernameChangedAt).getTime();
@@ -76,7 +74,6 @@ export default function ProfilePage() {
     return diffDays < 14 ? 14 - diffDays : 0;
   };
 
-  // ECHTZEIT PRÜFUNG DES BENUTZERNAMENS
   const checkUsernameAvailability = useCallback(
     async (val: string) => {
       const cleanVal = val.trim().toLowerCase();
@@ -100,12 +97,11 @@ export default function ProfilePage() {
       }
 
       if (!/^[a-zA-Z0-9_]+$/.test(cleanVal)) {
-        setUsernameError("Nur Buchstaben, Zahlen und Unterstriche allowed.");
+        setUsernameError("Nur Buchstaben, Zahlen und Unterstriche erlaubt.");
         setIsUsernameValid(false);
         return;
       }
 
-      // 1. Banned Words Check
       const containsBanned = BANNED_WORDS.some((word) => cleanVal.includes(word));
       if (containsBanned) {
         setUsernameError("Dieser Name enthält nicht erlaubte Begriffe.");
@@ -119,7 +115,6 @@ export default function ProfilePage() {
         return;
       }
 
-      // 2. Supabase DB Check auf Vergebenheit
       setIsCheckingUsername(true);
       const { data } = await supabase
         .from("profiles")
@@ -152,23 +147,30 @@ export default function ProfilePage() {
 
     setSavingUsername(true);
     const now = new Date().toISOString();
+    const cleanName = newUsername.trim();
 
     try {
-      const { error } = await supabase
+      const { error: dbError } = await supabase
         .from("profiles")
         .update({
-          username: newUsername.trim(),
+          username: cleanName,
           username_changed_at: now,
         })
         .eq("id", profile.id);
 
-      if (error) throw error;
+      if (dbError) throw dbError;
+
+      const { error: authError } = await supabase.auth.updateUser({
+        data: { username: cleanName },
+      });
+
+      if (authError) throw authError;
 
       setProfile((prev) =>
         prev
           ? {
               ...prev,
-              username: newUsername.trim(),
+              username: cleanName,
               usernameChangedAt: now,
             }
           : null
@@ -177,6 +179,7 @@ export default function ProfilePage() {
       setIsEditingUsername(false);
       setNewUsername("");
       alert("Benutzername erfolgreich geändert!");
+      router.refresh();
     } catch (err: any) {
       alert("Fehler beim Speichern: " + err.message);
     } finally {
@@ -224,7 +227,6 @@ export default function ProfilePage() {
 
   return (
     <div className="min-h-screen bg-[#0a0708] text-slate-100 font-sans pb-28 animate-fadeIn transition-all duration-300">
-      {/* HEADER */}
       <header className="px-4 py-3.5 flex items-center justify-between border-b border-rose-950/40 bg-[#0a0708]/85 sticky top-0 z-40 backdrop-blur-md">
         <div className="flex items-center cursor-pointer" onClick={() => router.push("/dashboard")}>
           <img src="/logo.png" alt="AeroDart Logo" className="h-8 w-auto object-contain hover:scale-105 transition-transform" />
@@ -238,11 +240,8 @@ export default function ProfilePage() {
         </button>
       </header>
 
-      {/* MAIN CONTENT */}
       <main className="max-w-md mx-auto px-4 py-8 space-y-6">
         <div className="bg-[#120a0e] border border-rose-900/40 rounded-3xl p-6 shadow-2xl space-y-6">
-          
-          {/* AVATAR UPLOAD */}
           <div className="flex flex-col items-center text-center space-y-3 pb-6 border-b border-slate-800/80">
             <label className="relative w-24 h-24 rounded-3xl bg-gradient-to-br from-rose-500 to-emerald-500 p-[2px] shadow-xl shadow-rose-500/20 cursor-pointer group transition-transform duration-300 hover:scale-105">
               <input type="file" accept="image/*" onChange={handleAvatarUpload} disabled={uploading} className="hidden" />
@@ -254,7 +253,6 @@ export default function ProfilePage() {
                     {profile?.username.charAt(0).toUpperCase()}
                   </span>
                 )}
-                
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                   <span className="text-base">📷</span>
                   <span className="text-[9px] text-white font-bold uppercase mt-1">
@@ -270,7 +268,6 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          {/* USERNAME EDIT BEREICH */}
           <div className="space-y-4">
             <h3 className="text-xs uppercase tracking-wider text-rose-400 font-extrabold">Account Einstellungen</h3>
             
@@ -296,7 +293,6 @@ export default function ProfilePage() {
                   )}
                 </div>
 
-                {/* BEARBEITUNGS-FORMULAR */}
                 {isEditingUsername && (
                   <div className="mt-4 pt-4 border-t border-slate-800/80 space-y-3">
                     <div className="space-y-1">
@@ -314,7 +310,6 @@ export default function ProfilePage() {
                         )}
                       </div>
 
-                      {/* ECHTZEIT FEEDBACK */}
                       {usernameError && (
                         <p className="text-[10px] text-rose-500 font-mono mt-1">❌ {usernameError}</p>
                       )}
@@ -344,11 +339,9 @@ export default function ProfilePage() {
               </div>
             </div>
           </div>
-
         </div>
       </main>
 
-      {/* FLOATING BOTTOM BAR */}
       <div className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-[#120a0e]/90 border border-rose-900/50 backdrop-blur-md rounded-2xl px-6 py-2.5 flex items-center gap-8 shadow-2xl z-30">
         <button onClick={() => router.push("/dashboard")} className="flex flex-col items-center text-slate-400 hover:text-rose-500 text-[10px]">
           <span className="text-base">🏠</span>
