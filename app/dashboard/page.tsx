@@ -41,7 +41,6 @@ export default function DashboardPage() {
         const userId = session.user.id;
         const fallbackName = session.user.user_metadata?.username || session.user.email?.split("@")[0] || "Spieler";
 
-        // WICHTIG: avatar_url wird hier explizit mitgeladen
         let { data } = await supabase
           .from("profiles")
           .select("id, username, avatar_url, elo, games_played, avg_3dart, win_rate, checkout_pct")
@@ -108,8 +107,9 @@ export default function DashboardPage() {
           </svg>
         </button>
 
-        <div className="flex items-center cursor-pointer" onClick={() => router.push("/dashboard")}>
-          <img src="/logo.png" alt="AeroDart Logo" className="h-8 w-auto object-contain" />
+        {/* LOGO HIER DEUTLICH VERGRÖßERT (h-12 statt h-8) */}
+        <div className="flex items-center cursor-pointer py-1" onClick={() => router.push("/dashboard")}>
+          <img src="/logo.png" alt="AeroDart Logo" className="h-12 w-auto object-contain" />
         </div>
 
         <button
