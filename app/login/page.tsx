@@ -4,8 +4,8 @@ import { useState } from "react";
 
 const KEYAUTH_CONFIG = {
   name: "Aerodart",
-  ownerid: "6CJAFz0jP8", // Hier deine Owner ID aus KeyAuth eintragen
-  secret: "0a66de06c92d4c362466e23dfe8fe4296d81ca544e259b8f89636a9e8a79818d", // Hier dein Secret aus KeyAuth eintragen
+  ownerid: "6CJAFz0jP8", // Bitte hier eintragen
+  secret: "0a66de06c92d4c362466e23dfe8fe4296d81ca544e259b8f89636a9e8a79818d", // Bitte hier eintragen
   version: "1.0",
 };
 
@@ -25,40 +25,44 @@ export default function LoginPage() {
     try {
       const dummyHwid = "WEB-" + Math.floor(Math.random() * 1000000);
 
-      // 1. Init über den internen Next.js Rewrite
+      // 1. Step: KeyAuth Init
+      const initBody = [
+        "type=init",
+        `name=${encodeURIComponent(KEYAUTH_CONFIG.name)}`,
+        `ownerid=${encodeURIComponent(KEYAUTH_CONFIG.ownerid)}`,
+        `secret=${encodeURIComponent(KEYAUTH_CONFIG.secret)}`,
+        `version=${encodeURIComponent(KEYAUTH_CONFIG.version)}`,
+      ].join("&");
+
       const initRes = await fetch("/keyauth-api", {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          type: "init",
-          name: KEYAUTH_CONFIG.name,
-          ownerid: KEYAUTH_CONFIG.ownerid,
-          secret: KEYAUTH_CONFIG.secret,
-          version: KEYAUTH_CONFIG.version,
-        }),
+        body: initBody,
       });
 
       const initData = await initRes.json();
 
       if (!initData.success) {
         setLoading(false);
-        setError(`Init-Fehler: ${initData.message}`);
+        setError(`Init-Fehler: ${initData.message || "Ungültige KeyAuth-Daten"}`);
         return;
       }
 
-      // 2. Login über den internen Next.js Rewrite
+      // 2. Step: KeyAuth Login
+      const loginBody = [
+        "type=login",
+        `username=${encodeURIComponent(username)}`,
+        `pass=${encodeURIComponent(password)}`,
+        `hwid=${encodeURIComponent(dummyHwid)}`,
+        `sessionid=${encodeURIComponent(initData.sessionid || "")}`,
+        `name=${encodeURIComponent(KEYAUTH_CONFIG.name)}`,
+        `ownerid=${encodeURIComponent(KEYAUTH_CONFIG.ownerid)}`,
+      ].join("&");
+
       const loginRes = await fetch("/keyauth-api", {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          type: "login",
-          username: username,
-          pass: password,
-          hwid: dummyHwid,
-          sessionid: initData.sessionid,
-          name: KEYAUTH_CONFIG.name,
-          ownerid: KEYAUTH_CONFIG.ownerid,
-        }),
+        body: loginBody,
       });
 
       const loginData = await loginRes.json();
