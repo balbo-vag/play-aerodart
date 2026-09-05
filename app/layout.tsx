@@ -1,21 +1,19 @@
+import { ClerkProvider } from "@clerk/nextjs";
 import "./globals.css";
-import React from "react";
 
 export const metadata = {
-  title: "AeroDart",
+  title: "AeroDart Pro-Tour",
   description: "High-Performance Competitive Darts Platform",
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="de">
-      <body className="bg-slate-950 text-slate-100 antialiased font-sans">
-        {children}
-      </body>
-    </html>
+    <ClerkProvider>
+      <html lang="de">
+        <body className="bg-slate-950 text-slate-100 antialiased font-sans">
+          {children}
+        </body>
+      </html>
+    </ClerkProvider>
   );
 }
