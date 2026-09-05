@@ -7,8 +7,8 @@ export interface KeyAuthSession {
 
 const KEYAUTH_CONFIG = {
   name: "Aerodart",
-  ownerid: "6CJAFz0jP8", // Hier prüfen, dass keine Leerzeichen oder Platzhalter stehen
-  secret: "0a66de06c92d4c362466e23dfe8fe4296d81ca544e259b8f89636a9e8a79818d", // Hier prüfen, dass keine Leerzeichen oder Platzhalter stehen
+  ownerid: "6CJAFz0jP8", // Bitte hier eintragen
+  secret: "0a66de06c92d4c362466e23dfe8fe4296d81ca544e259b8f89636a9e8a79818d", // Bitte hier eintragen
   version: "1.0",
 };
 
@@ -20,19 +20,20 @@ export async function authenticateUser(
     const dummyHwid = "WEB-" + Math.floor(Math.random() * 1000000);
 
     // 1. Step: KeyAuth Init
-    const initDataBody = new URLSearchParams();
-    initDataBody.append("type", "init");
-    initDataBody.append("name", String(KEYAUTH_CONFIG.name || "").trim());
-    initDataBody.append("ownerid", String(KEYAUTH_CONFIG.ownerid || "").trim());
-    initDataBody.append("secret", String(KEYAUTH_CONFIG.secret || "").trim());
-    initDataBody.append("version", String(KEYAUTH_CONFIG.version || "").trim());
+    const initBody = [
+      "type=init",
+      `name=${encodeURIComponent(KEYAUTH_CONFIG.name)}`,
+      `ownerid=${encodeURIComponent(KEYAUTH_CONFIG.ownerid)}`,
+      `secret=${encodeURIComponent(KEYAUTH_CONFIG.secret)}`,
+      `version=${encodeURIComponent(KEYAUTH_CONFIG.version)}`,
+    ].join("&");
 
     const initRes = await fetch("https://keyauth.win/api/1.2/", {
       method: "POST",
       headers: { 
         "Content-Type": "application/x-www-form-urlencoded" 
       },
-      body: initDataBody.toString(),
+      body: initBody,
     });
 
     const initData = await initRes.json();
@@ -40,26 +41,27 @@ export async function authenticateUser(
     if (!initData.success) {
       return {
         success: false,
-        message: `Init fehlgeschlagen: ${initData.message || "Ungültige Anwendungsdaten"}`,
+        message: `Init fehlgeschlagen: ${initData.message || "Ungültige KeyAuth Daten"}`,
       };
     }
 
     // 2. Step: KeyAuth Login
-    const loginDataBody = new URLSearchParams();
-    loginDataBody.append("type", "login");
-    loginDataBody.append("username", String(username || "").trim());
-    loginDataBody.append("pass", String(password || ""));
-    loginDataBody.append("hwid", dummyHwid);
-    loginDataBody.append("sessionid", String(initData.sessionid || ""));
-    loginDataBody.append("name", String(KEYAUTH_CONFIG.name || "").trim());
-    loginDataBody.append("ownerid", String(KEYAUTH_CONFIG.ownerid || "").trim());
+    const loginBody = [
+      "type=login",
+      `username=${encodeURIComponent(username)}`,
+      `pass=${encodeURIComponent(password)}`,
+      `hwid=${encodeURIComponent(dummyHwid)}`,
+      `sessionid=${encodeURIComponent(initData.sessionid || "")}`,
+      `name=${encodeURIComponent(KEYAUTH_CONFIG.name)}`,
+      `ownerid=${encodeURIComponent(KEYAUTH_CONFIG.ownerid)}`,
+    ].join("&");
 
     const loginRes = await fetch("https://keyauth.win/api/1.2/", {
       method: "POST",
       headers: { 
         "Content-Type": "application/x-www-form-urlencoded" 
       },
-      body: loginDataBody.toString(),
+      body: loginBody,
     });
 
     const loginData = await loginRes.json();
@@ -83,7 +85,7 @@ export async function authenticateUser(
   } catch (err: any) {
     return {
       success: false,
-      message: `Fehler: ${err?.message || "Unbekannter Systemfehler"}`,
+      message: `Fehler: ${err?.message || "Unbekannter Fehler"}`,
     };
   }
 }
