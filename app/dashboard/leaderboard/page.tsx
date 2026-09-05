@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
-import { getRankByElo, RANKS } from "@/lib/ranks";
+import { getRankByElo, RANKS } from "../../../lib/ranks";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -16,7 +16,6 @@ interface LeaderboardUser {
   avatarUrl?: string | null;
   elo: number;
   gamesPlayed: number;
-  avg3Dart: number;
 }
 
 export default function LeaderboardPage() {
@@ -29,8 +28,8 @@ export default function LeaderboardPage() {
     async function loadLeaderboard() {
       const { data } = await supabase
         .from("profiles")
-        .select("id, username, avatar_url, elo, games_played, avg_3dart")
-        .gte("games_played", 10) // Nur gewertete Spieler mit mind. 10 Spielen
+        .select("id, username, avatar_url, elo, games_played")
+        .gte("games_played", 10)
         .order("elo", { ascending: false })
         .limit(50);
 
@@ -42,7 +41,6 @@ export default function LeaderboardPage() {
             avatarUrl: d.avatar_url || null,
             elo: d.elo || 1000,
             gamesPlayed: d.games_played || 0,
-            avg3Dart: d.avg_3dart || 0,
           }))
         );
       }
@@ -95,7 +93,7 @@ export default function LeaderboardPage() {
         {activeTab === "ranking" && (
           <div className="space-y-2">
             {leaderboard.length === 0 ? (
-              <p className="text-xs text-slate-500 text-center py-8">Noch keine qualifizierten Spieler vorhanden.</p>
+              <p className="text-xs text-slate-500 text-center py-8">Noch keine qualifizierten Spieler vorhanden (mind. 10 Spiele erforderlich).</p>
             ) : (
               leaderboard.map((user, index) => {
                 const rank = getRankByElo(user.elo, user.gamesPlayed);
@@ -158,7 +156,7 @@ export default function LeaderboardPage() {
         )}
       </main>
 
-      {/* BOTTOM BAR */}
+      {/* FLOATING BOTTOM BAR */}
       <div className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-[#120a0e]/90 border border-rose-900/50 backdrop-blur-md rounded-2xl px-6 py-2.5 flex items-center gap-8 shadow-2xl z-30">
         <button onClick={() => router.push("/dashboard")} className="flex flex-col items-center text-slate-400 hover:text-rose-500 text-[10px]">
           <span className="text-base">🏠</span>
