@@ -10,8 +10,8 @@ export interface KeyAuthSession {
 
 const KEYAUTH_CONFIG = {
   name: "Aerodart",
-  ownerid: "DEINE_ECHTE_OWNER_ID", // Bitte ersetzen
-  secret: "DEIN_ECHTES_APP_SECRET", // Bitte ersetzen
+  ownerid: "6CJAFz0jP8", // Bitte ersetzen
+  secret: "0a66de06c92d4c362466e23dfe8fe4296d81ca544e259b8f89636a9e8a79818d", // Bitte ersetzen
   version: "1.0",
 };
 
