@@ -1,17 +1,23 @@
 import { NextResponse } from "next/server";
 
-// Trag hier deine KeyAuth-Daten ein:
 const KEYAUTH_CONFIG = {
-  name: "AeroDart",
-  ownerid: "6CJAFz0jP8",
-  secret: "0a66de06c92d4c362466e23dfe8fe4296d81ca544e259b8f89636a9e8a79818d",
+  name: "Aerodart",
+  ownerid: "6CJAFz0jP8", // Bitte exakt überprüfen
+  secret: "0a66de06c92d4c362466e23dfe8fe4296d81ca544e259b8f89636a9e8a79818d", // Bitte exakt überprüfen
   version: "1.0",
 };
 
-export async function POST(req: Request) {
+export async function POST(req) {
   try {
     const body = await req.json();
     const { username, password } = body;
+
+    if (!username || !password) {
+      return NextResponse.json(
+        { success: false, message: "Bitte Benutzername und Passwort eingeben." },
+        { status: 400 }
+      );
+    }
 
     const dummyHwid = "WEB-" + Math.floor(Math.random() * 1000000);
 
@@ -27,13 +33,14 @@ export async function POST(req: Request) {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: initParams.toString(),
+      cache: "no-store",
     });
 
     const initData = await initRes.json();
 
     if (!initData.success) {
       return NextResponse.json(
-        { success: false, message: `KeyAuth Init: ${initData.message || "Fehlgeschlagen"}` },
+        { success: false, message: `KeyAuth Init-Fehler: ${initData.message || "Ungültige App-Daten"}` },
         { status: 400 }
       );
     }
@@ -52,6 +59,7 @@ export async function POST(req: Request) {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: authParams.toString(),
+      cache: "no-store",
     });
 
     const authData = await authRes.json();
@@ -68,13 +76,13 @@ export async function POST(req: Request) {
       });
     } else {
       return NextResponse.json(
-        { success: false, message: authData.message || "Benutzername oder Passwort falsch." },
+        { success: false, message: `KeyAuth Login-Fehler: ${authData.message || "Zugangsdaten falsch"}` },
         { status: 400 }
       );
     }
-  } catch (error: any) {
+  } catch (error) {
     return NextResponse.json(
-      { success: false, message: `Server-Fehler: ${error.message || "Verbindung abgebrochen"}` },
+      { success: false, message: `API-Verbindung gescheitert: ${error.message || "Unbekannter Fehler"}` },
       { status: 500 }
     );
   }
