@@ -1,7 +1,7 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "AeroDart Pro-Tour",
+  title: "AeroDart",
   description: "High-Performance Competitive Darts Platform",
 };
 
