@@ -77,7 +77,7 @@ export default function LoginPage() {
         {/* LOGO HEADER */}
         <div className="text-center space-y-2">
           <img src="/logo.png" alt="AeroDart Logo" className="h-12 w-auto mx-auto object-contain" />
-          <p className="text-xs font-mono uppercase tracking-widest text-slate-400">Pro-Tour Dart Dashboard</p>
+          <p className="text-xs font-mono uppercase tracking-widest text-slate-400"></p>
         </div>
 
         {/* LOGIN / SIGNUP CARD */}
