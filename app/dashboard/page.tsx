@@ -35,58 +35,96 @@ export default function DashboardPage() {
   const router = useRouter();
 
   useEffect(() => {
+    let isMounted = true;
+
     async function loadUserData() {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        router.push("/login");
-        return;
+      try {
+        // Fallback Timeout: Falls Supabase hängt, löse nach 2,5s ab
+        const timeout = new Promise((resolve) => setTimeout(resolve, 2500));
+        const sessionPromise = supabase.auth.getSession();
+        
+        const result: any = await Promise.race([sessionPromise, timeout]);
+
+        if (!isMounted) return;
+
+        const session = result?.data?.session;
+
+        if (!session) {
+          router.push("/login");
+          return;
+        }
+
+        const userId = session.user.id;
+        const defaultUsername = session.user.user_metadata?.username || session.user.email?.split("@")[0] || "Spieler";
+
+        // Setze das Profil direkt aus Session-Daten für blitzschnellen Aufbau
+        setMyProfile({
+          id: userId,
+          username: defaultUsername,
+        });
+
+        setLoading(false);
+
+        // Profil aus Datenbank & Freundesliste asynchron im Hintergrund laden
+        supabase
+          .from("profiles")
+          .select("id, username")
+          .eq("id", userId)
+          .maybeSingle()
+          .then(({ data }) => {
+            if (isMounted && data?.username) {
+              setMyProfile((prev) => (prev ? { ...prev, username: data.username } : null));
+            }
+          });
+
+        fetchFriendships(userId);
+      } catch (err) {
+        console.error("Fehler beim Laden des Dashboards:", err);
+        if (isMounted) setLoading(false);
       }
-
-      const userId = session.user.id;
-      const { data } = await supabase.from("profiles").select("id, username").eq("id", userId).single();
-
-      setMyProfile({
-        id: userId,
-        username: data?.username || session.user.user_metadata?.username || "Spieler",
-      });
-
-      await fetchFriendships(userId);
-      setLoading(false);
     }
 
     loadUserData();
+
+    return () => {
+      isMounted = false;
+    };
   }, [router]);
 
   async function fetchFriendships(userId: string) {
-    const { data } = await supabase
-      .from("friendships")
-      .select("*")
-      .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`);
+    try {
+      const { data } = await supabase
+        .from("friendships")
+        .select("*")
+        .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`);
 
-    if (!data) return;
+      if (!data) return;
 
-    const otherUserIds = data.map((f) => (f.sender_id === userId ? f.receiver_id : f.sender_id));
-    if (otherUserIds.length === 0) {
-      setFriends([]);
-      setPendingRequests([]);
-      return;
+      const otherUserIds = data.map((f) => (f.sender_id === userId ? f.receiver_id : f.sender_id));
+      if (otherUserIds.length === 0) {
+        setFriends([]);
+        setPendingRequests([]);
+        return;
+      }
+
+      const { data: profiles } = await supabase.from("profiles").select("id, username").in("id", otherUserIds);
+      const profileMap = new Map(profiles?.map((p) => [p.id, p]));
+
+      const accepted: Friendship[] = [];
+      const pending: Friendship[] = [];
+
+      data.forEach((item) => {
+        const friendId = item.sender_id === userId ? item.receiver_id : item.sender_id;
+        const formatted = { ...item, friendProfile: profileMap.get(friendId) || { id: friendId, username: "Unbekannt" } };
+        if (item.status === "accepted") accepted.push(formatted);
+        else if (item.status === "pending") pending.push(formatted);
+      });
+
+      setFriends(accepted);
+      setPendingRequests(pending);
+    } catch (e) {
+      console.error("Fehler beim Laden der Freundschaften:", e);
     }
-
-    const { data: profiles } = await supabase.from("profiles").select("id, username").in("id", otherUserIds);
-    const profileMap = new Map(profiles?.map((p) => [p.id, p]));
-
-    const accepted: Friendship[] = [];
-    const pending: Friendship[] = [];
-
-    data.forEach((item) => {
-      const friendId = item.sender_id === userId ? item.receiver_id : item.sender_id;
-      const formatted = { ...item, friendProfile: profileMap.get(friendId) || { id: friendId, username: "Unbekannt" } };
-      if (item.status === "accepted") accepted.push(formatted);
-      else if (item.status === "pending") pending.push(formatted);
-    });
-
-    setFriends(accepted);
-    setPendingRequests(pending);
   }
 
   const handleSearch = async (e: React.FormEvent) => {
@@ -122,13 +160,17 @@ export default function DashboardPage() {
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center font-sans">
-        <p className="text-xs text-slate-400 uppercase tracking-widest font-mono">Lade AeroDart...</p>
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+          <p className="text-xs text-slate-400 uppercase tracking-widest font-mono">Lade AeroDart...</p>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans flex flex-col">
+      {/* Navigation */}
       <header className="border-b border-slate-800/80 bg-slate-900/50 backdrop-blur-md sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center cursor-pointer" onClick={() => router.push("/dashboard")}>
@@ -136,9 +178,10 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex items-center gap-3">
+            {/* Freundesliste Button */}
             <button
               onClick={() => setShowFriendsModal(true)}
-              className="relative p-2.5 bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-full transition-all"
+              className="relative p-2.5 bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-full transition-all text-sm"
               title="Freundesliste"
             >
               👥
@@ -149,6 +192,7 @@ export default function DashboardPage() {
               )}
             </button>
 
+            {/* Profil Button */}
             <button
               onClick={() => router.push("/dashboard/profile")}
               className="flex items-center gap-2 bg-slate-900 border border-slate-800 hover:border-emerald-500/50 rounded-full px-3.5 py-1.5 transition-all group"
@@ -162,6 +206,7 @@ export default function DashboardPage() {
         </div>
       </header>
 
+      {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         <section className="relative overflow-hidden bg-gradient-to-r from-slate-900 via-slate-900/90 to-emerald-950/40 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-2xl">
           <div className="relative z-10 max-w-2xl space-y-4">
@@ -183,6 +228,7 @@ export default function DashboardPage() {
           </div>
         </section>
 
+        {/* Stats Grid */}
         <section className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 backdrop-blur-sm">
             <p className="text-xs text-slate-400 uppercase font-medium tracking-wider">3-Dart Average</p>
@@ -246,7 +292,7 @@ export default function DashboardPage() {
 
             {activeFriendTab === "requests" && (
               <div className="space-y-2 max-h-60 overflow-y-auto">
-                {pendingRequests.map(req => (
+                {pendingRequests.length === 0 ? <p className="text-xs text-slate-500">Keine offenen Anfragen.</p> : pendingRequests.map(req => (
                   <div key={req.id} className="bg-slate-950 p-3 rounded-xl flex justify-between items-center">
                     <span className="font-mono text-sm">@{req.friendProfile?.username}</span>
                     {req.receiver_id === myProfile?.id ? (
