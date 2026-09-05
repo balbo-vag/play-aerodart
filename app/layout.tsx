@@ -1,8 +1,9 @@
 import React from "react";
+import "./globals.css";
 
 export const metadata = {
-  title: "AeroDart Play",
-  description: "Die offizielle AeroDart Spiel- & Turniermappe",
+  title: "AeroDart Play — Access Terminal",
+  description: "Die offizielle AeroDart Spiel- & Dashboard-Oberfläche",
 };
 
 export default function RootLayout({
@@ -11,12 +12,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="de">
-      <head>
-        {/* Lädt Tailwind CSS direkt über CDN als Fallback */}
-        <script src="https://cdn.tailwindcss.com"></script>
-      </head>
-      <body className="bg-slate-950 text-slate-100 antialiased font-sans">
+    <html lang="de" className="dark">
+      <body className="bg-slate-950 text-slate-100 antialiased font-sans min-h-screen">
         {children}
       </body>
     </html>
