@@ -13,23 +13,19 @@ export default function RootLayout({
   return (
     <html lang="de">
       <head>
-        <link
-          rel="stylesheet"
-          href="https://cdn.jsdelivr.net/npm/water.css@2/out/dark.css"
-        />
         <style>{`
-          body {
-            background-color: #020617 !important;
-            color: #f8fafc !important;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
-            display: flex !important;
-            justify-content: center !important;
-            align-items: center !important;
-            min-height: 100vh !important;
-            margin: 0 !important;
+          * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
           }
-          input, button {
-            border-radius: 12px !important;
+          html, body {
+            width: 100%;
+            height: 100%;
+            background-color: #020617 !important;
+            color: #f8fafc;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            overflow: hidden;
           }
         `}</style>
       </head>
