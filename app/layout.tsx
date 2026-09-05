@@ -1,10 +1,4 @@
-import React from "react";
 import "./globals.css";
-
-export const metadata = {
-  title: "AeroDart Play — Access Terminal",
-  description: "Die offizielle AeroDart Spiel- & Dashboard-Oberfläche",
-};
 
 export default function RootLayout({
   children,
