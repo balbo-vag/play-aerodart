@@ -3,8 +3,8 @@ import { NextResponse } from "next/server";
 // Trag hier deine KeyAuth-Daten ein:
 const KEYAUTH_CONFIG = {
   name: "AeroDart",
-  ownerid: "DEINE_ECHTE_OWNER_ID",
-  secret: "DEIN_ECHTES_APP_SECRET",
+  ownerid: "6CJAFz0jP8",
+  secret: "0a66de06c92d4c362466e23dfe8fe4296d81ca544e259b8f89636a9e8a79818d",
   version: "1.0",
 };
 
