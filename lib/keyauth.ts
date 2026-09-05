@@ -8,15 +8,20 @@ export const KEYAUTH_CONFIG = {
 
 export interface KeyAuthSession {
   sessionId: string;
-  userKey: string;
+  username: string;
   expiry: string;
   rank: string;
 }
 
-// Authenticates license key against KeyAuth API
-export async function authenticateKey(licenseKey: string): Promise<{ success: boolean; message?: string; session?: KeyAuthSession }> {
+export async function authenticateUser(
+  username: string,
+  password: string
+): Promise<{ success: boolean; message?: string; session?: KeyAuthSession }> {
   try {
-    // KeyAuth API Initialization Endpoint
+    // Generiere eine Platzhalter-HWID für Web-Clients, um den HWID-Fehler zu verhindern
+    const dummyHwid = "WEB-" + Math.random().toString(36).substring(2, 15);
+
+    // 1. KeyAuth API App Init
     const initFormData = new FormData();
     initFormData.append("type", "init");
     initFormData.append("name", KEYAUTH_CONFIG.name);
@@ -28,41 +33,43 @@ export async function authenticateKey(licenseKey: string): Promise<{ success: bo
       method: "POST",
       body: initFormData,
     });
-    
+
     const initData = await initRes.json();
     if (!initData.success) {
-      return { success: false, message: initData.message || "KeyAuth Initialisierung fehlgeschlagen." };
+      return { success: false, message: initData.message || "KeyAuth App-Init fehlgeschlagen." };
     }
 
-    // KeyAuth License Verification Endpoint
-    const licenseFormData = new FormData();
-    licenseFormData.append("type", "license");
-    licenseFormData.append("key", licenseKey);
-    licenseFormData.append("sessionid", initData.sessionid);
-    licenseFormData.append("name", KEYAUTH_CONFIG.name);
-    licenseFormData.append("ownerid", KEYAUTH_CONFIG.ownerid);
+    // 2. Reine Benutzername & Passwort Authentifizierung
+    const authFormData = new FormData();
+    authFormData.append("type", "login");
+    authFormData.append("username", username);
+    authFormData.append("pass", password);
+    authFormData.append("hwid", dummyHwid);
+    authFormData.append("sessionid", initData.sessionid);
+    authFormData.append("name", KEYAUTH_CONFIG.name);
+    authFormData.append("ownerid", KEYAUTH_CONFIG.ownerid);
 
-    const licenseRes = await fetch("https://keyauth.win/api/1.2/", {
+    const authRes = await fetch("https://keyauth.win/api/1.2/", {
       method: "POST",
-      body: licenseFormData,
+      body: authFormData,
     });
 
-    const licenseData = await licenseRes.json();
+    const authData = await authRes.json();
 
-    if (licenseData.success) {
+    if (authData.success) {
       return {
         success: true,
         session: {
           sessionId: initData.sessionid,
-          userKey: licenseKey,
-          expiry: licenseData.info?.subscriptions?.[0]?.expiry || "Unbegrenzt",
-          rank: licenseData.info?.subscriptions?.[0]?.subscription || "Pro-Tour License",
-        }
+          username: authData.info?.username || username,
+          expiry: authData.info?.subscriptions?.[0]?.expiry || "Unbegrenzt",
+          rank: authData.info?.subscriptions?.[0]?.subscription || "Pro Access",
+        },
       };
     } else {
-      return { success: false, message: licenseData.message || "Ungültiger Lizenzschlüssel." };
+      return { success: false, message: authData.message || "Anmeldung fehlgeschlagen." };
     }
   } catch (err) {
-    return { success: false, message: "Netzwerkfehler bei der Verifizierung." };
+    return { success: false, message: "Verbindungsfehler zu KeyAuth." };
   }
 }
