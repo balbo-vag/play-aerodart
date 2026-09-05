@@ -14,6 +14,13 @@ export async function POST(req: NextRequest) {
 
     const dummyHwid = "WEB-" + Math.floor(Math.random() * 1000000);
 
+    const customHeaders = {
+      "Content-Type": "application/x-www-form-urlencoded",
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      "Accept": "application/json, text/plain, */*",
+      "Accept-Language": "en-US,en;q=0.9",
+    };
+
     // 1. KeyAuth API App Init
     const initParams = new URLSearchParams({
       type: "init",
@@ -25,28 +32,26 @@ export async function POST(req: NextRequest) {
 
     const initRes = await fetch("https://keyauth.win/api/1.2/", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-      },
+      headers: customHeaders,
       body: initParams.toString(),
       cache: "no-store",
     });
 
     const initText = await initRes.text();
     let initData;
+
     try {
       initData = JSON.parse(initText);
     } catch {
       return NextResponse.json(
-        { success: false, message: `KeyAuth Server-Antwort ungültig: ${initText}` },
+        { success: false, message: "Cloudflare/KeyAuth Blockade: KeyAuth schützt die API derzeit vor automatischen Server-Anfragen." },
         { status: 500 }
       );
     }
 
     if (!initData.success) {
       return NextResponse.json(
-        { success: false, message: `Init Fehler: ${initData.message}` },
+        { success: false, message: `KeyAuth Init: ${initData.message}` },
         { status: 400 }
       );
     }
@@ -64,10 +69,7 @@ export async function POST(req: NextRequest) {
 
     const authRes = await fetch("https://keyauth.win/api/1.2/", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-      },
+      headers: customHeaders,
       body: authParams.toString(),
       cache: "no-store",
     });
@@ -86,7 +88,7 @@ export async function POST(req: NextRequest) {
       });
     } else {
       return NextResponse.json(
-        { success: false, message: `Login Fehler: ${authData.message}` },
+        { success: false, message: `Login: ${authData.message}` },
         { status: 400 }
       );
     }
