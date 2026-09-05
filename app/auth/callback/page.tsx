@@ -2,12 +2,16 @@
 
 import { useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { createClientComponentClient } from "@supabase/auth-helpers-nextjs";
+import { createClient } from "@supabase/supabase-js";
+
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+);
 
 function CallbackHandler() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const supabase = createClientComponentClient();
 
   useEffect(() => {
     const handleAuth = async () => {
@@ -16,7 +20,6 @@ function CallbackHandler() {
       const next = searchParams.get("next") || "/reset-password";
 
       if (tokenHash && type) {
-        // Verifiziere das Server-Token aus der E-Mail
         const { error } = await supabase.auth.verifyOtp({
           token_hash: tokenHash,
           type: type as any,
@@ -28,7 +31,6 @@ function CallbackHandler() {
         }
       }
 
-      // Fallback für alte Links mit Hash (#)
       const hash = window.location.hash;
       if (hash && hash.includes("access_token")) {
         router.push("/reset-password");
@@ -38,7 +40,7 @@ function CallbackHandler() {
     };
 
     handleAuth();
-  }, [router, searchParams, supabase]);
+  }, [router, searchParams]);
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center font-mono text-sm">
