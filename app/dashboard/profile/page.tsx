@@ -31,6 +31,7 @@ export default function ProfilePage() {
         return;
       }
 
+      // Aktuellstes Profil inklusive avatar_url aus der Datenbank abfragen
       const { data } = await supabase
         .from("profiles")
         .select("id, username, avatar_url")
@@ -60,20 +61,31 @@ export default function ProfilePage() {
       const fileExt = file.name.split(".").pop();
       const fileName = `${profile.id}-${Date.now()}.${fileExt}`;
 
+      // Upload in den Supabase Storage Bucket 'avatars'
       const { error: uploadError } = await supabase.storage
         .from("avatars")
         .upload(fileName, file, { upsert: true });
 
       if (uploadError) throw uploadError;
 
+      // Öffentliche URL abrufen
       const { data } = supabase.storage.from("avatars").getPublicUrl(fileName);
       const publicUrl = data.publicUrl;
 
-      await supabase.from("profiles").update({ avatar_url: publicUrl }).eq("id", profile.id);
+      // In der Supabase-Datenbank für das Benutzerprofil speichern
+      const { error: updateError } = await supabase
+        .from("profiles")
+        .update({ avatar_url: publicUrl })
+        .eq("id", profile.id);
 
+      if (updateError) throw updateError;
+
+      // Lokalen State aktualisieren
       setProfile((prev) => (prev ? { ...prev, avatarUrl: publicUrl } : null));
-    } catch (err) {
-      alert("Fehler beim Hochladen. Führe bitte den SQL-Befehl in Supabase aus.");
+      alert("Profilbild erfolgreich geändert! Es ist jetzt überall im Dashboard & der Seitenleiste sichtbar.");
+    } catch (err: any) {
+      console.error(err);
+      alert("Fehler beim Hochladen des Profilbilds. Stelle sicher, dass der SQL-Befehl für das 'avatars'-Bucket in Supabase ausgeführt wurde.");
     } finally {
       setUploading(false);
     }
@@ -107,7 +119,7 @@ export default function ProfilePage() {
       <main className="max-w-md mx-auto px-4 py-8 space-y-6">
         <div className="bg-[#120a0e] border border-rose-900/40 rounded-3xl p-6 shadow-2xl space-y-6 transition-all duration-300 hover:border-rose-900/60">
           
-          {/* AVATAR UPLOAD SECTION */}
+          {/* AVATAR UPLOAD BEREICH */}
           <div className="flex flex-col items-center text-center space-y-3 pb-6 border-b border-slate-800/80">
             <label className="relative w-24 h-24 rounded-3xl bg-gradient-to-br from-rose-500 to-emerald-500 p-[2px] shadow-xl shadow-rose-500/20 cursor-pointer group transition-transform duration-300 hover:scale-105">
               <input type="file" accept="image/*" onChange={handleAvatarUpload} disabled={uploading} className="hidden" />
@@ -123,7 +135,7 @@ export default function ProfilePage() {
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
                   <span className="text-base">📷</span>
                   <span className="text-[9px] text-white font-bold uppercase mt-1">
-                    {uploading ? "Laedt..." : "Aendern"}
+                    {uploading ? "Lädt..." : "Ändern"}
                   </span>
                 </div>
               </div>
@@ -135,7 +147,7 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          {/* USER INFO */}
+          {/* USER DETAILS */}
           <div className="space-y-4">
             <h3 className="text-xs uppercase tracking-wider text-rose-400 font-extrabold">Account Informationen</h3>
             
