@@ -125,7 +125,14 @@ export default function LoginPage() {
   return (
     <main className="min-h-screen bg-slate-950 text-slate-100 flex flex-col justify-center items-center p-6 font-sans">
       <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-2xl">
-        <div className="text-center mb-6">
+        
+        {/* Header mit Logo */}
+        <div className="text-center mb-6 flex flex-col items-center">
+          <img 
+            src="/logo.png" 
+            alt="AeroDart Logo" 
+            className="h-12 w-auto mb-3 object-contain"
+          />
           <h1 className="text-2xl font-black tracking-widest text-white">AERODART</h1>
           <p className="text-xs text-slate-400 tracking-wider uppercase mt-1">
             {isSignUp ? "Konto Erstellen" : "AeroDart Pro-Tour"}
