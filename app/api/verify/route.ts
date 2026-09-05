@@ -1,4 +1,3 @@
-// app/api/verify/route.ts
 import { NextResponse } from "next/server";
 
 export async function POST(request: Request) {
@@ -10,14 +9,20 @@ export async function POST(request: Request) {
     }
 
     const apiKey = process.env.LICENSESEAT_API_KEY;
-    const slug = process.env.LICENSESEAT_PRODUCT_SLUG || "aerodart";
 
-    // API-Aufruf laut Dokus[span_4](start_span)[span_4](end_span)
-    const response = await fetch(`https://api.licenseseat.com/v1/products/${slug}/licenses/validate`, {
+    if (!apiKey) {
+      return NextResponse.json(
+        { success: false, message: "API-Key fehlt in den Server-Einstellungen (ENV)." },
+        { status: 500 }
+      );
+    }
+
+    // Direktes Verify bei LicenseSeat
+    const response = await fetch("https://api.licenseseat.com/v1/licenses/verify", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": `Bearer ${apiKey}`, // Bearer Token Auth[span_5](start_span)[span_5](end_span)
+        "Authorization": `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
         key: licenseKey,
@@ -26,7 +31,7 @@ export async function POST(request: Request) {
 
     const data = await response.json();
 
-    if (response.ok && data.status === "active") {
+    if (response.ok && (data.valid || data.status === "active")) {
       return NextResponse.json({ success: true, data });
     } else {
       return NextResponse.json(
@@ -35,6 +40,9 @@ export async function POST(request: Request) {
       );
     }
   } catch (error) {
-    return NextResponse.json({ success: false, message: "Server-Verbindungsfehler." }, { status: 500 });
+    return NextResponse.json(
+      { success: false, message: "Verbindungsfehler zum LicenseSeat Server." },
+      { status: 500 }
+    );
   }
 }
