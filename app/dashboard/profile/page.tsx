@@ -150,6 +150,7 @@ export default function ProfilePage() {
     const cleanName = newUsername.trim();
 
     try {
+      // 1. In 'profiles' Tabelle aktualisieren
       const { error: dbError } = await supabase
         .from("profiles")
         .update({
@@ -160,29 +161,19 @@ export default function ProfilePage() {
 
       if (dbError) throw dbError;
 
+      // 2. In Supabase Auth User-Metadaten aktualisieren
       const { error: authError } = await supabase.auth.updateUser({
         data: { username: cleanName },
       });
 
       if (authError) throw authError;
 
-      setProfile((prev) =>
-        prev
-          ? {
-              ...prev,
-              username: cleanName,
-              usernameChangedAt: now,
-            }
-          : null
-      );
-
-      setIsEditingUsername(false);
-      setNewUsername("");
       alert("Benutzername erfolgreich geändert!");
-      router.refresh();
+
+      // 3. Hartes Neuladen zum Dashboard erzwingen (leert Next.js Cache)
+      window.location.href = "/dashboard";
     } catch (err: any) {
       alert("Fehler beim Speichern: " + err.message);
-    } finally {
       setSavingUsername(false);
     }
   };
