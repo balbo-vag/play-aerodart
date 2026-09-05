@@ -12,89 +12,61 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { username, password } = body;
 
-    const dummyHwid = "WEB-" + Math.floor(Math.random() * 1000000);
-
-    const customHeaders = {
-      "Content-Type": "application/x-www-form-urlencoded",
-      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-      "Accept": "application/json, text/plain, */*",
-      "Accept-Language": "en-US,en;q=0.9",
-    };
-
-    // 1. KeyAuth API App Init
-    const initParams = new URLSearchParams({
-      type: "init",
-      name: KEYAUTH_CONFIG.name,
-      ownerid: KEYAUTH_CONFIG.ownerid,
-      secret: KEYAUTH_CONFIG.secret,
-      version: KEYAUTH_CONFIG.version,
-    });
-
-    const initRes = await fetch("https://keyauth.win/api/1.2/", {
-      method: "POST",
-      headers: customHeaders,
-      body: initParams.toString(),
-      cache: "no-store",
-    });
-
-    const initText = await initRes.text();
-    let initData;
-
-    try {
-      initData = JSON.parse(initText);
-    } catch {
+    if (!username || !password) {
       return NextResponse.json(
-        { success: false, message: "Cloudflare/KeyAuth Blockade: KeyAuth schützt die API derzeit vor automatischen Server-Anfragen." },
-        { status: 500 }
-      );
-    }
-
-    if (!initData.success) {
-      return NextResponse.json(
-        { success: false, message: `KeyAuth Init: ${initData.message}` },
+        { success: false, message: "Bitte Benutzername und Passwort eingeben." },
         { status: 400 }
       );
     }
 
-    // 2. KeyAuth Login
-    const authParams = new URLSearchParams({
-      type: "login",
-      username: username,
-      pass: password,
-      hwid: dummyHwid,
-      sessionid: initData.sessionid,
-      name: KEYAUTH_CONFIG.name,
-      ownerid: KEYAUTH_CONFIG.ownerid,
-    });
+    const dummyHwid = "WEB-" + Math.floor(Math.random() * 1000000);
 
-    const authRes = await fetch("https://keyauth.win/api/1.2/", {
-      method: "POST",
-      headers: customHeaders,
-      body: authParams.toString(),
+    // KeyAuth 1.3 Web API Endpoint
+    const apiUrl = `https://keyauth.win/api/1.3/?type=login&username=${encodeURIComponent(
+      username
+    )}&pass=${encodeURIComponent(password)}&hwid=${dummyHwid}&name=${encodeURIComponent(
+      KEYAUTH_CONFIG.name
+    )}&ownerid=${encodeURIComponent(KEYAUTH_CONFIG.ownerid)}`;
+
+    const response = await fetch(apiUrl, {
+      method: "GET",
+      headers: {
+        "User-Agent": "AeroDart-WebClient/1.0",
+      },
       cache: "no-store",
     });
 
-    const authData = await authRes.json();
+    const textResponse = await response.text();
+    let data;
 
-    if (authData.success) {
+    try {
+      data = JSON.parse(textResponse);
+    } catch {
+      return NextResponse.json(
+        { success: false, message: `KeyAuth antwortet nicht im JSON-Format: ${textResponse.substring(0, 100)}...` },
+        { status: 500 }
+      );
+    }
+
+    if (data.success) {
       return NextResponse.json({
         success: true,
         session: {
-          sessionId: initData.sessionid,
-          username: authData.info?.username || username,
-          expiry: authData.info?.subscriptions?.[0]?.expiry || "Unbegrenzt",
-          rank: authData.info?.subscriptions?.[0]?.subscription || "Pro Access",
+          sessionId: data.info?.sessionid || "web-session",
+          username: data.info?.username || username,
+          expiry: data.info?.subscriptions?.[0]?.expiry || "Aktiv",
+          rank: data.info?.subscriptions?.[0]?.subscription || "Mitglied",
         },
       });
     } else {
       return NextResponse.json(
-        { success: false, message: `Login: ${authData.message}` },
+        { success: false, message: data.message || "Anmeldung fehlgeschlagen." },
         { status: 400 }
       );
     }
   } catch (error: any) {
     return NextResponse.json(
-      { success: false, message: `System-Fehler: ${error?.message || "Unbekannt"}` },
+      { success: false, message: `Server-Fehler: ${error?.message || "Verbindung abgebrochen"}` },
       { status: 500 }
     );
   }
