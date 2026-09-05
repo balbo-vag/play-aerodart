@@ -45,6 +45,7 @@ export default function DashboardPage() {
 
   // Einstellungen State
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [selectedLanguage, setSelectedLanguage] = useState("de");
 
   const router = useRouter();
 
@@ -67,12 +68,11 @@ export default function DashboardPage() {
 
         const userId = session.user.id;
         const defaultUsername = session.user.user_metadata?.username || session.user.email?.split("@")[0] || "Spieler";
-        const defaultAvatar = session.user.user_metadata?.avatar_url || null;
 
         setMyProfile({
           id: userId,
           username: defaultUsername,
-          avatarUrl: defaultAvatar,
+          avatarUrl: null,
           gamesPlayed: 0,
           avg3Dart: null,
           winRate: null,
@@ -81,7 +81,7 @@ export default function DashboardPage() {
 
         setLoading(false);
 
-        // Profil-Daten (Inklusive Profilbild / Avatar) aus Supabase holen
+        // Profil-Daten aus Supabase laden
         supabase
           .from("profiles")
           .select("id, username, avatar_url, games_played, avg_3dart, win_rate, checkout_pct")
@@ -92,7 +92,7 @@ export default function DashboardPage() {
               setMyProfile({
                 id: userId,
                 username: data.username || defaultUsername,
-                avatarUrl: data.avatar_url || defaultAvatar,
+                avatarUrl: data.avatar_url || null,
                 gamesPlayed: data.games_played || 0,
                 avg3Dart: data.avg_3dart ?? null,
                 winRate: data.win_rate ?? null,
@@ -157,30 +157,29 @@ export default function DashboardPage() {
     router.push("/login");
   };
 
-  const handleSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!searchQuery.trim()) return;
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !myProfile) return;
 
-    const { data } = await supabase
-      .from("profiles")
-      .select("id, username, avatar_url")
-      .ilike("username", `%${searchQuery.trim().toLowerCase()}%`)
-      .neq("id", myProfile?.id)
-      .limit(5);
+    try {
+      const fileExt = file.name.split(".").pop();
+      const filePath = `${myProfile.id}-${Math.random()}.${fileExt}`;
 
-    setSearchResults(
-      (data || []).map((d) => ({
-        id: d.id,
-        username: d.username,
-        avatarUrl: d.avatar_url,
-      }))
-    );
-  };
+      const { error: uploadError } = await supabase.storage
+        .from("avatars")
+        .upload(filePath, file, { upsert: true });
 
-  const sendFriendRequest = async (receiverId: string) => {
-    if (!myProfile) return;
-    await supabase.from("friendships").insert({ sender_id: myProfile.id, receiver_id: receiverId, status: "pending" });
-    fetchFriendships(myProfile.id);
+      if (uploadError) throw uploadError;
+
+      const { data } = supabase.storage.from("avatars").getPublicUrl(filePath);
+      const publicUrl = data.publicUrl;
+
+      await supabase.from("profiles").update({ avatar_url: publicUrl }).eq("id", myProfile.id);
+
+      setMyProfile((prev) => (prev ? { ...prev, avatarUrl: publicUrl } : null));
+    } catch (err) {
+      alert("Fehler beim Hochladen des Profilbilds.");
+    }
   };
 
   const hasMinMatches = (myProfile?.gamesPlayed || 0) >= 10;
@@ -195,7 +194,7 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-[#0a0708] text-slate-100 font-sans pb-28 selection:bg-rose-600 selection:text-white">
-      {/* HEADER / TOP BAR */}
+      {/* HEADER */}
       <header className="px-4 py-3.5 flex items-center justify-between border-b border-rose-950/40 bg-[#0a0708]/85 sticky top-0 z-40 backdrop-blur-md">
         <button
           onClick={() => setShowSidebar(true)}
@@ -206,15 +205,14 @@ export default function DashboardPage() {
           </svg>
         </button>
 
-        {/* LOGO (Rubinrot & Smaragdgrün) */}
         <div className="flex items-center gap-2 cursor-pointer" onClick={() => router.push("/dashboard")}>
           <span className="font-black tracking-widest text-lg bg-gradient-to-r from-rose-500 via-red-400 to-emerald-400 bg-clip-text text-transparent font-mono">
             AERODART
           </span>
         </div>
 
-        {/* PROFILBILD & FREUNDE BUTTON */}
-        <div className="flex items-center gap-2.5">
+        {/* RECHTE ICONS (Nur Freunde Button) */}
+        <div className="flex items-center gap-2">
           <button
             onClick={() => setShowFriendsModal(true)}
             className="relative p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-slate-300 hover:text-rose-400 hover:border-rose-500/40 transition-all active:scale-95"
@@ -226,35 +224,19 @@ export default function DashboardPage() {
               </span>
             )}
           </button>
-
-          {/* Quick Profile Icon Header */}
-          <div
-            onClick={() => router.push("/dashboard/profile")}
-            className="w-9 h-9 rounded-xl border border-rose-500/30 overflow-hidden cursor-pointer hover:border-emerald-400 transition-all bg-slate-900 flex items-center justify-center"
-          >
-            {myProfile?.avatarUrl ? (
-              <img src={myProfile.avatarUrl} alt="Profil" className="w-full h-full object-cover" />
-            ) : (
-              <span className="font-bold text-xs text-rose-400 font-mono">
-                {myProfile?.username.charAt(0).toUpperCase()}
-              </span>
-            )}
-          </div>
         </div>
       </header>
 
       {/* HAUPTINHALT */}
       <main className="max-w-md mx-auto px-4 py-5 space-y-5">
-        {/* PROFIL & STATS CARD (Rubinrot & Grün Akzente) */}
+        {/* PROFIL & STATS CARD */}
         <div className="relative overflow-hidden bg-gradient-to-br from-[#160c10] via-[#0f0a0d] to-[#0d1410] border border-rose-900/40 rounded-2xl p-4 shadow-xl shadow-rose-950/20 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              {/* Profilbild Avatar Frame */}
-              <div
-                onClick={() => router.push("/dashboard/profile")}
-                className="relative w-14 h-14 rounded-2xl bg-gradient-to-br from-rose-500 to-emerald-500 p-[2px] shadow-lg shadow-rose-500/20 cursor-pointer group"
-              >
-                <div className="w-full h-full bg-slate-950 rounded-[14px] overflow-hidden flex items-center justify-center">
+              {/* Klickbarer Avatar Upload */}
+              <label className="relative w-14 h-14 rounded-2xl bg-gradient-to-br from-rose-500 to-emerald-500 p-[2px] shadow-lg shadow-rose-500/20 cursor-pointer group">
+                <input type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
+                <div className="w-full h-full bg-slate-950 rounded-[14px] overflow-hidden flex items-center justify-center relative">
                   {myProfile?.avatarUrl ? (
                     <img src={myProfile.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
                   ) : (
@@ -262,8 +244,11 @@ export default function DashboardPage() {
                       {myProfile?.username.charAt(0).toUpperCase()}
                     </span>
                   )}
+                  <div className="absolute inset-0 bg-black/60 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                    <span className="text-[10px] text-white font-bold uppercase">Ändern</span>
+                  </div>
                 </div>
-              </div>
+              </label>
 
               <div>
                 <h2 className="font-extrabold text-white uppercase tracking-wider text-sm">{myProfile?.username}</h2>
@@ -326,9 +311,6 @@ export default function DashboardPage() {
             <h3 className="text-2xl font-black text-white tracking-wider uppercase pt-1">JETZT SPIELEN</h3>
             <p className="text-xs text-slate-400">Local, Bot oder mit Freunden am Board</p>
           </div>
-          <div className="absolute right-3 bottom-2 text-6xl opacity-10 group-hover:opacity-20 group-hover:scale-110 transition-all">
-            🎯
-          </div>
         </div>
 
         <div
@@ -342,19 +324,15 @@ export default function DashboardPage() {
             <h3 className="text-2xl font-black text-white tracking-wider uppercase pt-1">GEGNER SUCHEN</h3>
             <p className="text-xs text-slate-400">Matchmaking nach Skill & Spielstärke</p>
           </div>
-          <div className="absolute right-3 bottom-2 text-6xl opacity-10 group-hover:opacity-20 group-hover:scale-110 transition-all">
-            ⚔️
-          </div>
         </div>
       </main>
 
-      {/* FULLY FUNCTIONAL SIDEBAR */}
+      {/* SIDEBAR */}
       {showSidebar && (
         <div className="fixed inset-0 z-50 flex">
           <div className="fixed inset-0 bg-black/80 backdrop-blur-sm" onClick={() => setShowSidebar(false)} />
 
           <div className="relative w-80 max-w-[80%] bg-[#0f090c] border-r border-rose-950/50 h-full p-4 flex flex-col space-y-5 z-10 overflow-y-auto">
-            {/* Header User Card */}
             <div
               onClick={() => { setShowSidebar(false); router.push("/dashboard/profile"); }}
               className="bg-[#170e13] p-4 rounded-2xl border border-rose-900/30 space-y-2 cursor-pointer hover:border-rose-500/40 transition-all"
@@ -374,7 +352,6 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* Funktionierende Sidebar Menüpunkte */}
             <div className="space-y-1 flex-1 text-xs font-semibold">
               <button
                 onClick={() => { setShowSidebar(false); router.push("/dashboard/profile"); }}
@@ -413,7 +390,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* EINSTELLUNGEN MODAL */}
+      {/* EINSTELLUNGEN MODAL MIT SPRACHAUSWAHL */}
       {showSettingsModal && (
         <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-[#120a0e] border border-rose-900/40 rounded-3xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
@@ -435,9 +412,19 @@ export default function DashboardPage() {
                 </button>
               </div>
 
-              <div className="flex items-center justify-between bg-slate-950 p-3 rounded-xl border border-slate-800">
-                <span className="text-xs font-medium text-slate-200">Sprache</span>
-                <span className="text-xs text-rose-400 font-mono font-bold">Deutsch</span>
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-slate-400">Sprache / Language</label>
+                <select
+                  value={selectedLanguage}
+                  onChange={(e) => setSelectedLanguage(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white focus:outline-none font-mono"
+                >
+                  <option value="de">🇩🇪 Deutsch</option>
+                  <option value="en">🇬🇧 English</option>
+                  <option value="nl">🇳🇱 Nederlands</option>
+                  <option value="es">🇪🇸 Español</option>
+                  <option value="fr">🇫🇷 Français</option>
+                </select>
               </div>
             </div>
 
@@ -451,90 +438,24 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* FREUNDESLISTE MODAL */}
-      {showFriendsModal && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-[#120a0e] border border-rose-900/40 rounded-3xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
-            <div className="flex justify-between items-center pb-2 border-b border-slate-800">
-              <h3 className="font-extrabold text-white text-xs uppercase tracking-wider">Freundesliste</h3>
-              <button onClick={() => setShowFriendsModal(false)} className="text-slate-400 hover:text-white">✕</button>
-            </div>
-
-            <div className="flex gap-1 bg-slate-950 p-1 rounded-xl">
-              <button
-                onClick={() => setActiveFriendTab("list")}
-                className={`flex-1 py-1.5 rounded-lg text-[11px] font-bold transition-all ${
-                  activeFriendTab === "list" ? "bg-gradient-to-r from-rose-600 to-emerald-600 text-white" : "text-slate-400"
-                }`}
-              >
-                Freunde ({friends.length})
-              </button>
-              <button
-                onClick={() => setActiveFriendTab("requests")}
-                className={`flex-1 py-1.5 rounded-lg text-[11px] font-bold transition-all ${
-                  activeFriendTab === "requests" ? "bg-gradient-to-r from-rose-600 to-emerald-600 text-white" : "text-slate-400"
-                }`}
-              >
-                Anfragen ({pendingRequests.length})
-              </button>
-            </div>
-
-            {activeFriendTab === "list" && (
-              <div className="space-y-2 max-h-48 overflow-y-auto">
-                {friends.length === 0 ? (
-                  <p className="text-xs text-slate-500 text-center py-4">Keine Freunde vorhanden.</p>
-                ) : (
-                  friends.map((f) => (
-                    <div key={f.id} className="bg-slate-950 p-2.5 rounded-xl flex items-center justify-between border border-slate-800/50">
-                      <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-lg overflow-hidden bg-slate-900 flex items-center justify-center text-[10px] font-bold text-rose-400">
-                          {f.friendProfile?.avatarUrl ? (
-                            <img src={f.friendProfile.avatarUrl} alt="" className="w-full h-full object-cover" />
-                          ) : (
-                            f.friendProfile?.username.charAt(0).toUpperCase()
-                          )}
-                        </div>
-                        <span className="font-mono text-xs text-slate-200">@{f.friendProfile?.username}</span>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* FULLY FUNCTIONAL FLOATING BOTTOM BAR */}
+      {/* FLOATING BOTTOM BAR (Saubere Verlinkung zu /dashboard/stats) */}
       <div className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-[#120a0e]/90 border border-rose-900/50 backdrop-blur-md rounded-2xl px-6 py-2.5 flex items-center gap-8 shadow-2xl z-30">
-        <button
-          onClick={() => router.push("/dashboard")}
-          className="flex flex-col items-center text-rose-500 text-[10px] font-extrabold transition-transform active:scale-90"
-        >
+        <button onClick={() => router.push("/dashboard")} className="flex flex-col items-center text-rose-500 text-[10px] font-extrabold">
           <span className="text-base">🏠</span>
           <span>Home</span>
         </button>
 
-        <button
-          onClick={() => router.push("/dashboard/new-game")}
-          className="flex flex-col items-center text-slate-400 hover:text-emerald-400 text-[10px] font-medium transition-transform active:scale-90"
-        >
+        <button onClick={() => router.push("/dashboard/new-game")} className="flex flex-col items-center text-slate-400 hover:text-emerald-400 text-[10px] font-medium">
           <span className="text-base">🎯</span>
           <span>Spielen</span>
         </button>
 
-        <button
-          onClick={() => router.push("/dashboard/online")}
-          className="flex flex-col items-center text-slate-400 hover:text-emerald-400 text-[10px] font-medium transition-transform active:scale-90"
-        >
+        <button onClick={() => router.push("/dashboard/online")} className="flex flex-col items-center text-slate-400 hover:text-emerald-400 text-[10px] font-medium">
           <span className="text-base">🌐</span>
           <span>Online</span>
         </button>
 
-        <button
-          onClick={() => router.push("/dashboard/profile")}
-          className="flex flex-col items-center text-slate-400 hover:text-rose-400 text-[10px] font-medium transition-transform active:scale-90"
-        >
+        <button onClick={() => router.push("/dashboard/stats")} className="flex flex-col items-center text-slate-400 hover:text-rose-400 text-[10px] font-medium">
           <span className="text-base">📊</span>
           <span>Stats</span>
         </button>
