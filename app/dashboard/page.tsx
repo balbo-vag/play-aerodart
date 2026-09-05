@@ -111,19 +111,16 @@ export default function DashboardPage() {
   const [myProfile, setMyProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Menü & Modal States
   const [showSidebar, setShowSidebar] = useState(false);
   const [showFriendsModal, setShowFriendsModal] = useState(false);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
 
-  // Freunde & Anfragen States
   const [friends, setFriends] = useState<Friendship[]>([]);
   const [pendingRequests, setPendingRequests] = useState<Friendship[]>([]);
   const [activeFriendTab, setActiveFriendTab] = useState<"list" | "requests" | "search">("list");
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<{ id: string; username: string; avatarUrl?: string | null }[]>([]);
 
-  // Einstellungen States
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [selectedLanguage, setSelectedLanguage] = useState("de");
 
@@ -148,40 +145,29 @@ export default function DashboardPage() {
         }
 
         const userId = session.user.id;
-        const defaultUsername = session.user.user_metadata?.username || session.user.email?.split("@")[0] || "Spieler";
-
-        setMyProfile({
-          id: userId,
-          username: defaultUsername,
-          avatarUrl: null,
-          elo: 1000,
-          gamesPlayed: 0,
-          avg3Dart: null,
-          winRate: null,
-          checkoutPct: null,
-        });
-
         setLoading(false);
 
-        supabase
+        // Name aus der DB hat IMMER Vorrang
+        const { data } = await supabase
           .from("profiles")
           .select("id, username, avatar_url, elo, games_played, avg_3dart, win_rate, checkout_pct")
           .eq("id", userId)
-          .maybeSingle()
-          .then(({ data }) => {
-            if (isMounted && data) {
-              setMyProfile({
-                id: userId,
-                username: data.username || defaultUsername,
-                avatarUrl: data.avatar_url || null,
-                elo: data.elo || 1000,
-                gamesPlayed: data.games_played || 0,
-                avg3Dart: data.avg_3dart ?? null,
-                winRate: data.win_rate ?? null,
-                checkoutPct: data.checkout_pct ?? null,
-              });
-            }
+          .maybeSingle();
+
+        if (isMounted) {
+          const finalUsername = data?.username || session.user.user_metadata?.username || session.user.email?.split("@")[0] || "Spieler";
+
+          setMyProfile({
+            id: userId,
+            username: finalUsername,
+            avatarUrl: data?.avatar_url || null,
+            elo: data?.elo || 1000,
+            gamesPlayed: data?.games_played || 0,
+            avg3Dart: data?.avg_3dart ?? null,
+            winRate: data?.win_rate ?? null,
+            checkoutPct: data?.checkout_pct ?? null,
           });
+        }
 
         fetchFriendships(userId);
       } catch (err) {
@@ -265,7 +251,7 @@ export default function DashboardPage() {
       setMyProfile((prev) => (prev ? { ...prev, avatarUrl: publicUrl } : null));
       alert("Profilbild erfolgreich geändert!");
     } catch (err) {
-      alert("Fehler beim Hochladen des Bildes. Bitte überprüfe das 'avatars' Storage Bucket in Supabase.");
+      alert("Fehler beim Hochladen des Bildes.");
     }
   };
 
@@ -312,7 +298,6 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-[#0a0708] text-slate-100 font-sans pb-28 selection:bg-rose-600 selection:text-white">
-      {/* HEADER */}
       <header className="px-4 py-3 flex items-center justify-between border-b border-rose-950/40 bg-[#0a0708]/85 sticky top-0 z-40 backdrop-blur-md">
         <button
           onClick={() => setShowSidebar(true)}
@@ -342,7 +327,6 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      {/* MAIN CONTENT */}
       <main className="max-w-md mx-auto px-4 py-5 space-y-5">
         <div className="relative overflow-hidden bg-gradient-to-br from-[#160c10] via-[#0f0a0d] to-[#0d1410] border border-rose-900/40 rounded-2xl p-4 shadow-xl shadow-rose-950/20 space-y-4">
           <div className="flex items-center justify-between">
@@ -656,7 +640,6 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* BOTTOM NAVIGATION BAR */}
       <div className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-[#120a0e]/90 border border-rose-900/50 backdrop-blur-md rounded-2xl px-6 py-2.5 flex items-center gap-8 shadow-2xl z-30">
         <button onClick={() => router.push("/dashboard")} className="flex flex-col items-center text-rose-500 text-[10px] font-extrabold">
           <span className="text-base">🏠</span>
