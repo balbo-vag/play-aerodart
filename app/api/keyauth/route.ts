@@ -12,52 +12,62 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { username, password } = body;
 
-    if (!username || !password) {
-      return NextResponse.json(
-        { success: false, message: "Bitte Benutzername und Passwort eingeben." },
-        { status: 400 }
-      );
-    }
-
     const dummyHwid = "WEB-" + Math.floor(Math.random() * 1000000);
 
     // 1. KeyAuth API App Init
-    const initParams = new URLSearchParams();
-    initParams.append("type", "init");
-    initParams.append("name", KEYAUTH_CONFIG.name);
-    initParams.append("ownerid", KEYAUTH_CONFIG.ownerid);
-    initParams.append("secret", KEYAUTH_CONFIG.secret);
-    initParams.append("version", KEYAUTH_CONFIG.version);
+    const initParams = new URLSearchParams({
+      type: "init",
+      name: KEYAUTH_CONFIG.name,
+      ownerid: KEYAUTH_CONFIG.ownerid,
+      secret: KEYAUTH_CONFIG.secret,
+      version: KEYAUTH_CONFIG.version,
+    });
 
     const initRes = await fetch("https://keyauth.win/api/1.2/", {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+      },
       body: initParams.toString(),
       cache: "no-store",
     });
 
-    const initData = await initRes.json();
+    const initText = await initRes.text();
+    let initData;
+    try {
+      initData = JSON.parse(initText);
+    } catch {
+      return NextResponse.json(
+        { success: false, message: `KeyAuth Server-Antwort ungültig: ${initText}` },
+        { status: 500 }
+      );
+    }
 
     if (!initData.success) {
       return NextResponse.json(
-        { success: false, message: `KeyAuth Init-Fehler: ${initData.message || "Ungültige App-Daten"}` },
+        { success: false, message: `Init Fehler: ${initData.message}` },
         { status: 400 }
       );
     }
 
     // 2. KeyAuth Login
-    const authParams = new URLSearchParams();
-    authParams.append("type", "login");
-    authParams.append("username", username);
-    authParams.append("pass", password);
-    authParams.append("hwid", dummyHwid);
-    authParams.append("sessionid", initData.sessionid);
-    authParams.append("name", KEYAUTH_CONFIG.name);
-    authParams.append("ownerid", KEYAUTH_CONFIG.ownerid);
+    const authParams = new URLSearchParams({
+      type: "login",
+      username: username,
+      pass: password,
+      hwid: dummyHwid,
+      sessionid: initData.sessionid,
+      name: KEYAUTH_CONFIG.name,
+      ownerid: KEYAUTH_CONFIG.ownerid,
+    });
 
     const authRes = await fetch("https://keyauth.win/api/1.2/", {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+      },
       body: authParams.toString(),
       cache: "no-store",
     });
@@ -76,13 +86,13 @@ export async function POST(req: NextRequest) {
       });
     } else {
       return NextResponse.json(
-        { success: false, message: `KeyAuth Login-Fehler: ${authData.message || "Zugangsdaten falsch"}` },
+        { success: false, message: `Login Fehler: ${authData.message}` },
         { status: 400 }
       );
     }
   } catch (error: any) {
     return NextResponse.json(
-      { success: false, message: `API-Verbindung gescheitert: ${error?.message || "Unbekannter Fehler"}` },
+      { success: false, message: `System-Fehler: ${error?.message || "Unbekannt"}` },
       { status: 500 }
     );
   }
