@@ -107,7 +107,6 @@ export default function DashboardPage() {
           </svg>
         </button>
 
-        {/* LOGO HIER DEUTLICH VERGRÖßERT (h-12 statt h-8) */}
         <div className="flex items-center cursor-pointer py-1" onClick={() => router.push("/dashboard")}>
           <img src="/logo.png" alt="AeroDart Logo" className="h-12 w-auto object-contain" />
         </div>
@@ -186,16 +185,31 @@ export default function DashboardPage() {
           )}
         </div>
 
+        {/* NEUER JETZT SPIELEN BUTTON MIT 3D-DARTPFEIL */}
         <div
           onClick={() => router.push("/dashboard/new-game")}
-          className="relative overflow-hidden rounded-2xl border border-rose-500/30 bg-gradient-to-r from-rose-950/60 via-slate-900 to-slate-950 p-5 cursor-pointer group shadow-xl hover:border-rose-500/60 transition-all"
+          className="relative overflow-hidden rounded-2xl border border-rose-500/40 bg-gradient-to-r from-rose-950/70 via-slate-900 to-slate-950 p-5 cursor-pointer group shadow-2xl hover:border-rose-500/85 transition-all"
         >
-          <div className="relative z-10 space-y-1">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/30 text-rose-400 text-[10px] font-bold">
-              <span>🎯</span> Schnelles Spiel
+          {/* Hintergrund-Glow Effekt */}
+          <div className="absolute -right-6 -bottom-6 w-36 h-36 bg-blue-600/20 rounded-full blur-2xl group-hover:bg-rose-600/30 transition-all pointer-events-none" />
+
+          <div className="flex items-center justify-between relative z-10">
+            <div className="space-y-1.5 pr-20">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-400 text-[10px] font-bold">
+                <span>🎯</span> Schnelles Spiel
+              </div>
+              <h3 className="text-2xl font-black text-white tracking-wider uppercase drop-shadow-md">JETZT SPIELEN</h3>
+              <p className="text-xs text-slate-400">Local, Bot oder mit Freunden am Board</p>
             </div>
-            <h3 className="text-2xl font-black text-white tracking-wider uppercase pt-1">JETZT SPIELEN</h3>
-            <p className="text-xs text-slate-400">Local, Bot oder mit Freunden am Board</p>
+
+            {/* 3D-PFEIL BILD RECHTS IM BUTTON PLATZIERT */}
+            <div className="absolute right-[-10px] top-1/2 -translate-y-1/2 w-32 h-32 pointer-events-none flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
+              <img
+                src="/dart-3d.png"
+                alt="3D Dartpfeil"
+                className="w-full h-full object-contain drop-shadow-[0_10px_15px_rgba(0,0,0,0.8)] rotate-[-15deg]"
+              />
+            </div>
           </div>
         </div>
       </main>
