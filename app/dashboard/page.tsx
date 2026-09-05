@@ -205,7 +205,7 @@ export default function DashboardPage() {
             {/* 3D-PFEIL BILD RECHTS IM BUTTON PLATZIERT */}
             <div className="absolute right-[-10px] top-1/2 -translate-y-1/2 w-32 h-32 pointer-events-none flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
               <img
-                src="/dart-3d.png"
+                src="/dart-3d.PNG"
                 alt="3D Dartpfeil"
                 className="w-full h-full object-contain drop-shadow-[0_10px_15px_rgba(0,0,0,0.8)] rotate-[-15deg]"
               />
