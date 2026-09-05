@@ -41,6 +41,7 @@ export default function DashboardPage() {
         const userId = session.user.id;
         const fallbackName = session.user.user_metadata?.username || session.user.email?.split("@")[0] || "Spieler";
 
+        // WICHTIG: avatar_url wird hier explizit mitgeladen
         let { data } = await supabase
           .from("profiles")
           .select("id, username, avatar_url, elo, games_played, avg_3dart, win_rate, checkout_pct")
@@ -123,10 +124,10 @@ export default function DashboardPage() {
         <div className="relative overflow-hidden bg-gradient-to-br from-[#160c10] via-[#0f0a0d] to-[#0d1410] border border-rose-900/40 rounded-2xl p-4 shadow-xl space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-rose-500 to-emerald-500 p-[2px] shadow-lg">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-rose-500 to-emerald-500 p-[2px] shadow-lg flex-shrink-0">
                 <div className="w-full h-full bg-slate-950 rounded-[14px] overflow-hidden flex items-center justify-center">
                   {myProfile?.avatarUrl ? (
-                    <img src={myProfile.avatarUrl} alt="" className="w-full h-full object-cover" />
+                    <img src={myProfile.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
                   ) : (
                     <span className="text-xl font-black text-rose-500 font-mono">
                       {myProfile?.username?.charAt(0).toUpperCase()}
@@ -210,7 +211,7 @@ export default function DashboardPage() {
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl overflow-hidden bg-slate-900 border border-rose-500/30 flex items-center justify-center font-bold text-rose-500 font-mono">
                   {myProfile?.avatarUrl ? (
-                    <img src={myProfile.avatarUrl} alt="" className="w-full h-full object-cover" />
+                    <img src={myProfile.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
                   ) : (
                     myProfile?.username?.charAt(0).toUpperCase()
                   )}
