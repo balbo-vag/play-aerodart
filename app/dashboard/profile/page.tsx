@@ -28,12 +28,20 @@ export default function ProfilePage() {
   const [uploading, setUploading] = useState(false);
   const router = useRouter();
 
+  // Username States
   const [isEditingUsername, setIsEditingUsername] = useState(false);
   const [newUsername, setNewUsername] = useState("");
   const [usernameError, setUsernameError] = useState<string | null>(null);
   const [isUsernameValid, setIsUsernameValid] = useState(false);
-  const [isCheckingUsername, setIsCheckingUsername] = useState(false);
   const [savingUsername, setSavingUsername] = useState(false);
+
+  // Password States
+  const [isEditingPassword, setIsEditingPassword] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [savingPassword, setSavingPassword] = useState(false);
 
   useEffect(() => {
     async function loadUserData() {
@@ -78,46 +86,38 @@ export default function ProfilePage() {
   const checkUsernameAvailability = useCallback(
     async (val: string) => {
       const cleanVal = val.trim().toLowerCase();
-
       if (!cleanVal) {
         setUsernameError(null);
         setIsUsernameValid(false);
         return;
       }
-
       if (cleanVal.length < 3 || cleanVal.length > 18) {
         setUsernameError("Muss zwischen 3 und 18 Zeichen lang sein.");
         setIsUsernameValid(false);
         return;
       }
-
       if (!/^[a-zA-Z0-9_]+$/.test(cleanVal)) {
         setUsernameError("Nur Buchstaben, Zahlen und Unterstriche erlaubt.");
         setIsUsernameValid(false);
         return;
       }
-
       if (BANNED_WORDS.some((word) => cleanVal.includes(word))) {
         setUsernameError("Dieser Name enthält nicht erlaubte Begriffe.");
         setIsUsernameValid(false);
         return;
       }
-
       if (cleanVal === profile?.username.toLowerCase()) {
         setUsernameError("Das ist bereits dein aktueller Name.");
         setIsUsernameValid(false);
         return;
       }
 
-      setIsCheckingUsername(true);
       const { data } = await supabase
         .from("profiles")
         .select("id")
         .ilike("username", cleanVal)
         .neq("id", profile?.id)
         .maybeSingle();
-
-      setIsCheckingUsername(false);
 
       if (data) {
         setUsernameError("Dieser Benutzername ist bereits vergeben.");
@@ -138,7 +138,6 @@ export default function ProfilePage() {
 
   const handleSaveUsername = async () => {
     if (!isUsernameValid || !profile) return;
-
     setSavingUsername(true);
     const cleanName = newUsername.trim();
 
@@ -149,7 +148,6 @@ export default function ProfilePage() {
         .eq("id", profile.id);
 
       if (dbError) throw dbError;
-
       await supabase.auth.updateUser({ data: { username: cleanName } });
 
       alert("Benutzername erfolgreich geändert!");
@@ -157,6 +155,34 @@ export default function ProfilePage() {
     } catch (err: any) {
       alert("Fehler beim Speichern: " + err.message);
       setSavingUsername(false);
+    }
+  };
+
+  const handleSavePassword = async () => {
+    setPasswordError(null);
+    if (!newPassword || newPassword.length < 6) {
+      setPasswordError("Das neue Passwort muss mindestens 6 Zeichen lang sein.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError("Die Passwörter stimmen nicht überein.");
+      return;
+    }
+
+    setSavingPassword(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+
+      alert("Passwort erfolgreich geändert!");
+      setIsEditingPassword(false);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (err: any) {
+      setPasswordError(err.message || "Fehler beim Ändern des Passworts.");
+    } finally {
+      setSavingPassword(false);
     }
   };
 
@@ -178,10 +204,18 @@ export default function ProfilePage() {
       const { data } = supabase.storage.from("avatars").getPublicUrl(fileName);
       const publicUrl = data.publicUrl;
 
-      await supabase.from("profiles").update({ avatar_url: publicUrl }).eq("id", profile.id);
+      // In profiles speichern, damit Dashboard & Suchen es sofort auslesen
+      const { error: updateError } = await supabase
+        .from("profiles")
+        .update({ avatar_url: publicUrl })
+        .eq("id", profile.id);
+
+      if (updateError) throw updateError;
+
       setProfile((prev) => (prev ? { ...prev, avatarUrl: publicUrl } : null));
-    } catch (err) {
-      alert("Fehler beim Hochladen.");
+      alert("Profilbild erfolgreich aktualisiert!");
+    } catch (err: any) {
+      alert("Fehler beim Hochladen: " + (err.message || "Unbekannter Fehler"));
     } finally {
       setUploading(false);
     }
@@ -196,7 +230,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0a0708] text-slate-100 font-sans pb-28 animate-fadeIn">
+    <div className="min-h-screen bg-[#0a0708] text-slate-100 font-sans pb-28">
       <header className="px-4 py-3.5 flex items-center justify-between border-b border-rose-950/40 bg-[#0a0708]/85 sticky top-0 z-40 backdrop-blur-md">
         <div className="flex items-center cursor-pointer" onClick={() => router.push("/dashboard")}>
           <img src="/logo.png" alt="AeroDart Logo" className="h-8 w-auto object-contain" />
@@ -221,7 +255,9 @@ export default function ProfilePage() {
                 )}
                 <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                   <span className="text-base">📷</span>
-                  <span className="text-[9px] text-white font-bold uppercase mt-1">Ändern</span>
+                  <span className="text-[9px] text-white font-bold uppercase mt-1">
+                    {uploading ? "Läd..." : "Ändern"}
+                  </span>
                 </div>
               </div>
             </label>
@@ -279,6 +315,56 @@ export default function ProfilePage() {
               <p className="text-[10px] text-slate-500 uppercase font-semibold">E-Mail Adresse</p>
               <p className="text-sm font-mono text-white font-bold mt-0.5">{profile?.email}</p>
             </div>
+
+            {/* Passwort Ändern Box */}
+            <div className="bg-slate-950/80 border border-slate-800/80 rounded-2xl p-4">
+              <div className="flex justify-between items-center">
+                <div>
+                  <p className="text-[10px] text-slate-500 uppercase font-semibold">Passwort</p>
+                  <p className="text-sm font-mono text-white font-bold mt-0.5">••••••••</p>
+                </div>
+                <button
+                  onClick={() => setIsEditingPassword(!isEditingPassword)}
+                  className="bg-rose-500/10 border border-rose-500/30 text-rose-400 text-[10px] font-bold px-3 py-1.5 rounded-xl uppercase hover:bg-rose-500 hover:text-white transition-all"
+                >
+                  {isEditingPassword ? "Abbrechen" : "Ändern"}
+                </button>
+              </div>
+
+              {isEditingPassword && (
+                <div className="mt-4 pt-4 border-t border-slate-800/80 space-y-3">
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-slate-400 font-mono">Neues Passwort:</label>
+                    <input
+                      type="password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Min. 6 Zeichen"
+                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-rose-500"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-slate-400 font-mono">Passwort bestätigen:</label>
+                    <input
+                      type="password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Passwort wiederholen"
+                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-rose-500"
+                    />
+                    {passwordError && <p className="text-[10px] text-rose-500 font-mono mt-1">❌ {passwordError}</p>}
+                  </div>
+                  <button
+                    onClick={handleSavePassword}
+                    disabled={savingPassword}
+                    className="w-full bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white font-black py-2.5 rounded-xl uppercase text-xs"
+                  >
+                    {savingPassword ? "Speichert..." : "Passwort aktualisieren"}
+                  </button>
+                </div>
+              )}
+            </div>
+
           </div>
         </div>
       </main>
