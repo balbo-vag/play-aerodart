@@ -10,8 +10,8 @@ export interface KeyAuthSession {
 
 const KEYAUTH_CONFIG = {
   name: "Aerodart",
-  ownerid: "6CJAFz0jP8", // Nur serverseitig geschützt
-  secret: "0a66de06c92d4c362466e23dfe8fe4296d81ca544e259b8f89636a9e8a79818d", // Nur serverseitig geschützt
+  ownerid: "DEINE_ECHTE_OWNER_ID", // Bitte ersetzen
+  secret: "DEIN_ECHTES_APP_SECRET", // Bitte ersetzen
   version: "1.0",
 };
 
@@ -20,18 +20,17 @@ export async function loginUser(formData: FormData) {
   const password = formData.get("password") as string;
 
   if (!username || !password) {
-    return { success: false, message: "Bitte alle Felder ausfüllen." };
+    return { success: false, message: "Bitte Felder ausfüllen." };
   }
 
   try {
     const dummyHwid = "WEB-" + Math.floor(Math.random() * 1000000);
 
-    // 1. Sichere Server-Initialisierung
     const initRes = await fetch("https://keyauth.win/api/1.2/", {
       method: "POST",
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+        "User-Agent": "KeyAuth-Python-Wrapper", 
       },
       body: new URLSearchParams({
         type: "init",
@@ -43,18 +42,27 @@ export async function loginUser(formData: FormData) {
       cache: "no-store",
     });
 
-    const initData = await initRes.json();
+    const initText = await initRes.text();
+    let initData;
 
-    if (!initData.success) {
-      return { success: false, message: `System-Fehler: ${initData.message}` };
+    try {
+      initData = JSON.parse(initText);
+    } catch {
+      return { 
+        success: false, 
+        message: `Cloudflare-Sperre. Server-Antwort: ${initText.substring(0, 60)}` 
+      };
     }
 
-    // 2. Sichere Server-Anmeldung
+    if (!initData.success) {
+      return { success: false, message: `KeyAuth: ${initData.message}` };
+    }
+
     const loginRes = await fetch("https://keyauth.win/api/1.2/", {
       method: "POST",
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+        "User-Agent": "KeyAuth-Python-Wrapper",
       },
       body: new URLSearchParams({
         type: "login",
@@ -81,15 +89,9 @@ export async function loginUser(formData: FormData) {
         },
       };
     } else {
-      return {
-        success: false,
-        message: loginData.message || "Ungültige Anmeldedaten.",
-      };
+      return { success: false, message: loginData.message || "Anmeldung fehlgeschlagen." };
     }
   } catch (error: any) {
-    return {
-      success: false,
-      message: "Verbindung zu den Auth-Servern nicht möglich.",
-    };
+    return { success: false, message: `System-Fehler: ${error?.message}` };
   }
 }
