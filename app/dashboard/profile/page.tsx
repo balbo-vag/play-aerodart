@@ -20,7 +20,6 @@ interface UserProfile {
   email: string;
   avatarUrl?: string | null;
   createdAt: string;
-  usernameChangedAt?: string | null;
 }
 
 export default function ProfilePage() {
@@ -47,10 +46,9 @@ export default function ProfilePage() {
       const userId = session.user.id;
       const defaultName = session.user.user_metadata?.username || session.user.email?.split("@")[0] || "Spieler";
 
-      // Profil aus DB holen oder direkt anlegen falls nicht vorhanden
       let { data } = await supabase
         .from("profiles")
-        .select("id, username, avatar_url, username_changed_at")
+        .select("id, username, avatar_url")
         .eq("id", userId)
         .maybeSingle();
 
@@ -69,7 +67,6 @@ export default function ProfilePage() {
         email: session.user.email || "",
         avatarUrl: data?.avatar_url || null,
         createdAt: new Date(session.user.created_at).toLocaleDateString("de-DE"),
-        usernameChangedAt: data?.username_changed_at || null,
       });
 
       setLoading(false);
@@ -77,14 +74,6 @@ export default function ProfilePage() {
 
     loadUserData();
   }, [router]);
-
-  const getDaysUntilChange = (): number => {
-    if (!profile?.usernameChangedAt) return 0;
-    const lastChanged = new Date(profile.usernameChangedAt).getTime();
-    const now = new Date().getTime();
-    const diffDays = Math.ceil((now - lastChanged) / (1000 * 3600 * 24));
-    return diffDays < 14 ? 14 - diffDays : 0;
-  };
 
   const checkUsernameAvailability = useCallback(
     async (val: string) => {
@@ -151,13 +140,12 @@ export default function ProfilePage() {
     if (!isUsernameValid || !profile) return;
 
     setSavingUsername(true);
-    const now = new Date().toISOString();
     const cleanName = newUsername.trim();
 
     try {
       const { error: dbError } = await supabase
         .from("profiles")
-        .update({ username: cleanName, username_changed_at: now })
+        .update({ username: cleanName })
         .eq("id", profile.id);
 
       if (dbError) throw dbError;
@@ -165,7 +153,7 @@ export default function ProfilePage() {
       await supabase.auth.updateUser({ data: { username: cleanName } });
 
       alert("Benutzername erfolgreich geändert!");
-      window.location.href = "/dashboard";
+      window.location.reload();
     } catch (err: any) {
       alert("Fehler beim Speichern: " + err.message);
       setSavingUsername(false);
@@ -207,8 +195,6 @@ export default function ProfilePage() {
     );
   }
 
-  const daysLeft = getDaysUntilChange();
-
   return (
     <div className="min-h-screen bg-[#0a0708] text-slate-100 font-sans pb-28 animate-fadeIn">
       <header className="px-4 py-3.5 flex items-center justify-between border-b border-rose-950/40 bg-[#0a0708]/85 sticky top-0 z-40 backdrop-blur-md">
@@ -247,24 +233,20 @@ export default function ProfilePage() {
 
           <div className="space-y-4">
             <h3 className="text-xs uppercase tracking-wider text-rose-400 font-extrabold">Account Einstellungen</h3>
+            
+            {/* Nutzername Box */}
             <div className="bg-slate-950/80 border border-slate-800/80 rounded-2xl p-4">
               <div className="flex justify-between items-center">
                 <div>
                   <p className="text-[10px] text-slate-500 uppercase font-semibold">Nutzername</p>
                   <p className="text-sm font-mono text-white font-bold mt-0.5">@{profile?.username}</p>
                 </div>
-                {daysLeft === 0 ? (
-                  <button
-                    onClick={() => setIsEditingUsername(!isEditingUsername)}
-                    className="bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[10px] font-bold px-3 py-1.5 rounded-xl uppercase hover:bg-emerald-500 hover:text-slate-950 transition-all"
-                  >
-                    {isEditingUsername ? "Abbrechen" : "Ändern"}
-                  </button>
-                ) : (
-                  <span className="text-[10px] font-mono text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-xl">
-                    🔒 Noch {daysLeft} Tag(e)
-                  </span>
-                )}
+                <button
+                  onClick={() => setIsEditingUsername(!isEditingUsername)}
+                  className="bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[10px] font-bold px-3 py-1.5 rounded-xl uppercase hover:bg-emerald-500 hover:text-slate-950 transition-all"
+                >
+                  {isEditingUsername ? "Abbrechen" : "Ändern"}
+                </button>
               </div>
 
               {isEditingUsername && (
@@ -286,10 +268,16 @@ export default function ProfilePage() {
                     disabled={!isUsernameValid || savingUsername}
                     className="w-full bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-black py-2.5 rounded-xl uppercase text-xs"
                   >
-                    {savingUsername ? "Speichert..." : "Ändern & Sperren"}
+                    {savingUsername ? "Speichert..." : "Ändern"}
                   </button>
                 </div>
               )}
+            </div>
+
+            {/* E-Mail Adresse Box */}
+            <div className="bg-slate-950/80 border border-slate-800/80 rounded-2xl p-4">
+              <p className="text-[10px] text-slate-500 uppercase font-semibold">E-Mail Adresse</p>
+              <p className="text-sm font-mono text-white font-bold mt-0.5">{profile?.email}</p>
             </div>
           </div>
         </div>
@@ -312,4 +300,3 @@ export default function ProfilePage() {
     </div>
   );
 }
-
