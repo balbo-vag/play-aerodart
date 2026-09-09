@@ -7,17 +7,15 @@ import BottomNav from "@/components/BottomNav";
 export default function NewGamePage() {
   const router = useRouter();
 
-  // Wir leiten vorerst alle Modi auf eine stabile Spiel-Setup-Seite oder X01 um, 
-  // damit keine 404-Fehler mehr auftreten.
   const gameModes = [
     { title: "X01 MATCH", badge: "Klassisch", desc: "Der Standard. Herunterzählen von Startpunkten bis auf Punkt Null mit Checkout.", route: "/dashboard/new-game/x01" },
-    { title: "BOB'S 27", badge: "Training", desc: "Starte mit 27 Punkten. Treffe die geforderten Doppel um Punkte zu sammeln.", route: "/dashboard/new-game/x01" },
-    { title: "CRICKET", badge: "Taktik", desc: "Besetze die Felder 15 bis 20 und das Bullseye vor deinem Gegner.", route: "/dashboard/new-game/x01" },
-    { title: "AROUND THE CLOCK", badge: "Präzision", desc: "Treffe nacheinander alle Segmente von 1 bis 20 und schließe mit Bull ab.", route: "/dashboard/new-game/x01" },
-    { title: "HALVE IT / SHANGHAI", badge: "Party", desc: "Sammle Punkte auf vorgegebene Ziele. Bei Fehlschuss halbiert sich dein Score.", route: "/dashboard/new-game/x01" },
-    { title: "HIGH SCORE", badge: "Power", desc: "Wer erzielt in 7 Runden (21 Darts) die höchste Punktzahl?", route: "/dashboard/new-game/x01" },
-    { title: "ELIMINATION", badge: "Party", desc: "Erreiche die genaue Punktzahl des Gegners, um ihn wieder auf 0 zu werfen.", route: "/dashboard/new-game/x01" },
-    { title: "170 / CHECKOUT TRAINER", badge: "Pro Training", desc: "Trainiere spezifische High-Finish-Wege ab 170 unter Zeitdruck.", route: "/dashboard/new-game/x01" },
+    { title: "BOB'S 27", badge: "Training", desc: "Starte mit 27 Punkten. Treffe die geforderten Doppel um Punkte zu sammeln.", route: "/dashboard/new-game/bobs27" },
+    { title: "CRICKET", badge: "Taktik", desc: "Besetze die Felder 15 bis 20 und das Bullseye vor deinem Gegner.", route: "/dashboard/new-game/cricket" },
+    { title: "AROUND THE CLOCK", badge: "Präzision", desc: "Treffe nacheinander alle Segmente von 1 bis 20 und schließe mit Bull ab.", route: "/dashboard/new-game/around-the-clock" },
+    { title: "HALVE IT / SHANGHAI", badge: "Party", desc: "Sammle Punkte auf vorgegebene Ziele. Bei Fehlschuss halbiert sich dein Score.", route: "/dashboard/new-game/halve-it" },
+    { title: "HIGH SCORE", badge: "Power", desc: "Wer erzielt in 7 Runden (21 Darts) die höchste Punktzahl?", route: "/dashboard/new-game/high-score" },
+    { title: "ELIMINATION", badge: "Party", desc: "Erreiche die genaue Punktzahl des Gegners, um ihn wieder auf 0 zu werfen.", route: "/dashboard/new-game/elimination" },
+    { title: "170 / CHECKOUT TRAINER", badge: "Pro Training", desc: "Trainiere spezifische High-Finish-Wege ab 170 unter Zeitdruck.", route: "/dashboard/new-game/checkout-trainer" },
   ];
 
   return (
