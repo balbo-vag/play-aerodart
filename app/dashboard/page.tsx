@@ -121,11 +121,11 @@ export default function DashboardPage() {
         </button>
       </header>
 
-      {/* RESPONSIVE MAIN CONTENT (Desktop: 2 Spalten, Mobil: 1 Spalte) */}
+      {/* MAIN CONTENT */}
       <main className="max-w-5xl mx-auto px-4 md:px-8 py-6 space-y-6">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           
-          {/* Linke Seite (Profil & Stats - 2 Spalten breit auf Desktop) */}
+          {/* Linke Spalte (Profil & Stats) */}
           <div className="lg:col-span-2 space-y-6">
             <div className="relative overflow-hidden bg-gradient-to-br from-[#160c10] via-[#0f0a0d] to-[#0d1410] border border-rose-900/40 rounded-2xl p-5 md:p-6 shadow-xl space-y-5">
               <div className="flex items-center justify-between flex-wrap gap-4">
@@ -193,13 +193,12 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* Rechte Seite (Jetzt Spielen Button mit 3D Dartpfeil - 1 Spalte breit auf Desktop) */}
+          {/* Rechte Spalte (Jetzt Spielen Button mit 3D Dartpfeil) */}
           <div className="space-y-6 flex flex-col justify-between">
             <div
               onClick={() => router.push("/dashboard/new-game")}
               className="relative overflow-hidden rounded-2xl border border-rose-500/40 bg-gradient-to-r from-rose-950/70 via-slate-900 to-slate-950 p-6 cursor-pointer group shadow-2xl hover:border-rose-500/85 transition-all flex-1 flex items-center min-h-[140px]"
             >
-              {/* Hintergrund-Glow Effekt */}
               <div className="absolute -right-6 -bottom-6 w-36 h-36 bg-blue-600/20 rounded-full blur-2xl group-hover:bg-rose-600/30 transition-all pointer-events-none" />
 
               <div className="flex items-center justify-between relative z-10 w-full">
@@ -211,7 +210,6 @@ export default function DashboardPage() {
                   <p className="text-xs text-slate-400">Local, Bot oder mit Freunden am Board</p>
                 </div>
 
-                {/* 3D-PFEIL BILD RECHTS IM BUTTON */}
                 <div className="absolute right-[-10px] top-1/2 -translate-y-1/2 w-32 h-32 md:w-36 md:h-36 pointer-events-none flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
                   <img
                     src="/dart-3d.png"
@@ -281,18 +279,18 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* BOTTOM NAVIGATION BAR */}
-      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-[#120a0e]/90 border border-rose-900/50 backdrop-blur-md rounded-2xl px-6 py-2.5 flex items-center gap-8 shadow-2xl z-30">
-        <button onClick={() => router.push("/dashboard")} className="flex flex-col items-center text-rose-500 text-[10px] font-extrabold">
+      {/* STABILE FOOTER NAVIGATION (Mit fester Reihenfolge: Home, Spielen, Ranking, Stats) */}
+      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-[#120a0e]/95 border border-rose-900/50 backdrop-blur-md rounded-2xl px-6 py-2.5 flex items-center gap-6 md:gap-10 shadow-2xl z-30">
+        <button onClick={() => router.push("/dashboard")} className="flex flex-col items-center text-rose-500 text-[10px] md:text-xs font-extrabold transition-colors">
           <span>🏠</span><span>Home</span>
         </button>
-        <button onClick={() => router.push("/dashboard/new-game")} className="flex flex-col items-center text-slate-400 hover:text-emerald-400 text-[10px] transition-colors">
+        <button onClick={() => router.push("/dashboard/new-game")} className="flex flex-col items-center text-slate-400 hover:text-emerald-400 text-[10px] md:text-xs font-semibold transition-colors">
           <span>🎯</span><span>Spielen</span>
         </button>
-        <button onClick={() => router.push("/dashboard/leaderboard")} className="flex flex-col items-center text-slate-400 hover:text-rose-400 text-[10px] transition-colors">
+        <button onClick={() => router.push("/dashboard/leaderboard")} className="flex flex-col items-center text-slate-400 hover:text-rose-400 text-[10px] md:text-xs font-semibold transition-colors">
           <span>🏆</span><span>Ranking</span>
         </button>
-        <button onClick={() => router.push("/dashboard/stats")} className="flex flex-col items-center text-slate-400 hover:text-rose-400 text-[10px] transition-colors">
+        <button onClick={() => router.push("/dashboard/stats")} className="flex flex-col items-center text-slate-400 hover:text-rose-400 text-[10px] md:text-xs font-semibold transition-colors">
           <span>📊</span><span>Stats</span>
         </button>
       </div>
