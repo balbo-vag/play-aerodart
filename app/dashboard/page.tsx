@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { getRankByElo } from "../../lib/ranks";
+import BottomNav from "@/components/BottomNav";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -108,7 +109,6 @@ export default function DashboardPage() {
           </svg>
         </button>
 
-        {/* Vergrößertes Logo */}
         <div className="flex items-center cursor-pointer py-1" onClick={() => router.push("/dashboard")}>
           <img src="/logo.png" alt="AeroDart Logo" className="h-12 md:h-14 w-auto object-contain" />
         </div>
@@ -124,8 +124,6 @@ export default function DashboardPage() {
       {/* MAIN CONTENT */}
       <main className="max-w-5xl mx-auto px-4 md:px-8 py-6 space-y-6">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          
-          {/* Linke Spalte (Profil & Stats) */}
           <div className="lg:col-span-2 space-y-6">
             <div className="relative overflow-hidden bg-gradient-to-br from-[#160c10] via-[#0f0a0d] to-[#0d1410] border border-rose-900/40 rounded-2xl p-5 md:p-6 shadow-xl space-y-5">
               <div className="flex items-center justify-between flex-wrap gap-4">
@@ -193,7 +191,6 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* Rechte Spalte (Jetzt Spielen Button mit 3D Dartpfeil) */}
           <div className="space-y-6 flex flex-col justify-between">
             <div
               onClick={() => router.push("/dashboard/new-game")}
@@ -212,7 +209,7 @@ export default function DashboardPage() {
 
                 <div className="absolute right-[-10px] top-1/2 -translate-y-1/2 w-32 h-32 md:w-36 md:h-36 pointer-events-none flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
                   <img
-                    src="/dart-3d.png"
+                    src="/dart-3D.png"
                     alt="3D Dartpfeil"
                     className="w-full h-full object-contain drop-shadow-[0_10px_15px_rgba(0,0,0,0.8)] rotate-[-15deg]"
                   />
@@ -220,11 +217,10 @@ export default function DashboardPage() {
               </div>
             </div>
           </div>
-
         </div>
       </main>
 
-      {/* SIDEBAR NAVIGATION */}
+      {/* SIDEBAR */}
       {showSidebar && (
         <div className="fixed inset-0 z-50 flex">
           <div className="fixed inset-0 bg-black/80 backdrop-blur-sm" onClick={() => setShowSidebar(false)} />
@@ -249,29 +245,17 @@ export default function DashboardPage() {
             </div>
 
             <div className="space-y-1.5 flex-1 text-xs font-semibold">
-              <button
-                onClick={() => { setShowSidebar(false); router.push("/dashboard/profile"); }}
-                className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-slate-900 text-slate-300 transition-colors"
-              >
+              <button onClick={() => { setShowSidebar(false); router.push("/dashboard/profile"); }} className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-slate-900 text-slate-300 transition-colors">
                 <span>👤 Profil & Konto</span><span>›</span>
               </button>
-              <button
-                onClick={() => { setShowSidebar(false); router.push("/dashboard/setup"); }}
-                className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-slate-900 text-slate-300 transition-colors"
-              >
+              <button onClick={() => { setShowSidebar(false); router.push("/dashboard/setup"); }} className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-slate-900 text-slate-300 transition-colors">
                 <span>🎯 Board-Kamera Setup</span><span>›</span>
               </button>
-              <button
-                onClick={() => { setShowSidebar(false); router.push("/dashboard/settings"); }}
-                className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-slate-900 text-slate-300 transition-colors"
-              >
+              <button onClick={() => { setShowSidebar(false); router.push("/dashboard/settings"); }} className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-slate-900 text-slate-300 transition-colors">
                 <span>⚙️ Einstellungen</span><span>›</span>
               </button>
               <hr className="border-slate-800/80 my-3" />
-              <button
-                onClick={handleLogout}
-                className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-rose-500/10 text-rose-400 transition-colors"
-              >
+              <button onClick={handleLogout} className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-rose-500/10 text-rose-400 transition-colors">
                 <span>🚪 Abmelden</span>
               </button>
             </div>
@@ -279,21 +263,8 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* STABILE FOOTER NAVIGATION (Mit fester Reihenfolge: Home, Spielen, Ranking, Stats) */}
-      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-[#120a0e]/95 border border-rose-900/50 backdrop-blur-md rounded-2xl px-6 py-2.5 flex items-center gap-6 md:gap-10 shadow-2xl z-30">
-        <button onClick={() => router.push("/dashboard")} className="flex flex-col items-center text-rose-500 text-[10px] md:text-xs font-extrabold transition-colors">
-          <span>🏠</span><span>Home</span>
-        </button>
-        <button onClick={() => router.push("/dashboard/new-game")} className="flex flex-col items-center text-slate-400 hover:text-emerald-400 text-[10px] md:text-xs font-semibold transition-colors">
-          <span>🎯</span><span>Spielen</span>
-        </button>
-        <button onClick={() => router.push("/dashboard/leaderboard")} className="flex flex-col items-center text-slate-400 hover:text-rose-400 text-[10px] md:text-xs font-semibold transition-colors">
-          <span>🏆</span><span>Ranking</span>
-        </button>
-        <button onClick={() => router.push("/dashboard/stats")} className="flex flex-col items-center text-slate-400 hover:text-rose-400 text-[10px] md:text-xs font-semibold transition-colors">
-          <span>📊</span><span>Stats</span>
-        </button>
-      </div>
+      {/* ZENTRALE BOTTOM NAV */}
+      <BottomNav />
     </div>
   );
 }
