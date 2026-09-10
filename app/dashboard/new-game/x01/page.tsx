@@ -22,10 +22,10 @@ export default function X01GamePage() {
   const [customScoreInput, setCustomScoreInput] = useState<string>("501");
   const [outMode, setOutMode] = useState<"double" | "single" | "master">("double");
   
-  // Modus: First to / Best of
+  // Modus: First to / Best of & Legs / Sets
   const [matchModeType, setMatchModeType] = useState<"legs" | "sets">("legs");
   const [matchSubType, setMatchSubType] = useState<"firstTo" | "bestOf">("firstTo");
-  const [targetValue, setTargetValue] = useState<number>(3);
+  const [targetValue, setTargetValue] = useState<number>(3); // Standardwert
 
   const [players, setPlayers] = useState<Player[]>([
     { id: "1", name: "Du", isBot: false, score: 501, legsWon: 0, setsWon: 0 },
@@ -170,6 +170,7 @@ export default function X01GamePage() {
     finishPlayerTurn(tempScore, [totalScore]);
   };
 
+  // --- KORREKTE GEWINN-LOGIK FÜR LEGS & SETS ---
   const checkLegWin = (winningPlayer: Player, newScore: number, dartsThrown: number[]) => {
     winningPlayer.score = newScore;
     const totalRoundScore = dartsThrown.reduce((a, b) => a + b, 0);
@@ -186,21 +187,46 @@ export default function X01GamePage() {
 
     winningPlayer.legsWon += 1;
 
-    const neededLegs = matchSubType === "firstTo" ? targetValue : Math.ceil(targetValue / 2);
-    const neededSets = matchSubType === "firstTo" ? targetValue : Math.ceil(targetValue / 2);
-
     let matchWon = false;
+
     if (matchModeType === "legs") {
-      if (winningPlayer.legsWon >= neededLegs) {
-        matchWon = true;
+      // LEGS MODUS
+      if (matchSubType === "firstTo") {
+        // Z.B. First to 4 -> Gewonnen bei exakt 4 Legs
+        if (winningPlayer.legsWon >= targetValue) {
+          matchWon = true;
+        }
+      } else {
+        // Best of X Legs (z.B. Best of 4: man braucht 3 Legs, Best of 5: man braucht 3 Legs)
+        const requiredLegs = Math.floor(targetValue / 2) + 1;
+        if (winningPlayer.legsWon >= requiredLegs) {
+          matchWon = true;
+        }
       }
     } else {
-      if (winningPlayer.legsWon >= 3) {
+      // SETS MODUS (Standard: Ein Set wird gewonnen, wenn ein Spieler 3 Legs geholt hat)
+      // Ein Set ist z.B. Best of 5 Legs (man braucht 3 Legs für 1 Set)
+      const legsNeededForSet = 3; 
+
+      if (winningPlayer.legsWon >= legsNeededForSet) {
         winningPlayer.setsWon += 1;
         winningPlayer.legsWon = 0;
+        // Alle Spieler-Legs für das neue Set zurücksetzen
         players.forEach(p => p.legsWon = 0);
-        if (winningPlayer.setsWon >= neededSets) {
-          matchWon = true;
+
+        setMatchHistory(prev => [`📦 ${winningPlayer.name} gewinnt das Set! (Stand: ${winningPlayer.setsWon} Sets)`, ...prev]);
+
+        if (matchSubType === "firstTo") {
+          // First to X Sets (z.B. First to 2 Sets)
+          if (winningPlayer.setsWon >= targetValue) {
+            matchWon = true;
+          }
+        } else {
+          // Best of X Sets (z.B. Best of 3 Sets -> man braucht 2 Sets)
+          const requiredSets = Math.floor(targetValue / 2) + 1;
+          if (winningPlayer.setsWon >= requiredSets) {
+            matchWon = true;
+          }
         }
       }
     }
@@ -208,6 +234,7 @@ export default function X01GamePage() {
     if (matchWon) {
       finalizeMatch(winningPlayer.name);
     } else {
+      // Nächstes Leg vorbereiten (Scores resetten)
       const baseScore = startScoreOption === "custom" ? parseInt(customScoreInput) || 501 : parseInt(startScoreOption);
       players.forEach(p => p.score = baseScore);
       setPlayers([...players]);
@@ -333,7 +360,7 @@ export default function X01GamePage() {
       }
       
       stats.history.unshift({
-        mode: `X01 (${startScoreOption})`,
+        mode: `X01 (${startScoreOption}) - ${matchSubType === "firstTo" ? "First to" : "Best of"} ${targetValue} ${matchModeType}`,
         winner: winnerName,
         date: new Date().toLocaleDateString(),
         duration: `${durationMin} Min`,
@@ -425,8 +452,10 @@ export default function X01GamePage() {
               )}
             </div>
 
+            {/* Spielmodus (Legs/Sets, First to / Best of + Individuelles Dropdown) */}
             <div className="space-y-3 pt-2 border-t border-rose-950/60">
               <label className="text-xs font-bold uppercase text-slate-400 tracking-wider">Match-Modus & Distanz</label>
+              
               <div className="grid grid-cols-2 gap-3">
                 <div className="flex bg-slate-900 border border-slate-800 rounded-xl p-1">
                   <button
@@ -459,21 +488,22 @@ export default function X01GamePage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 bg-slate-900 border border-slate-800 px-4 py-3 rounded-xl">
-                <span className="text-xs font-bold text-slate-400 uppercase">Ziel-Anzahl ({targetValue}):</span>
-                <div className="flex gap-2 flex-wrap">
-                  {[1, 3, 5, 7, 9].map((val) => (
-                    <button
-                      key={val}
-                      onClick={() => setTargetValue(val)}
-                      className={`px-3 py-1.5 rounded-lg font-mono font-bold text-xs border transition-all ${
-                        targetValue === val ? "bg-rose-600 border-rose-500 text-white" : "bg-slate-800 border-slate-700 text-slate-400"
-                      }`}
-                    >
-                      {val}
-                    </button>
+              {/* Individuelles Dropdown für Ziel-Anzahl */}
+              <div className="flex items-center justify-between bg-slate-900 border border-slate-800 px-4 py-3 rounded-xl">
+                <span className="text-xs font-bold text-slate-400 uppercase">
+                  Anzahl {matchModeType === "legs" ? "Legs" : "Sets"} ({matchSubType === "firstTo" ? "First to" : "Best of"}):
+                </span>
+                <select
+                  value={targetValue}
+                  onChange={(e) => setTargetValue(Number(e.target.value))}
+                  className="bg-slate-800 border border-slate-700 text-white font-mono font-bold text-sm px-4 py-2 rounded-lg focus:outline-none focus:border-rose-500 cursor-pointer"
+                >
+                  {Array.from({ length: 25 }, (_, i) => i + 1).map((num) => (
+                    <option key={num} value={num}>
+                      {num} {num === 1 ? (matchModeType === "legs" ? "Leg" : "Set") : (matchModeType === "legs" ? "Legs" : "Sets")}
+                    </option>
                   ))}
-                </div>
+                </select>
               </div>
             </div>
 
@@ -585,7 +615,7 @@ export default function X01GamePage() {
                   <p className="text-3xl font-mono font-black text-white mt-1">{p.score}</p>
                   <div className="flex justify-center gap-3 mt-2 text-[10px] font-mono font-bold text-slate-300">
                     <span>Legs: {p.legsWon}</span>
-                    {matchModeType === "sets" && <span>Sets: {p.setsWon}</span>}
+                    <span>Sets: {p.setsWon}</span>
                   </div>
                   {idx === activePlayerIndex && (
                     <span className="inline-block mt-2 text-[9px] font-mono font-bold bg-rose-500 text-white px-2.5 py-0.5 rounded-full animate-pulse">
