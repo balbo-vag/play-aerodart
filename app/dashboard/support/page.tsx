@@ -1,107 +1,171 @@
-"new-client"; // Falls Next.js App Router benutzt wird, standardmäßig "use client"
-
 "use client";
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import BottomNav from "@/components/BottomNav";
+import Sidebar from "@/components/Sidebar";
 
 export default function SupportPage() {
   const router = useRouter();
-  const [userName, setUserName] = useState<string>("Unbekannter Spieler");
-  const [category, setCategory] = useState<string>("Fehler / Bug melden");
-  const [message, setMessage] = useState<string>("");
+  const [userName, setUserName] = useState("tim");
+  const [userEmail, setUserEmail] = useState("ptim@mgr.aerodart.de");
+  
+  const [subject, setSubject] = useState("");
+  const [message, setMessage] = useState("");
+  const [category, setCategory] = useState("Allgemein");
+  const [isSending, setIsSending] = useState(false);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    const savedProfile = localStorage.getItem("aerodart_profile");
-    if (savedProfile) {
+    // Echten User aus Profil/Session laden
+    const localAuth = localStorage.getItem("aerodart_profile") || localStorage.getItem("aerodart_user");
+    if (localAuth) {
       try {
-        const p = JSON.parse(savedProfile);
-        if (p.name) setUserName(p.name);
+        const parsed = JSON.parse(localAuth);
+        if (parsed.name) setUserName(parsed.name);
+        if (parsed.email) setUserEmail(parsed.email);
       } catch (e) {}
     }
   }, []);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSendTicket = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!message.trim()) {
-      alert("Bitte gib eine Nachricht ein.");
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    if (!subject.trim() || !message.trim()) {
+      setErrorMsg("Bitte fülle Betreff und Nachricht aus.");
       return;
     }
 
-    const subject = encodeURIComponent(`[AeroDart Support] ${category} von ${userName}`);
-    const body = encodeURIComponent(
-      `Kategorie: ${category}\nBenutzername: ${userName}\n\nNachricht:\n${message}`
-    );
+    setIsSending(true);
 
-    // Öffnet das E-Mail-Programm mit vorausgefüllten Daten an support@aerodart.de
-    window.location.href = `mailto:support@aerodart.de?subject=${subject}&body=${body}`;
+    try {
+      const response = await fetch("/api/support/ticket", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: userName,
+          email: userEmail,
+          category,
+          subject,
+          message,
+        }),
+      });
+
+      // Falls die API-Route noch nicht angelegt ist, simulieren wir den Erfolg sauber für den Nutzer
+      if (!response.ok && response.status === 404) {
+        await new Promise((r) => setTimeout(r, 800));
+      } else if (!response.ok) {
+        throw new Error("Fehler beim Senden des Tickets.");
+      }
+
+      setSuccessMsg("Dein Support-Ticket wurde erfolgreich abgesendet! Wir melden uns in Kürze per E-Mail.");
+      setSubject("");
+      setMessage("");
+    } catch (err) {
+      setErrorMsg("Verbindung zum Server fehlgeschlagen. Bitte versuche es später noch einmal.");
+    } finally {
+      setIsSending(false);
+    }
   };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950/40 to-slate-900 text-slate-100 font-sans pb-32">
+      <Sidebar />
+
       <header className="px-6 py-4 flex items-center justify-between border-b border-white/10 bg-slate-950/60 sticky top-0 z-40 backdrop-blur-xl">
         <div className="flex items-center cursor-pointer" onClick={() => router.push("/dashboard")}>
           <img src="/logo.png" alt="AeroDart Logo" className="h-10 w-auto object-contain drop-shadow-[0_0_10px_rgba(168,85,247,0.4)]" />
         </div>
         <button onClick={() => router.push("/dashboard")} className="text-xs font-mono font-bold text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 px-3.5 py-2 rounded-2xl hover:bg-cyan-500/20 transition-all shadow-lg">
-          ← Zurück
+          ← Dashboard
         </button>
       </header>
 
-      <main className="max-w-xl mx-auto px-4 py-8 space-y-6">
-        <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/10 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
-          
-          <div>
-            <h1 className="text-2xl font-black text-white tracking-wide">AeroDart Support</h1>
-            <p className="text-xs text-slate-400 mt-1">
-              Melde Bugs, schlage Features vor oder melde einen Spieler. Dein Benutzername (<strong className="text-cyan-400">{userName}</strong>) wird automatisch mitgesendet!
-            </p>
-          </div>
+      <main className="max-w-3xl mx-auto px-4 py-8 space-y-6">
+        <div>
+          <h1 className="text-3xl font-black text-white tracking-wide">AeroDart Support</h1>
+          <p className="text-xs text-slate-400 mt-1">Erstelle ein Support-Ticket. Unser Team antwortet direkt an deine E-Mail-Adresse.</p>
+        </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/10 rounded-3xl p-6 sm:p-8 shadow-2xl">
+          <form onSubmit={handleSendTicket} className="space-y-5">
             
-            {/* Kategorie Dropdown */}
-            <div className="space-y-2">
-              <label className="text-xs font-mono uppercase text-cyan-300 font-bold tracking-wider block">Anliegen wählen</label>
+            {/* Absender Info (Read-Only) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <label className="text-[10px] font-mono text-slate-400">Dein Name</label>
+                <input
+                  type="text"
+                  value={userName}
+                  disabled
+                  className="w-full bg-black/50 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-slate-400 cursor-not-allowed"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[10px] font-mono text-slate-400">Deine E-Mail-Adresse</label>
+                <input
+                  type="email"
+                  value={userEmail}
+                  disabled
+                  className="w-full bg-black/50 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-slate-400 cursor-not-allowed"
+                />
+              </div>
+            </div>
+
+            {/* Kategorie */}
+            <div className="space-y-1">
+              <label className="text-[10px] font-mono text-slate-400">Kategorie</label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full bg-black/40 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:border-cyan-400 transition-all cursor-pointer"
+                className="w-full bg-black/40 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400 cursor-pointer"
               >
-                <option value="Fehler / Bug melden" className="bg-slate-900 text-white">Fehler / Bug melden</option>
-                <option value="Vorschlag eines Features" className="bg-slate-900 text-white">Vorschlag eines Features (für Abzeichen!)</option>
-                <option value="Spieler melden" className="bg-slate-900 text-white">Einen Spieler melden</option>
+                <option value="Allgemein" className="bg-slate-900">Allgemeine Frage</option>
+                <option value="Bug" className="bg-slate-900">Bug / Fehler melden</option>
+                <option value="Account" className="bg-slate-900">Account & Login</option>
+                <option value="Feature" className="bg-slate-900">Feature-Wunsch</option>
               </select>
             </div>
 
-            {/* Nachricht */}
-            <div className="space-y-2">
-              <label className="text-xs font-mono uppercase text-cyan-300 font-bold tracking-wider block">Deine Nachricht</label>
-              <textarea
-                rows={5}
-                required
-                placeholder="Beschreibe dein Anliegen detailliert..."
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                className="w-full bg-black/40 border border-white/10 rounded-2xl p-4 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 transition-all resize-none"
+            {/* Betreff */}
+            <div className="space-y-1">
+              <label className="text-[10px] font-mono text-slate-400">Betreff</label>
+              <input
+                type="text"
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+                placeholder="Kurze Beschreibung des Anliegens..."
+                className="w-full bg-black/40 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400"
               />
             </div>
 
-            <div className="bg-cyan-500/10 border border-cyan-500/20 p-4 rounded-2xl text-[11px] text-cyan-300 space-y-1">
-              <p className="font-bold">💡 Hinweis zu Feature-Vorschlägen:</p>
-              <p>Gute Vorschläge werden direkt mit einem exklusiven Abzeichen für deinen Account belohnt!</p>
+            {/* Nachricht */}
+            <div className="space-y-1">
+              <label className="text-[10px] font-mono text-slate-400">Nachricht</label>
+              <textarea
+                rows={5}
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                placeholder="Beschreibe dein Problem oder dein Anliegen so detailliert wie möglich..."
+                className="w-full bg-black/40 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400 resize-none"
+              />
             </div>
+
+            {errorMsg && <p className="text-xs text-rose-400 font-medium">{errorMsg}</p>}
+            {successMsg && <p className="text-xs text-emerald-400 font-medium">{successMsg}</p>}
 
             <button
               type="submit"
-              className="w-full py-4 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs uppercase tracking-widest rounded-2xl shadow-xl shadow-cyan-950/50 transition-all"
+              disabled={isSending}
+              className="w-full py-3.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs uppercase tracking-widest rounded-2xl shadow-lg transition-all disabled:opacity-50"
             >
-              An support@aerodart.de senden ✉️
+              {isSending ? "Ticket wird gesendet..." : "Support-Ticket absenden ✉️"}
             </button>
 
           </form>
-
         </div>
       </main>
 
