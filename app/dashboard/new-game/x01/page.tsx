@@ -8,6 +8,13 @@ export default function X01ConfigPage() {
   const router = useRouter();
   const [startScore, setStartScore] = useState<number>(501);
   const [checkoutMode, setCheckoutMode] = useState<string>("Double Out");
+  
+  // Neue Konfigurationsoptionen
+  const [matchModeType, setMatchModeType] = useState<string>("First to"); // "First to" oder "Best of"
+  const [targetLegs, setTargetLegs] = useState<number>(3);
+  const [targetSets, setTargetSets] = useState<number>(1);
+  const [manualFinish, setManualFinish] = useState<boolean>(false);
+
   const [players, setPlayers] = useState<string[]>(["Spieler 1", "Spieler 2"]);
   const [newPlayerName, setNewPlayerName] = useState<string>("");
   const [botDifficulty, setBotDifficulty] = useState<number>(60);
@@ -37,12 +44,17 @@ export default function X01ConfigPage() {
       gameType: "X01",
       startScore,
       checkoutMode,
+      matchModeType,
+      targetLegs,
+      targetSets,
+      manualFinish,
       players,
       botDifficulty,
       scores: players.reduce((acc: any, p) => {
         acc[p] = startScore;
         return acc;
       }, {}),
+      status: "active", // active oder completed
       createdAt: new Date().toISOString(),
     };
 
@@ -68,26 +80,49 @@ export default function X01ConfigPage() {
           
           <div>
             <h1 className="text-2xl font-black text-white tracking-wide">X01 Match Konfigurator</h1>
-            <p className="text-xs text-slate-400 mt-1">Stelle dein Leg im modernen Glass-Style zusammen.</p>
+            <p className="text-xs text-slate-400 mt-1">Konfiguriere Legs, Sets und Bot-Stärken im modernen Glass-Look.</p>
           </div>
 
-          {/* Start Score */}
+          {/* Start Score mit speziellem 501 STATS AVAILABLE Button */}
           <div className="space-y-2">
             <label className="text-xs font-mono uppercase text-cyan-300 font-bold tracking-wider block">Start Score</label>
             <div className="grid grid-cols-4 gap-2">
-              {[301, 501, 701, 1001].map((score) => (
-                <button
-                  key={score}
-                  onClick={() => setStartScore(score)}
-                  className={`py-3.5 rounded-2xl font-black text-sm transition-all border ${
-                    startScore === score
-                      ? "bg-gradient-to-r from-cyan-500 to-blue-600 border-cyan-400 text-white shadow-lg shadow-cyan-950/50 ring-2 ring-cyan-400/30"
-                      : "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10"
-                  }`}
-                >
-                  {score}
-                </button>
-              ))}
+              {[301, 501, 701, 1001].map((score) => {
+                if (score === 501) {
+                  return (
+                    <button
+                      key={score}
+                      onClick={() => setStartScore(score)}
+                      className={`relative py-4 rounded-2xl font-black text-sm transition-all border ${
+                        startScore === score
+                          ? "bg-gradient-to-r from-cyan-500 to-blue-600 border-cyan-400 text-white shadow-lg shadow-cyan-950/50 ring-2 ring-cyan-400/30"
+                          : "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10"
+                      }`}
+                    >
+                      {score}
+                      {/* Unterbrochener Rahmen mit STATS AVAILABLE */}
+                      <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-2 bg-slate-950 border border-dashed border-cyan-400/80 rounded-md">
+                        <span className="text-[8px] font-mono font-bold text-cyan-300 tracking-tighter uppercase whitespace-nowrap">
+                          STATS AVAILABLE
+                        </span>
+                      </div>
+                    </button>
+                  );
+                }
+                return (
+                  <button
+                    key={score}
+                    onClick={() => setStartScore(score)}
+                    className={`py-3.5 rounded-2xl font-black text-sm transition-all border ${
+                      startScore === score
+                        ? "bg-gradient-to-r from-cyan-500 to-blue-600 border-cyan-400 text-white shadow-lg shadow-cyan-950/50 ring-2 ring-cyan-400/30"
+                        : "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10"
+                    }`}
+                  >
+                    {score}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -109,6 +144,61 @@ export default function X01ConfigPage() {
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Legs & Sets Einstellungen */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-white/10">
+            <div className="space-y-2">
+              <label className="text-xs font-mono uppercase text-cyan-300 font-bold tracking-wider block">Modus</label>
+              <div className="grid grid-cols-2 gap-2">
+                {["First to", "Best of"].map((m) => (
+                  <button
+                    key={m}
+                    onClick={() => setMatchModeType(m)}
+                    className={`py-2.5 rounded-xl font-bold text-xs border transition-all ${
+                      matchModeType === m
+                        ? "bg-cyan-500/20 border-cyan-400 text-cyan-200"
+                        : "bg-white/5 border-white/10 text-slate-400 hover:bg-white/10"
+                    }`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-mono uppercase text-cyan-300 font-bold tracking-wider block">Ziel-Legs: <strong className="text-white">{targetLegs}</strong></label>
+              <div className="flex items-center gap-2">
+                {[1, 3, 5, 7].map((l) => (
+                  <button
+                    key={l}
+                    onClick={() => setTargetLegs(l)}
+                    className={`flex-1 py-2.5 rounded-xl font-mono font-bold text-xs border transition-all ${
+                      targetLegs === l
+                        ? "bg-cyan-500/20 border-cyan-400 text-cyan-200"
+                        : "bg-white/5 border-white/10 text-slate-400 hover:bg-white/10"
+                    }`}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Manuelles Finish Option */}
+          <div className="bg-black/30 p-4 rounded-2xl border border-white/10 flex items-center justify-between">
+            <div>
+              <span className="text-xs font-bold text-white block">Manuelles Match-Ende per Finish-Button</span>
+              <span className="text-[10px] text-slate-400">Match läuft so lange weiter, bis nach dem letzten Leg manuell gedrückt wird.</span>
+            </div>
+            <input
+              type="checkbox"
+              checked={manualFinish}
+              onChange={(e) => setManualFinish(e.target.checked)}
+              className="w-5 h-5 accent-cyan-400 cursor-pointer"
+            />
           </div>
 
           {/* Spieler & Bots */}
