@@ -12,6 +12,17 @@ interface Player {
   score: number;
   legsWon: number;
   setsWon: number;
+  // Live Statistiken
+  totalPointsThrown: number;
+  totalDartsThrown: number;
+  checkoutAttempts: number;
+  checkoutSuccesses: number;
+  scores60Plus: number;
+  scores100Plus: number;
+  scores140Plus: number;
+  scores180: number;
+  shortestLegDarts: number | null; // Wenigste Darts für ein Leg
+  currentLegDarts: number;
 }
 
 export default function X01GamePage() {
@@ -22,14 +33,21 @@ export default function X01GamePage() {
   const [customScoreInput, setCustomScoreInput] = useState<string>("501");
   const [outMode, setOutMode] = useState<"double" | "single" | "master">("double");
   
-  // Modus: First to / Best of & Legs / Sets
   const [matchModeType, setMatchModeType] = useState<"legs" | "sets">("legs");
   const [matchSubType, setMatchSubType] = useState<"firstTo" | "bestOf">("firstTo");
-  const [targetValue, setTargetValue] = useState<number>(3); // Standardwert
+  const [targetValue, setTargetValue] = useState<number>(3);
 
   const [players, setPlayers] = useState<Player[]>([
-    { id: "1", name: "Du", isBot: false, score: 501, legsWon: 0, setsWon: 0 },
-    { id: "2", name: "Bot Pro", isBot: true, botLevel: 60, score: 501, legsWon: 0, setsWon: 0 },
+    { 
+      id: "1", name: "Du", isBot: false, score: 501, legsWon: 0, setsWon: 0,
+      totalPointsThrown: 0, totalDartsThrown: 0, checkoutAttempts: 0, checkoutSuccesses: 0,
+      scores60Plus: 0, scores100Plus: 0, scores140Plus: 0, scores180: 0, shortestLegDarts: null, currentLegDarts: 0
+    },
+    { 
+      id: "2", name: "Bot Pro", isBot: true, botLevel: 60, score: 501, legsWon: 0, setsWon: 0,
+      totalPointsThrown: 0, totalDartsThrown: 0, checkoutAttempts: 0, checkoutSuccesses: 0,
+      scores60Plus: 0, scores100Plus: 0, scores140Plus: 0, scores180: 0, shortestLegDarts: null, currentLegDarts: 0
+    },
   ]);
   const [newPlayerName, setNewPlayerName] = useState("");
   const [newBotLevel, setNewBotLevel] = useState<number>(50);
@@ -45,26 +63,33 @@ export default function X01GamePage() {
   // Animationen & Statistiken
   const [show180Animation, setShow180Animation] = useState<boolean>(false);
   const [animatingPlayerName, setAnimatingPlayerName] = useState<string>("");
-  const [matchStats, setMatchStats] = useState<{
+  const [finalMatchResult, setFinalMatchResult] = useState<{
     winnerName: string;
     totalRounds: number;
     durationMinutes: number;
-    startTime: number;
+    playerSnapshots: Player[];
   } | null>(null);
 
   const startTimeRef = useRef<number>(0);
 
-  // Lokalen Spieler hinzufügen
   const addLocalPlayer = () => {
     if (!newPlayerName.trim()) return;
     const finalScore = startScoreOption === "custom" ? parseInt(customScoreInput) || 501 : parseInt(startScoreOption);
-    setPlayers([...players, { id: Date.now().toString(), name: newPlayerName.trim(), isBot: false, score: finalScore, legsWon: 0, setsWon: 0 }]);
+    setPlayers([...players, { 
+      id: Date.now().toString(), name: newPlayerName.trim(), isBot: false, score: finalScore, legsWon: 0, setsWon: 0,
+      totalPointsThrown: 0, totalDartsThrown: 0, checkoutAttempts: 0, checkoutSuccesses: 0,
+      scores60Plus: 0, scores100Plus: 0, scores140Plus: 0, scores180: 0, shortestLegDarts: null, currentLegDarts: 0
+    }]);
     setNewPlayerName("");
   };
 
   const addBotPlayer = () => {
     const finalScore = startScoreOption === "custom" ? parseInt(customScoreInput) || 501 : parseInt(startScoreOption);
-    setPlayers([...players, { id: Date.now().toString(), name: `Bot (${newBotLevel} Avg)`, isBot: true, botLevel: newBotLevel, score: finalScore, legsWon: 0, setsWon: 0 }]);
+    setPlayers([...players, { 
+      id: Date.now().toString(), name: `Bot (${newBotLevel} Avg)`, isBot: true, botLevel: newBotLevel, score: finalScore, legsWon: 0, setsWon: 0,
+      totalPointsThrown: 0, totalDartsThrown: 0, checkoutAttempts: 0, checkoutSuccesses: 0,
+      scores60Plus: 0, scores100Plus: 0, scores140Plus: 0, scores180: 0, shortestLegDarts: null, currentLegDarts: 0
+    }]);
   };
 
   const removePlayer = (id: string) => {
@@ -82,7 +107,11 @@ export default function X01GamePage() {
       return;
     }
 
-    const initializedPlayers = players.map(p => ({ ...p, score: finalScore, legsWon: 0, setsWon: 0 }));
+    const initializedPlayers = players.map(p => ({ 
+      ...p, score: finalScore, legsWon: 0, setsWon: 0,
+      totalPointsThrown: 0, totalDartsThrown: 0, checkoutAttempts: 0, checkoutSuccesses: 0,
+      scores60Plus: 0, scores100Plus: 0, scores140Plus: 0, scores180: 0, shortestLegDarts: null, currentLegDarts: 0
+    }));
     setPlayers(initializedPlayers);
     setActivePlayerIndex(0);
     setCurrentRoundDarts([]);
@@ -91,13 +120,10 @@ export default function X01GamePage() {
     setMatchHistory([`🎯 X01 Match gestartet (${matchSubType === "firstTo" ? "First to" : "Best of"} ${targetValue} ${matchModeType}, ${outMode.toUpperCase()} OUT)`]);
   };
 
-  // Auslösen der 180er Animation
   const trigger180Effect = (playerName: string) => {
     setAnimatingPlayerName(playerName);
     setShow180Animation(true);
-    setTimeout(() => {
-      setShow180Animation(false);
-    }, 3500);
+    setTimeout(() => setShow180Animation(false), 3500);
   };
 
   const isValidCheckout = (remainingAfterThrow: number, dartValue: number, isDoubleSegment: boolean, isBullseye: boolean): boolean => {
@@ -106,6 +132,57 @@ export default function X01GamePage() {
     if (outMode === "double") return isDoubleSegment || (isBullseye && dartValue === 50);
     if (outMode === "master") return isDoubleSegment || isBullseye || dartValue > 20;
     return false;
+  };
+
+  // Hilfsfunktion zur Aktualisierung von Statistiken nach einer Aufnahme
+  const recordTurnStats = (player: Player, points: number, dartsCount: number, isCheckoutAttempt: boolean, isSuccessfulCheckout: boolean) => {
+    player.totalPointsThrown += points;
+    player.totalDartsThrown += dartsCount;
+    player.currentLegDarts += dartsCount;
+
+    if (isCheckoutAttempt) {
+      player.checkoutAttempts += 1;
+      if (isSuccessfulCheckout) {
+        player.checkoutSuccesses += 1;
+      }
+    }
+
+    if (points >= 180) {
+      player.scores180 += 1;
+      trigger180Effect(player.name);
+    } else if (points >= 140) {
+      player.scores140Plus += 1;
+    } else if (points >= 100) {
+      player.scores100Plus += 1;
+    } else if (points >= 60) {
+      player.scores60Plus += 1;
+    }
+  };
+
+  const handleLocalTotalThrow = (totalScore: number) => {
+    if (totalScore < 0 || totalScore > 180) return;
+    const currentPlayer = players[activePlayerIndex];
+    const currentScore = currentPlayer.score;
+    const tempScore = currentScore - totalScore;
+
+    // Checkout-Versuch Erkennung (z.B. Rest <= 170)
+    const isCheckoutChance = currentScore <= 170;
+
+    if (tempScore < 0 || tempScore === 1 || (tempScore === 0 && outMode === "double" && totalScore % 2 !== 0 && totalScore !== 50)) {
+      setMatchHistory(prev => [`❌ ${currentPlayer.name} hat sich überworfen (${totalScore})!`, ...prev]);
+      recordTurnStats(currentPlayer, 0, 3, isCheckoutChance, false);
+      finishPlayerTurn(currentScore);
+      return;
+    }
+
+    if (tempScore === 0) {
+      recordTurnStats(currentPlayer, totalScore, 3, isCheckoutChance, true);
+      checkLegWin(currentPlayer, tempScore);
+      return;
+    }
+
+    recordTurnStats(currentPlayer, totalScore, 3, isCheckoutChance, false);
+    finishPlayerTurn(tempScore);
   };
 
   const handleLocalDartThrow = (points: number, isDouble: boolean = false, isBull: boolean = false) => {
@@ -122,111 +199,70 @@ export default function X01GamePage() {
 
     const currentScore = currentPlayer.score;
     const tempScore = currentScore - points;
+    const isCheckoutChance = currentScore <= 170 && newRound.length === 1; // Vereinfacht beim ersten Dart im Checkout-Bereich
 
     if (tempScore < 0 || tempScore === 1 || (tempScore === 0 && !isValidCheckout(tempScore, points, isDouble, isBull))) {
       setMatchHistory(prev => [`❌ ${currentPlayer.name} hat sich überworfen! (Rest bleibt ${currentScore})`, ...prev]);
-      finishPlayerTurn(currentScore, newRound);
+      const roundTotal = newRound.reduce((a, b) => a + b, 0);
+      recordTurnStats(currentPlayer, 0, newRound.length, isCheckoutChance, false);
+      finishPlayerTurn(currentScore);
       return;
     }
 
     if (tempScore === 0) {
-      checkLegWin(currentPlayer, tempScore, newRound);
+      const roundTotal = newRound.reduce((a, b) => a + b, 0);
+      recordTurnStats(currentPlayer, roundTotal, newRound.length, isCheckoutChance, true);
+      checkLegWin(currentPlayer, tempScore);
       return;
     }
 
     if (newRound.length === 3) {
       const roundSum = newRound.reduce((a, b) => a + b, 0);
-      if (roundSum === 180) {
-        trigger180Effect(currentPlayer.name);
-      }
-      finishPlayerTurn(tempScore, newRound);
+      recordTurnStats(currentPlayer, roundSum, 3, false, false);
+      finishPlayerTurn(tempScore);
     } else {
       currentPlayer.score = tempScore;
       setPlayers([...players]);
     }
   };
 
-  const handleLocalTotalThrow = (totalScore: number) => {
-    if (totalScore < 0 || totalScore > 180) return;
-    const currentPlayer = players[activePlayerIndex];
-    const currentScore = currentPlayer.score;
-    const tempScore = currentScore - totalScore;
-
-    if (totalScore === 180) {
-      trigger180Effect(currentPlayer.name);
-    }
-
-    if (tempScore < 0 || tempScore === 1) {
-      setMatchHistory(prev => [`❌ ${currentPlayer.name} hat sich überworfen (${totalScore})!`, ...prev]);
-      finishPlayerTurn(currentScore, [totalScore]);
-      return;
-    }
-
-    if (tempScore === 0) {
-      checkLegWin(currentPlayer, tempScore, [totalScore]);
-      return;
-    }
-
-    finishPlayerTurn(tempScore, [totalScore]);
-  };
-
-  // --- KORREKTE GEWINN-LOGIK FÜR LEGS & SETS ---
-  const checkLegWin = (winningPlayer: Player, newScore: number, dartsThrown: number[]) => {
+  const checkLegWin = (winningPlayer: Player, newScore: number) => {
     winningPlayer.score = newScore;
-    const totalRoundScore = dartsThrown.reduce((a, b) => a + b, 0);
     
-    if (totalRoundScore === 180) {
-      trigger180Effect(winningPlayer.name);
+    // Kürzestes Leg prüfen
+    if (winningPlayer.shortestLegDarts === null || winningPlayer.currentLegDarts < winningPlayer.shortestLegDarts) {
+      winningPlayer.shortestLegDarts = winningPlayer.currentLegDarts;
     }
 
     setMatchHistory(prev => [
-      `🎯 ${winningPlayer.name} wirft ${totalRoundScore} Pkt. und checkt aus! Rest: 0`,
-      `🏁 ${winningPlayer.name} gewinnt das Leg!`,
+      `🏁 ${winningPlayer.name} gewinnt das Leg in ${winningPlayer.currentLegDarts} Darts!`,
       ...prev
     ]);
 
     winningPlayer.legsWon += 1;
-
     let matchWon = false;
 
     if (matchModeType === "legs") {
-      // LEGS MODUS
       if (matchSubType === "firstTo") {
-        // Z.B. First to 4 -> Gewonnen bei exakt 4 Legs
-        if (winningPlayer.legsWon >= targetValue) {
-          matchWon = true;
-        }
+        if (winningPlayer.legsWon >= targetValue) matchWon = true;
       } else {
-        // Best of X Legs (z.B. Best of 4: man braucht 3 Legs, Best of 5: man braucht 3 Legs)
         const requiredLegs = Math.floor(targetValue / 2) + 1;
-        if (winningPlayer.legsWon >= requiredLegs) {
-          matchWon = true;
-        }
+        if (winningPlayer.legsWon >= requiredLegs) matchWon = true;
       }
     } else {
-      // SETS MODUS (Standard: Ein Set wird gewonnen, wenn ein Spieler 3 Legs geholt hat)
-      // Ein Set ist z.B. Best of 5 Legs (man braucht 3 Legs für 1 Set)
       const legsNeededForSet = 3; 
-
       if (winningPlayer.legsWon >= legsNeededForSet) {
         winningPlayer.setsWon += 1;
         winningPlayer.legsWon = 0;
-        // Alle Spieler-Legs für das neue Set zurücksetzen
         players.forEach(p => p.legsWon = 0);
 
         setMatchHistory(prev => [`📦 ${winningPlayer.name} gewinnt das Set! (Stand: ${winningPlayer.setsWon} Sets)`, ...prev]);
 
         if (matchSubType === "firstTo") {
-          // First to X Sets (z.B. First to 2 Sets)
-          if (winningPlayer.setsWon >= targetValue) {
-            matchWon = true;
-          }
+          if (winningPlayer.setsWon >= targetValue) matchWon = true;
         } else {
-          // Best of X Sets (z.B. Best of 3 Sets -> man braucht 2 Sets)
           const requiredSets = Math.floor(targetValue / 2) + 1;
-          if (winningPlayer.setsWon >= requiredSets) {
-            matchWon = true;
-          }
+          if (winningPlayer.setsWon >= requiredSets) matchWon = true;
         }
       }
     }
@@ -234,22 +270,25 @@ export default function X01GamePage() {
     if (matchWon) {
       finalizeMatch(winningPlayer.name);
     } else {
-      // Nächstes Leg vorbereiten (Scores resetten)
+      // Neues Leg vorbereiten
       const baseScore = startScoreOption === "custom" ? parseInt(customScoreInput) || 501 : parseInt(startScoreOption);
-      players.forEach(p => p.score = baseScore);
+      players.forEach(p => {
+        p.score = baseScore;
+        p.currentLegDarts = 0;
+      });
       setPlayers([...players]);
       setCurrentRoundDarts([]);
       setActivePlayerIndex((activePlayerIndex + 1) % players.length);
     }
   };
 
-  const finishPlayerTurn = (restScore: number, dartsThrown: number[]) => {
+  const finishPlayerTurn = (restScore: number) => {
     const currentPlayer = players[activePlayerIndex];
     currentPlayer.score = restScore;
-    const totalRoundScore = dartsThrown.reduce((a, b) => a + b, 0);
+    currentPlayer.currentLegDarts = 0; // Reset für nächste Aufnahme innerhalb des Legs
 
     setMatchHistory(prev => [
-      `🎯 ${currentPlayer.name} beendet Aufnahme mit ${totalRoundScore} Pkt. Rest: ${restScore}`,
+      `🎯 ${currentPlayer.name} beendet Aufnahme. Rest: ${restScore}`,
       ...prev
     ]);
     setPlayers([...players]);
@@ -273,7 +312,7 @@ export default function X01GamePage() {
     let avg = bot.botLevel || 50;
     let singleDartAvg = avg / 3;
     let currentBotScore = bot.score;
-    let botRoundDarts: number[] = [];
+    let botRoundPoints = 0;
     let dartStep = 0;
 
     const throwNextBotDart = () => {
@@ -284,16 +323,15 @@ export default function X01GamePage() {
         updatedPlayers[botIndex].score = currentBotScore;
         setPlayers(updatedPlayers);
 
-        const totalThrown = botRoundDarts.reduce((a, b) => a + b, 0);
-        
-        if (totalThrown === 180) {
-          trigger180Effect(bot.name);
-        }
+        const isCheckoutChance = currentBotScore <= 170;
+        const isCheckoutSuccess = currentBotScore === 0;
 
-        setMatchHistory(prev => [`🤖 ${bot.name} wirft insgesamt ${totalThrown} Pkt. Rest: ${currentBotScore}`, ...prev]);
+        recordTurnStats(bot, botRoundPoints, dartStep, isCheckoutChance, isCheckoutSuccess);
+
+        setMatchHistory(prev => [`🤖 ${bot.name} wirft ${botRoundPoints} Pkt. Rest: ${currentBotScore}`, ...prev]);
 
         if (currentBotScore === 0) {
-          checkLegWin(bot, currentBotScore, botRoundDarts);
+          checkLegWin(bot, currentBotScore);
           return;
         }
 
@@ -312,9 +350,9 @@ export default function X01GamePage() {
       let tempScore = currentBotScore - randomVal;
       if (tempScore < 0 || tempScore === 1) {
         setBotLiveThrowText(`❌ ${bot.name} wirft ${randomVal} (Überworfen!)`);
-        setMatchHistory(prev => [`❌ ${bot.name} hat sich überworfen mit Dart ${randomVal}`, ...prev]);
         setTimeout(() => {
           setBotLiveThrowText("");
+          recordTurnStats(bot, 0, dartStep + 1, false, false);
           let nextIndex = (botIndex + 1) % players.length;
           setActivePlayerIndex(nextIndex);
           if (players[nextIndex].isBot && step === "playing") {
@@ -325,7 +363,7 @@ export default function X01GamePage() {
       }
 
       currentBotScore = tempScore;
-      botRoundDarts.push(randomVal);
+      botRoundPoints += randomVal;
       setBotLiveThrowText(`🎯 ${bot.name} wirft Dart ${dartStep + 1}: ${randomVal} (Rest: ${currentBotScore})`);
 
       players[botIndex].score = currentBotScore;
@@ -341,22 +379,36 @@ export default function X01GamePage() {
   const finalizeMatch = (winnerName: string) => {
     const durationMin = Math.max(1, Math.round((Date.now() - startTimeRef.current) / 60000));
     
-    setMatchStats({
+    const resultData = {
       winnerName,
       totalRounds: matchHistory.length,
       durationMinutes: durationMin,
-      startTime: startTimeRef.current,
-    });
+      playerSnapshots: [...players],
+    };
 
+    setFinalMatchResult(resultData);
     setStep("summary");
 
+    // Account Statistiken im LocalStorage aktualisieren (damit 0/10 zu 1/10 wird etc.)
     try {
       const existingStatsRaw = localStorage.getItem("aerodart_user_stats");
-      let stats = existingStatsRaw ? JSON.parse(existingStatsRaw) : { totalMatches: 0, totalWins: 0, history: [] };
+      let stats = existingStatsRaw ? JSON.parse(existingStatsRaw) : { 
+        totalMatches: 0, 
+        totalWins: 0, 
+        total180s: 0,
+        history: [] 
+      };
       
       stats.totalMatches += 1;
-      if (winnerName === players.find(p => !p.isBot)?.name || winnerName === "Du") {
+      const localPlayer = players.find(p => !p.isBot);
+      const userWon = winnerName === (localPlayer?.name || "Du");
+
+      if (userWon) {
         stats.totalWins += 1;
+      }
+
+      if (localPlayer) {
+        stats.total180s = (stats.total180s || 0) + localPlayer.scores180;
       }
       
       stats.history.unshift({
@@ -364,12 +416,24 @@ export default function X01GamePage() {
         winner: winnerName,
         date: new Date().toLocaleDateString(),
         duration: `${durationMin} Min`,
+        won: userWon
       });
 
       localStorage.setItem("aerodart_user_stats", JSON.stringify(stats));
     } catch (err) {
-      console.error("Fehler beim Speichern der Statistik:", err);
+      console.error("Fehler beim Speichern der Account-Statistik:", err);
     }
+  };
+
+  // Hilfsberechnungen für Live-Stats
+  const getPlayerAverage = (p: Player) => {
+    if (p.totalDartsThrown === 0) return "0.00";
+    return ((p.totalPointsThrown / p.totalDartsThrown) * 3).toFixed(2);
+  };
+
+  const getCheckoutPercentage = (p: Player) => {
+    if (p.checkoutAttempts === 0) return "0.0%";
+    return `${Math.round((p.checkoutSuccesses / p.checkoutAttempts) * 100)}%`;
   };
 
   return (
@@ -378,10 +442,10 @@ export default function X01GamePage() {
       {show180Animation && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md animate-fade-in">
           <div className="text-center space-y-4 p-8 border-4 border-rose-500 rounded-3xl bg-gradient-to-br from-rose-950 via-[#120a0e] to-black shadow-[0_0_100px_rgba(244,63,94,0.6)] animate-bounce">
-            <h1 className="text-6xl md:text-8xl font-black uppercase tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-rose-400 via-amber-300 to-emerald-400 drop-shadow-[0_5px_15px_rgba(0,0,0,0.8)]">
+            <h1 className="text-6xl md:text-8xl font-black uppercase tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-rose-400 via-amber-300 to-emerald-400">
               ONE HUNDRED
             </h1>
-            <h1 className="text-7xl md:text-9xl font-black text-rose-500 tracking-tighter drop-shadow-[0_0_30px_rgba(244,63,94,1)]">
+            <h1 className="text-7xl md:text-9xl font-black text-rose-500 tracking-tighter">
               AND EIGHTY! 🔥
             </h1>
             <p className="text-xl font-bold uppercase tracking-widest text-slate-200 mt-4">
@@ -403,7 +467,7 @@ export default function X01GamePage() {
         </button>
       </header>
 
-      <main className="max-w-4xl mx-auto px-4 md:px-8 py-8 space-y-6">
+      <main className="max-w-5xl mx-auto px-4 md:px-8 py-8 space-y-6">
         {step === "setup" ? (
           <div className="bg-[#120a0e] border border-rose-950/80 rounded-2xl p-6 md:p-8 space-y-6 shadow-xl">
             <div>
@@ -419,9 +483,7 @@ export default function X01GamePage() {
                     key={score}
                     onClick={() => setStartScoreOption(score)}
                     className={`py-2.5 rounded-xl font-mono font-bold text-sm border transition-all ${
-                      startScoreOption === score
-                        ? "bg-rose-600 border-rose-500 text-white shadow-lg"
-                        : "bg-slate-900 border-slate-800 text-slate-400 hover:text-white"
+                      startScoreOption === score ? "bg-rose-600 border-rose-500 text-white shadow-lg" : "bg-slate-900 border-slate-800 text-slate-400 hover:text-white"
                     }`}
                   >
                     {score}
@@ -430,9 +492,7 @@ export default function X01GamePage() {
                 <button
                   onClick={() => setStartScoreOption("custom")}
                   className={`py-2.5 rounded-xl font-mono font-bold text-xs border transition-all ${
-                    startScoreOption === "custom"
-                      ? "bg-rose-600 border-rose-500 text-white shadow-lg"
-                      : "bg-slate-900 border-slate-800 text-slate-400 hover:text-white"
+                    startScoreOption === "custom" ? "bg-rose-600 border-rose-500 text-white shadow-lg" : "bg-slate-900 border-slate-800 text-slate-400 hover:text-white"
                   }`}
                 >
                   Individuell
@@ -452,43 +512,21 @@ export default function X01GamePage() {
               )}
             </div>
 
-            {/* Spielmodus (Legs/Sets, First to / Best of + Individuelles Dropdown) */}
             <div className="space-y-3 pt-2 border-t border-rose-950/60">
               <label className="text-xs font-bold uppercase text-slate-400 tracking-wider">Match-Modus & Distanz</label>
               
               <div className="grid grid-cols-2 gap-3">
                 <div className="flex bg-slate-900 border border-slate-800 rounded-xl p-1">
-                  <button
-                    onClick={() => setMatchModeType("legs")}
-                    className={`flex-1 py-2 rounded-lg font-bold text-xs transition-all ${matchModeType === "legs" ? "bg-rose-600 text-white" : "text-slate-400"}`}
-                  >
-                    Legs
-                  </button>
-                  <button
-                    onClick={() => setMatchModeType("sets")}
-                    className={`flex-1 py-2 rounded-lg font-bold text-xs transition-all ${matchModeType === "sets" ? "bg-rose-600 text-white" : "text-slate-400"}`}
-                  >
-                    Sets
-                  </button>
+                  <button onClick={() => setMatchModeType("legs")} className={`flex-1 py-2 rounded-lg font-bold text-xs transition-all ${matchModeType === "legs" ? "bg-rose-600 text-white" : "text-slate-400"}`}>Legs</button>
+                  <button onClick={() => setMatchModeType("sets")} className={`flex-1 py-2 rounded-lg font-bold text-xs transition-all ${matchModeType === "sets" ? "bg-rose-600 text-white" : "text-slate-400"}`}>Sets</button>
                 </div>
 
                 <div className="flex bg-slate-900 border border-slate-800 rounded-xl p-1">
-                  <button
-                    onClick={() => setMatchSubType("firstTo")}
-                    className={`flex-1 py-2 rounded-lg font-bold text-xs transition-all ${matchSubType === "firstTo" ? "bg-rose-600 text-white" : "text-slate-400"}`}
-                  >
-                    First to
-                  </button>
-                  <button
-                    onClick={() => setMatchSubType("bestOf")}
-                    className={`flex-1 py-2 rounded-lg font-bold text-xs transition-all ${matchSubType === "bestOf" ? "bg-rose-600 text-white" : "text-slate-400"}`}
-                  >
-                    Best of
-                  </button>
+                  <button onClick={() => setMatchSubType("firstTo")} className={`flex-1 py-2 rounded-lg font-bold text-xs transition-all ${matchSubType === "firstTo" ? "bg-rose-600 text-white" : "text-slate-400"}`}>First to</button>
+                  <button onClick={() => setMatchSubType("bestOf")} className={`flex-1 py-2 rounded-lg font-bold text-xs transition-all ${matchSubType === "bestOf" ? "bg-rose-600 text-white" : "text-slate-400"}`}>Best of</button>
                 </div>
               </div>
 
-              {/* Individuelles Dropdown für Ziel-Anzahl */}
               <div className="flex items-center justify-between bg-slate-900 border border-slate-800 px-4 py-3 rounded-xl">
                 <span className="text-xs font-bold text-slate-400 uppercase">
                   Anzahl {matchModeType === "legs" ? "Legs" : "Sets"} ({matchSubType === "firstTo" ? "First to" : "Best of"}):
@@ -518,11 +556,7 @@ export default function X01GamePage() {
                   <button
                     key={mode.id}
                     onClick={() => setOutMode(mode.id as any)}
-                    className={`py-2.5 rounded-xl font-bold text-xs border transition-all ${
-                      outMode === mode.id
-                        ? "bg-rose-600 border-rose-500 text-white shadow-lg"
-                        : "bg-slate-900 border-slate-800 text-slate-400 hover:text-white"
-                    }`}
+                    className={`py-2.5 rounded-xl font-bold text-xs border transition-all ${outMode === mode.id ? "bg-rose-600 border-rose-500 text-white shadow-lg" : "bg-slate-900 border-slate-800 text-slate-400 hover:text-white"}`}
                   >
                     {mode.label}
                   </button>
@@ -542,12 +576,7 @@ export default function X01GamePage() {
                         <p className="text-[10px] text-slate-400 font-mono">{p.isBot ? `Bot Avg: ${p.botLevel}` : "Lokal"}</p>
                       </div>
                     </div>
-                    <button
-                      onClick={() => removePlayer(p.id)}
-                      className="text-xs text-rose-400 hover:text-rose-300 px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/20"
-                    >
-                      Entfernen
-                    </button>
+                    <button onClick={() => removePlayer(p.id)} className="text-xs text-rose-400 hover:text-rose-300 px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/20">Entfernen</button>
                   </div>
                 ))}
               </div>
@@ -561,71 +590,93 @@ export default function X01GamePage() {
                     onChange={(e) => setNewPlayerName(e.target.value)}
                     className="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-rose-500"
                   />
-                  <button
-                    onClick={addLocalPlayer}
-                    className="bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs px-4 py-2 rounded-xl transition-colors border border-slate-700"
-                  >
-                    + Lokal
-                  </button>
+                  <button onClick={addLocalPlayer} className="bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs px-4 py-2 rounded-xl border border-slate-700">+ Lokal</button>
                 </div>
 
                 <div className="flex gap-2 items-center bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl">
                   <span className="text-[10px] text-slate-400 font-bold whitespace-nowrap">Avg: {newBotLevel}</span>
-                  <input
-                    type="range"
-                    min="30"
-                    max="110"
-                    step="5"
-                    value={newBotLevel}
-                    onChange={(e) => setNewBotLevel(Number(e.target.value))}
-                    className="w-full accent-rose-500 cursor-pointer"
-                  />
-                  <button
-                    onClick={addBotPlayer}
-                    className="bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs px-3 py-2 rounded-xl transition-colors whitespace-nowrap shadow"
-                  >
-                    + Bot
-                  </button>
+                  <input type="range" min="30" max="110" step="5" value={newBotLevel} onChange={(e) => setNewBotLevel(Number(e.target.value))} className="w-full accent-rose-500 cursor-pointer" />
+                  <button onClick={addBotPlayer} className="bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs px-3 py-2 rounded-xl whitespace-nowrap shadow">+ Bot</button>
                 </div>
               </div>
             </div>
 
-            <button
-              onClick={startGame}
-              className="w-full py-4 rounded-xl bg-gradient-to-r from-rose-600 to-emerald-600 text-white font-black uppercase tracking-wider text-sm shadow-2xl hover:opacity-95 transition-all mt-4"
-            >
+            <button onClick={startGame} className="w-full py-4 rounded-xl bg-gradient-to-r from-rose-600 to-emerald-600 text-white font-black uppercase tracking-wider text-sm shadow-2xl hover:opacity-95 transition-all mt-4">
               Match starten 🎯
             </button>
           </div>
         ) : step === "playing" ? (
           <div className="space-y-6">
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {players.map((p, idx) => (
-                <div
-                  key={p.id}
-                  className={`p-4 rounded-2xl border text-center transition-all ${
-                    idx === activePlayerIndex
-                      ? "bg-rose-950/40 border-rose-500 shadow-xl scale-[1.02]"
-                      : "bg-[#120a0e] border-rose-950/60 opacity-80"
-                  }`}
-                >
-                  <p className="text-[10px] font-bold uppercase text-slate-400 truncate flex items-center justify-center gap-1">
-                    <span>{p.isBot ? "🤖" : "🎯"}</span> {p.name}
-                  </p>
-                  <p className="text-3xl font-mono font-black text-white mt-1">{p.score}</p>
-                  <div className="flex justify-center gap-3 mt-2 text-[10px] font-mono font-bold text-slate-300">
-                    <span>Legs: {p.legsWon}</span>
-                    <span>Sets: {p.setsWon}</span>
+            
+            {/* --- VERBESSERTES IN-GAME SPIELER LAYOUT (GROSS & FÜLLEND) --- */}
+            <div className={`grid gap-4 ${players.length === 2 ? "grid-cols-1 md:grid-cols-2" : "grid-cols-2 sm:grid-cols-3"}`}>
+              {players.map((p, idx) => {
+                const isActive = idx === activePlayerIndex;
+                return (
+                  <div
+                    key={p.id}
+                    className={`p-6 rounded-3xl border transition-all relative overflow-hidden flex flex-col justify-between ${
+                      isActive
+                        ? "bg-gradient-to-b from-rose-950/70 via-[#160b11] to-black border-rose-500 shadow-[0_0_30px_rgba(244,63,94,0.25)] scale-[1.01]"
+                        : "bg-[#120a0e] border-rose-950/60 opacity-85"
+                    }`}
+                  >
+                    {isActive && (
+                      <div className="absolute top-0 right-0 left-0 h-1 bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 animate-pulse" />
+                    )}
+
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xl">{p.isBot ? "🤖" : "🎯"}</span>
+                        <div>
+                          <p className="font-black text-white text-sm uppercase tracking-wide">{p.name}</p>
+                          <p className="text-[10px] text-slate-400 font-mono">{p.isBot ? `Bot-Niveau: ${p.botLevel} Avg` : "Lokaler Spieler"}</p>
+                        </div>
+                      </div>
+                      <div className="flex gap-2 text-xs font-mono font-bold bg-black/40 border border-slate-800 px-3 py-1.5 rounded-xl">
+                        <span className="text-amber-400">Sets: {p.setsWon}</span>
+                        <span className="text-slate-600">|</span>
+                        <span className="text-emerald-400">Legs: {p.legsWon}</span>
+                      </div>
+                    </div>
+
+                    {/* Großer Restscore */}
+                    <div className="my-6 text-center">
+                      <p className={`font-mono font-black tracking-tighter text-white ${players.length === 2 ? "text-7xl md:text-8xl" : "text-5xl"}`}>
+                        {p.score}
+                      </p>
+                      {isActive && (
+                        <span className="inline-block mt-2 text-[10px] font-mono font-bold bg-rose-600 text-white px-3 py-1 rounded-full uppercase tracking-wider animate-bounce shadow">
+                          Am Zug...
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Live-Statistiken Box pro Spieler */}
+                    <div className="bg-black/50 border border-slate-800/80 rounded-2xl p-3 grid grid-cols-4 gap-2 text-center font-mono">
+                      <div>
+                        <p className="text-[9px] text-slate-500 uppercase">Avg</p>
+                        <p className="text-xs font-bold text-white">{getPlayerAverage(p)}</p>
+                      </div>
+                      <div>
+                        <p className="text-[9px] text-slate-500 uppercase">Checkout</p>
+                        <p className="text-xs font-bold text-emerald-400">{getCheckoutPercentage(p)}</p>
+                      </div>
+                      <div>
+                        <p className="text-[9px] text-slate-500 uppercase">180er</p>
+                        <p className="text-xs font-bold text-amber-400">{p.scores180}</p>
+                      </div>
+                      <div>
+                        <p className="text-[9px] text-slate-500 uppercase">Best Leg</p>
+                        <p className="text-xs font-bold text-rose-400">{p.shortestLegDarts ? `${p.shortestLegDarts} D` : "-"}</p>
+                      </div>
+                    </div>
                   </div>
-                  {idx === activePlayerIndex && (
-                    <span className="inline-block mt-2 text-[9px] font-mono font-bold bg-rose-500 text-white px-2.5 py-0.5 rounded-full animate-pulse">
-                      Am Zug
-                    </span>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
 
+            {/* Eingabebereich / Bot-Status */}
             {!players[activePlayerIndex].isBot ? (
               <div className="bg-[#120a0e] border border-rose-950/80 rounded-2xl p-6 space-y-4 shadow-xl text-center">
                 <div className="flex justify-between items-center">
@@ -695,7 +746,7 @@ export default function X01GamePage() {
 
             <div className="bg-[#120a0e] border border-rose-950/80 rounded-2xl p-5 space-y-2 shadow-xl">
               <h3 className="text-xs font-bold uppercase text-slate-400 tracking-wider">Spielverlauf</h3>
-              <div className="max-h-44 overflow-y-auto space-y-1.5 font-mono text-xs pr-1">
+              <div className="max-h-40 overflow-y-auto space-y-1.5 font-mono text-xs pr-1">
                 {matchHistory.map((log, idx) => (
                   <div key={idx} className="bg-slate-900/60 border border-slate-800/60 px-3 py-2 rounded-lg text-slate-300">
                     {log}
@@ -705,26 +756,58 @@ export default function X01GamePage() {
             </div>
           </div>
         ) : (
-          <div className="bg-[#120a0e] border border-emerald-950/80 rounded-2xl p-6 md:p-8 space-y-6 shadow-2xl text-center">
-            <div className="space-y-2">
-              <span className="text-4xl">🏆</span>
-              <h2 className="text-3xl font-black text-emerald-400 uppercase tracking-wide">Match beendet!</h2>
-              <p className="text-slate-300 text-sm">Der Sieger steht fest und wurde in deiner Statistik gespeichert.</p>
+          /* --- AUSFÜHRLICHE MATCH-ENDSTATISTIK --- */
+          <div className="bg-[#120a0e] border border-emerald-950/80 rounded-3xl p-6 md:p-8 space-y-6 shadow-2xl">
+            <div className="text-center space-y-2">
+              <span className="text-5xl">🏆</span>
+              <h2 className="text-3xl font-black text-emerald-400 uppercase tracking-wider">Match beendet!</h2>
+              <p className="text-slate-300 text-xs">Der Sieger und alle Match-Statistiken wurden erfolgreich in deinem Account hinterlegt.</p>
             </div>
 
-            {matchStats && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-4 border-y border-rose-950/60 text-left">
-                <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl">
-                  <p className="text-[10px] font-bold uppercase text-slate-400">Sieger</p>
-                  <p className="text-xl font-black text-white mt-1">{matchStats.winnerName}</p>
+            {finalMatchResult && (
+              <div className="space-y-6">
+                <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 text-center">
+                  <p className="text-[10px] font-bold uppercase text-slate-400">Gewinner des Matches</p>
+                  <p className="text-2xl font-black text-amber-400 mt-1 uppercase">{finalMatchResult.winnerName} 👑</p>
+                  <div className="flex justify-center gap-6 mt-3 text-xs font-mono text-slate-300">
+                    <span>Spieldauer: <strong>{finalMatchResult.durationMinutes} Min</strong></span>
+                    <span>Aktionen: <strong>{finalMatchResult.totalRounds}</strong></span>
+                  </div>
                 </div>
-                <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl">
-                  <p className="text-[10px] font-bold uppercase text-slate-400">Spieldauer</p>
-                  <p className="text-xl font-black text-white mt-1">{matchStats.durationMinutes} Minuten</p>
-                </div>
-                <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl">
-                  <p className="text-[10px] font-bold uppercase text-slate-400">Gesamte Einträge</p>
-                  <p className="text-xl font-black text-white mt-1">{matchStats.totalRounds} Aktionen</p>
+
+                {/* Tabellarische Endstatistik */}
+                <div className="space-y-3">
+                  <h3 className="text-xs font-bold uppercase text-slate-400 tracking-wider">Statistik-Vergleich</h3>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left font-mono text-xs border-collapse">
+                      <thead>
+                        <tr className="border-b border-rose-950/80 text-slate-400">
+                          <th className="py-3 px-3">Spieler</th>
+                          <th className="py-3 px-3 text-center">Match-Avg</th>
+                          <th className="py-3 px-3 text-center">Checkout %</th>
+                          <th className="py-3 px-3 text-center">60+</th>
+                          <th className="py-3 px-3 text-center">100+</th>
+                          <th className="py-3 px-3 text-center">140+</th>
+                          <th className="py-3 px-3 text-center">180</th>
+                          <th className="py-3 px-3 text-center">Best Leg</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-800/60">
+                        {finalMatchResult.playerSnapshots.map((p) => (
+                          <tr key={p.id} className="hover:bg-slate-900/50">
+                            <td className="py-3 px-3 font-bold text-white uppercase">{p.name}</td>
+                            <td className="py-3 px-3 text-center text-rose-400 font-bold">{getPlayerAverage(p)}</td>
+                            <td className="py-3 px-3 text-center text-emerald-400">{getCheckoutPercentage(p)}</td>
+                            <td className="py-3 px-3 text-center">{p.scores60Plus}</td>
+                            <td className="py-3 px-3 text-center">{p.scores100Plus}</td>
+                            <td className="py-3 px-3 text-center">{p.scores140Plus}</td>
+                            <td className="py-3 px-3 text-center text-amber-400 font-bold">{p.scores180}</td>
+                            <td className="py-3 px-3 text-center text-slate-300">{p.shortestLegDarts ? `${p.shortestLegDarts} D` : "-"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
             )}
@@ -732,15 +815,15 @@ export default function X01GamePage() {
             <div className="flex flex-col sm:flex-row gap-3 pt-2">
               <button
                 onClick={() => setStep("setup")}
-                className="flex-1 py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow uppercase tracking-wider"
+                className="flex-1 py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow uppercase tracking-wider transition-all"
               >
-                Neues Match spielen
+                Weiteres Match spielen
               </button>
               <button
                 onClick={() => router.push("/dashboard")}
-                className="flex-1 py-3.5 bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold text-xs rounded-xl border border-slate-700 uppercase tracking-wider"
+                className="flex-1 py-3.5 bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold text-xs rounded-xl border border-slate-700 uppercase tracking-wider transition-all"
               >
-                Zurück zum Dashboard
+                Zum Dashboard & Stats
               </button>
             </div>
           </div>
