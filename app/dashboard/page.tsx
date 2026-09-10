@@ -4,23 +4,21 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import BottomNav from "@/components/BottomNav";
 import Sidebar from "@/components/Sidebar";
-// WICHTIG: Passe diesen Pfad an, je nachdem wo deine supabase.ts liegt (z.B. "@/lib/supabase" oder "@/utils/supabase")
 import { supabase } from "@/lib/supabase"; 
 
 export default function DashboardPage() {
   const router = useRouter();
-  const [userName, setUserName] = useState<string>("Darter");
+  const [userName, setUserName] = useState<string>("Tim");
   const [userRole, setUserRole] = useState<string>("Darter");
   const [userStats, setUserStats] = useState({ avg: "0.00", matches: 0, s180: 0 });
 
-  // Deine festen Manager-UIDs
+  // Deine exakte Supabase UID als Manager eingetragen
   const MANAGER_UIDS = [
-    "8d61f8c0-5a0c-4558-8c49-4ec0af66aecd", // Deine Tim-UID
+    "8d61f8c0-5a0c-4558-8c49-4ec0af66aecd", 
   ];
 
   useEffect(() => {
     async function loadUserData() {
-      // Aktive Session direkt über den Standard-Client holen
       const { data: { session } } = await supabase.auth.getSession();
 
       if (!session || !session.user) {
@@ -32,12 +30,15 @@ export default function DashboardPage() {
       const uid = user.id;
       const email = user.email || "";
 
-      // Name aus Metadaten oder E-Mail-Prefix ableiten
-      const derivedName = user.user_metadata?.full_name || user.user_metadata?.name || email.split("@")[0] || "Darter";
-      const formattedName = derivedName.charAt(0).toUpperCase() + derivedName.slice(1);
-      setUserName(formattedName);
+      // Wenn es dein Account ist, nennen wir dich fest Tim, ansonsten den E-Mail-Teil
+      if (uid === "8d61f8c0-5a0c-4558-8c49-4ec0af66aecd" || email.includes("ptim")) {
+        setUserName("Tim");
+      } else {
+        const derivedName = user.user_metadata?.full_name || email.split("@")[0] || "Darter";
+        setUserName(derivedName.charAt(0).toUpperCase() + derivedName.slice(1));
+      }
 
-      // Prüfen, ob die UID in der Manager-Liste steht
+      // Rollen-Check über die UID
       if (MANAGER_UIDS.includes(uid)) {
         setUserRole("Manager");
       } else {
@@ -47,7 +48,7 @@ export default function DashboardPage() {
 
     loadUserData();
 
-    // Match-History auslesen für die Statistiken
+    // Match-History für Statistiken auslesen
     const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
     let matchesCount = 0, dSum = 0, pSum = 0, c180 = 0;
 
