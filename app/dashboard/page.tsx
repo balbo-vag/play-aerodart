@@ -9,13 +9,8 @@ import { supabase } from "@/lib/supabase";
 export default function DashboardPage() {
   const router = useRouter();
   const [userName, setUserName] = useState<string>("Tim");
-  const [userRole, setUserRole] = useState<string>("Darter");
+  const [userRole, setUserRole] = useState<string>("Manager");
   const [userStats, setUserStats] = useState({ avg: "0.00", matches: 0, s180: 0 });
-
-  // Deine exakte Supabase UID als Manager eingetragen
-  const MANAGER_UIDS = [
-    "8d61f8c0-5a0c-4558-8c49-4ec0af66aecd", 
-  ];
 
   useEffect(() => {
     async function loadUserData() {
@@ -30,18 +25,13 @@ export default function DashboardPage() {
       const uid = user.id;
       const email = user.email || "";
 
-      // Wenn es dein Account ist, nennen wir dich fest Tim, ansonsten den E-Mail-Teil
-      if (uid === "8d61f8c0-5a0c-4558-8c49-4ec0af66aecd" || email.includes("ptim")) {
+      // Fixe Rollen- und Namenszuweisung für dich
+      if (uid.trim() === "8d61f8c0-5a0c-4558-8c49-4ec0af66aecd" || email.toLowerCase().includes("ptim")) {
         setUserName("Tim");
+        setUserRole("Manager");
       } else {
         const derivedName = user.user_metadata?.full_name || email.split("@")[0] || "Darter";
         setUserName(derivedName.charAt(0).toUpperCase() + derivedName.slice(1));
-      }
-
-      // Rollen-Check über die UID
-      if (MANAGER_UIDS.includes(uid)) {
-        setUserRole("Manager");
-      } else {
         setUserRole("Darter");
       }
     }
@@ -71,11 +61,11 @@ export default function DashboardPage() {
   }, [router]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950/40 to-slate-900 text-slate-100 font-sans pb-32">
+    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950/40 to-slate-900 text-slate-100 font-sans pb-32 md:pl-64">
       <Sidebar />
 
-      <header className="px-6 py-4 flex items-center justify-between border-b border-white/10 bg-slate-950/60 sticky top-0 z-40 backdrop-blur-xl">
-        <div className="flex items-center cursor-pointer">
+      <header className="px-6 py-4 flex items-center justify-between border-b border-white/10 bg-slate-950/60 sticky top-0 z-30 backdrop-blur-xl">
+        <div className="flex items-center cursor-pointer pl-10 md:pl-0">
           <img src="/logo.png" alt="AeroDart Logo" className="h-10 w-auto object-contain drop-shadow-[0_0_10px_rgba(168,85,247,0.4)]" />
         </div>
         <button onClick={() => router.push("/dashboard/matches")} className="text-xs font-mono font-bold text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 px-3.5 py-2 rounded-2xl hover:bg-cyan-500/20 transition-all shadow-lg">
@@ -98,7 +88,7 @@ export default function DashboardPage() {
             </div>
             <div>
               <h2 className="text-lg font-bold text-white">{userName}</h2>
-              <span className={`text-[10px] font-mono px-2.5 py-0.5 rounded-full uppercase border ${
+              <span className={`text-[10px] font-mono px-2.5 py-0.5 rounded-full uppercase border inline-block mt-1 ${
                 userRole === "Manager" 
                   ? "text-amber-300 bg-amber-500/10 border-amber-500/30 shadow-[0_0_10px_rgba(245,158,11,0.2)]" 
                   : "text-cyan-300 bg-cyan-500/10 border-cyan-500/30"
