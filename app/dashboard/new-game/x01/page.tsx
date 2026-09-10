@@ -82,7 +82,7 @@ export default function X01GamePage() {
     playerSnapshots: Player[];
   } | null>(null);
 
-  // --- CHECKOUT FINDER LOGIK ---
+  // --- CHECKOUT ROUTE FINDER ---
   const getCheckoutRoute = (score: number): string[] => {
     if (score < 2 || score > 170) return [];
     if (score === 170) return ["T20", "T20", "Bull"];
@@ -199,6 +199,25 @@ export default function X01GamePage() {
     setStep("playing");
   };
 
+  // Hilfsfunktion: Prüft, ob bei einem bestimmten Restwert im Out-Modus "Double" ein Checkout-Versuch vorliegt (z.B. Rest <= 40 und gerade, oder Bull=50, oder über Rest-Wege direkt auf Doppel stellbar)
+  const isCheckoutPossibleAtScore = (score: number): boolean => {
+    if (outMode === "double") {
+      if (score <= 40 && score % 2 === 0) return true;
+      if (score === 50) return true;
+      if (score <= 170 && score >= 2) {
+        // Prüfen ob gängige Checkout-Zahl
+        const route = getCheckoutRoute(score);
+        return route[0] !== "-";
+      }
+    } else if (outMode === "single") {
+      return score <= 60;
+    } else {
+      // Master Out / etc
+      return score <= 170;
+    }
+    return false;
+  };
+
   const handleDartPadInput = (segment: number) => {
     const multiplier = selectedMultiplier;
     let points = segment * multiplier;
@@ -211,20 +230,20 @@ export default function X01GamePage() {
       : (multiplier === 3 ? `T${segment}` : multiplier === 2 ? `D${segment}` : `${segment}`);
 
     const newThrow: DartThrow = { multiplier, segment, points, label };
-    const updatedDarts = [...currentRoundDarts, newThrow];
-    setSelectedMultiplier(1);
-
     const activePlayer = players[activePlayerIndex];
-    
-    // Checkout-Versuch zählen, wenn der Spieler im Checkout-Bereich war
-    if (activePlayer.score <= 170) {
+
+    // EXAKTE PRÜFUNG: Konnte mit DIESEM Dart auf Doppel ausgecheckt werden?
+    // Ein Checkout-Versuch liegt vor, wenn der aktuelle Rest vor diesem Wurf ein direktes Checkout erlaubt (oder via Doppel/Finish beendet werden kann)
+    if (isCheckoutPossibleAtScore(activePlayer.score)) {
       activePlayer.checkoutAttempts += 1;
     }
+
+    const updatedDarts = [...currentRoundDarts, newThrow];
+    setSelectedMultiplier(1);
 
     const tempScore = activePlayer.score - points;
 
     if (tempScore === 0) {
-      // Prüfen ob Out-Bedingung erfüllt ist
       if (outMode === "double" && multiplier !== 2 && segment !== 25) {
         handleBust("Bust (Kein Double Out)", updatedDarts);
         return;
@@ -242,7 +261,6 @@ export default function X01GamePage() {
       return;
     }
 
-    // Wenn noch Darts übrig sind, Punktestand direkt anpassen und fortfahren
     activePlayer.score = tempScore;
     activePlayer.totalDartsThrown += 1;
     activePlayer.totalScoreSum += points;
@@ -255,12 +273,16 @@ export default function X01GamePage() {
   };
 
   const handleMiss = () => {
+    const activePlayer = players[activePlayerIndex];
+    if (isCheckoutPossibleAtScore(activePlayer.score)) {
+      activePlayer.checkoutAttempts += 1;
+    }
+
     const newThrow: DartThrow = { multiplier: 1, segment: 0, points: 0, label: "0" };
     const updatedDarts = [...currentRoundDarts, newThrow];
     setCurrentRoundDarts(updatedDarts);
     setSelectedMultiplier(1);
 
-    const activePlayer = players[activePlayerIndex];
     activePlayer.totalDartsThrown += 1;
     setPlayers([...players]);
 
@@ -271,8 +293,6 @@ export default function X01GamePage() {
 
   const handleBust = (reason: string, darts: DartThrow[]) => {
     const activePlayer = players[activePlayerIndex];
-    // Punkte für diese Aufnahme nicht abziehen (Bust setzt Stand vor der Aufnahme zurück oder lässt ihn unverändert)
-    // Wir müssen die bereits in dieser Runde abgezogenen Punkte ggf. nicht rückgängig machen, da wir sie bei tempScore erst ganz abziehen.
     activePlayer.totalDartsThrown += darts.length;
     setMatchHistory([`${activePlayer.name}: ${reason}`, ...matchHistory]);
     setPlayers([...players]);
@@ -307,6 +327,22 @@ export default function X01GamePage() {
     setActivePlayerIndex((prev) => (prev + 1) % players.length);
   };
 
+  const saveMatchToLocalStorage = (winner: Player, snapshots: Player[]) => {
+    try {
+      const existingHistory = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
+      const newMatchRecord = {
+        id: Date.now(),
+        date: new Date().toISOString(),
+        winner: winner.name,
+        players: snapshots,
+      };
+      existingHistory.push(newMatchRecord);
+      localStorage.setItem("aerodart_match_history", JSON.stringify(existingHistory));
+    } catch (e) {
+      console.error("Fehler beim Speichern im localStorage", e);
+    }
+  };
+
   const handleLegWin = (dartsCount: number) => {
     const activePlayer = players[activePlayerIndex];
     activePlayer.legsWon += 1;
@@ -316,12 +352,14 @@ export default function X01GamePage() {
     setMatchHistory([`🎉 ${activePlayer.name} gewinnt das Leg!`, ...matchHistory]);
     
     if (activePlayer.legsWon >= targetValue) {
-      setFinalMatchResult({
+      const resultData = {
         winnerName: activePlayer.name,
         durationMinutes: 12,
         totalRounds: Math.ceil(activePlayer.totalDartsThrown / 3),
         playerSnapshots: [...players],
-      });
+      };
+      setFinalMatchResult(resultData);
+      saveMatchToLocalStorage(activePlayer, players);
       setStep("finished");
     } else {
       const initialScore = startScoreOption === "custom" ? Number(customScoreInput) || 501 : Number(startScoreOption);
@@ -348,13 +386,16 @@ export default function X01GamePage() {
         const bot = players[activePlayerIndex];
         const botPoints = bot.botLevel ? Math.floor(Math.random() * (bot.botLevel * 0.8) + 20) : 45;
         
+        if (bot.score <= 170) {
+          bot.checkoutAttempts += 1;
+        }
+
         const tempScore = bot.score - botPoints;
         bot.totalDartsThrown += 3;
         bot.totalScoreSum += botPoints;
 
         if (tempScore === 0) {
           bot.score = 0;
-          bot.checkoutAttempts += 1;
           bot.checkoutSuccesses += 1;
           setMatchHistory([`🤖 ${bot.name} wirft ${botPoints} Punkte und checkt aus!`, ...matchHistory]);
           setPlayers([...players]);
