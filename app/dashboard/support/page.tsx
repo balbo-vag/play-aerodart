@@ -47,7 +47,7 @@ export default function SupportPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           // Trage hier deinen kostenlosen Access-Key von https://web3forms.com ein (dauert 1 Minute zu erstellen)
-          access_key: "DEIN_WEB3FORMS_ACCESS_KEY_HIER_EINTRAGEN", 
+          access_key: "9fbb6228-8a88-4bf3-9b78-a377e560d22f", 
           subject: `[AeroDart Ticket - ${category}] ${subject}`,
           from_name: userName,
           replyto: userEmail,
