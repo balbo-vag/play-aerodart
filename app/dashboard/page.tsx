@@ -4,29 +4,26 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import BottomNav from "@/components/BottomNav";
 import Sidebar from "@/components/Sidebar";
-// Passe den Pfad zu deinem Supabase-Client an, falls er bei dir anders liegt (z.B. "@/lib/supabase")
-import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"; 
+// WICHTIG: Passe diesen Pfad an, je nachdem wo deine supabase.ts liegt (z.B. "@/lib/supabase" oder "@/utils/supabase")
+import { supabase } from "@/lib/supabase"; 
 
 export default function DashboardPage() {
   const router = useRouter();
-  const supabase = createClientComponentClient();
-
   const [userName, setUserName] = useState<string>("Darter");
   const [userRole, setUserRole] = useState<string>("Darter");
   const [userStats, setUserStats] = useState({ avg: "0.00", matches: 0, s180: 0 });
 
-  // Deine festen Manager-UIDs aus Supabase
+  // Deine festen Manager-UIDs
   const MANAGER_UIDS = [
     "8d61f8c0-5a0c-4558-8c49-4ec0af66aecd", // Deine Tim-UID
   ];
 
   useEffect(() => {
     async function loadUserData() {
-      // 1. Hole den aktuell echten, eingeloggten Supabase-User
+      // Aktive Session direkt über den Standard-Client holen
       const { data: { session } } = await supabase.auth.getSession();
 
       if (!session || !session.user) {
-        // Falls gar nicht eingeloggt, ab zum Login
         router.push("/login");
         return;
       }
@@ -35,14 +32,12 @@ export default function DashboardPage() {
       const uid = user.id;
       const email = user.email || "";
 
-      // 2. Name aus den Metadaten oder aus der E-Mail ableiten (z.B. "ptim" aus ptim@...)
+      // Name aus Metadaten oder E-Mail-Prefix ableiten
       const derivedName = user.user_metadata?.full_name || user.user_metadata?.name || email.split("@")[0] || "Darter";
-      
-      // Ersten Buchstaben groß machen
       const formattedName = derivedName.charAt(0).toUpperCase() + derivedName.slice(1);
       setUserName(formattedName);
 
-      // 3. Prüfen, ob die echte UID in der Manager-Liste steht
+      // Prüfen, ob die UID in der Manager-Liste steht
       if (MANAGER_UIDS.includes(uid)) {
         setUserRole("Manager");
       } else {
@@ -72,7 +67,7 @@ export default function DashboardPage() {
       matches: matchesCount,
       s180: c180,
     });
-  }, [supabase, router]);
+  }, [router]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950/40 to-slate-900 text-slate-100 font-sans pb-32">
@@ -102,7 +97,6 @@ export default function DashboardPage() {
             </div>
             <div>
               <h2 className="text-lg font-bold text-white">{userName}</h2>
-              {/* Dynamischer Titel basierend auf der echten Supabase-UID */}
               <span className={`text-[10px] font-mono px-2.5 py-0.5 rounded-full uppercase border ${
                 userRole === "Manager" 
                   ? "text-amber-300 bg-amber-500/10 border-amber-500/30 shadow-[0_0_10px_rgba(245,158,11,0.2)]" 
