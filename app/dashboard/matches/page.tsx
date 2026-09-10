@@ -24,7 +24,7 @@ export default function MatchesHistoryPage() {
           <img src="/logo.png" alt="AeroDart Logo" className="h-10 md:h-12 w-auto object-contain" />
         </div>
         <button
-          onClick={() => router.push("/dashboard/new-game")}
+          onClick={() => router.push("/dashboard/new-game/x01/new")}
           className="text-xs font-mono font-bold text-rose-400 bg-rose-500/10 border border-rose-500/20 px-3 py-2 rounded-xl"
         >
           + Neues Spiel
@@ -38,7 +38,19 @@ export default function MatchesHistoryPage() {
         </div>
 
         {matches.length === 0 ? (
-          StarteEinSpielHinweis(router)
+          <div className="bg-[#120a0e] border border-rose-950/80 rounded-3xl p-10 text-center space-y-4">
+            <span className="text-5xl">📜</span>
+            <h2 className="text-lg font-bold text-white">Noch keine Spiele aufgezeichnet</h2>
+            <p className="text-xs text-slate-400 max-w-sm mx-auto">
+              Sobald du ein X01-Match startest oder beendest, wird es automatisch hier hinterlegt.
+            </p>
+            <button
+              onClick={() => router.push("/dashboard/new-game/x01/new")}
+              className="px-6 py-3 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-lg transition-all"
+            >
+              Erstes Spiel starten 🎯
+            </button>
+          </div>
         ) : (
           <div className="space-y-3">
             {matches.map((match, idx) => (
@@ -59,9 +71,9 @@ export default function MatchesHistoryPage() {
                 </div>
 
                 <div className="text-right">
-                  <p className="text-[10px] font-bold uppercase text-slate-500">Gewinner</p>
-                  <p className="font-black text-amber-400 text-sm uppercase group-hover:scale-105 transition-transform">
-                    {match.winner} 👑
+                  <p className="text-[10px] font-bold uppercase text-slate-500">Status / Gewinner</p>
+                  <p className={`font-black text-xs uppercase group-hover:scale-105 transition-transform ${match.winner ? "text-amber-400" : "text-rose-400"}`}>
+                    {match.winner ? `${match.winner} 👑` : "Läuft aktiv ⏳"}
                   </p>
                 </div>
               </div>
@@ -71,24 +83,6 @@ export default function MatchesHistoryPage() {
       </main>
 
       <BottomNav />
-    </div>
-  );
-}
-
-function StarteEinSpielHinweis(router: any) {
-  return (
-    <div className="bg-[#120a0e] border border-rose-950/80 rounded-3xl p-10 text-center space-y-4">
-      <span className="text-5xl">📜</span>
-      <h2 className="text-lg font-bold text-white">Noch keine Spiele aufgezeichnet</h2>
-      <p className="text-xs text-slate-400 max-w-sm mx-auto">
-        Sobald du ein X01-Match beendest, wird es automatisch hier und im Zähler für deine Match-Historie hinterlegt.
-      </p>
-      <button
-        onClick={() => router.push("/dashboard/new-game/x01/new")}
-        className="px-6 py-3 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-lg transition-all"
-      >
-        Erstes Spiel starten 🎯
-      </button>
     </div>
   );
 }
