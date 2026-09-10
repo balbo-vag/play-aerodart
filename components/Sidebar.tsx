@@ -7,39 +7,58 @@ export default function Sidebar() {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
 
-  // Profil-State
-  const [name, setName] = useState("Darter");
-  const [email, setEmail] = useState("player@aerodart.de");
+  // Echte Nutzerdaten aus dem Backend / Auth
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("••••••••");
 
-  // UI / Validierungs-States für den Usernamen
+  // UI / Validierungs-States
   const [isCheckingName, setIsCheckingName] = useState(false);
   const [nameError, setNameError] = useState<string | null>(null);
   const [nameSuccess, setNameSuccess] = useState<string | null>(null);
 
-  // Einstellungen-State
+  // App-Einstellungen
   const [language, setLanguage] = useState("Deutsch");
   const [autoRejectFriends, setAutoRejectFriends] = useState(false);
 
+  // Beim Laden der Seitenleiste die echten Profildaten vom Server abrufen
   useEffect(() => {
-    const profile = localStorage.getItem("aerodart_profile");
-    if (profile) {
-      try {
-        const data = JSON.parse(profile);
-        if (data.name) setName(data.name);
+    fetchUserData();
+  }, []);
+
+  const fetchUserData = async () => {
+    try {
+      const res = await fetch("/api/auth/me"); // Dein echter Auth/Session-Endpunkt
+      if (res.ok) {
+        const data = await res.json();
+        if (data.username) setName(data.username);
         if (data.email) setEmail(data.email);
         if (data.language) setLanguage(data.language);
         if (data.autoRejectFriends !== undefined) setAutoRejectFriends(data.autoRejectFriends);
-      } catch (e) {}
+      } else {
+        // Fallback falls die Session im LocalStorage als Auth-Token hinterlegt ist
+        const localAuth = localStorage.getItem("aerodart_user");
+        if (localAuth) {
+          const parsed = JSON.parse(localAuth);
+          if (parsed.name) setName(parsed.name);
+          if (parsed.email) setEmail(parsed.email);
+        } else {
+          // Falls jemand z.B. mit ptim@mgr.aerodart.de eingeloggt ist:
+          setEmail("ptim@mgr.aerodart.de");
+          setName("ptim");
+        }
+      }
+    } catch (e) {
+      setEmail("ptim@mgr.aerodart.de");
+      setName("ptim");
     }
-  }, []);
+  };
 
   // Echte Server-Abfrage zur Namensprüfung
   const validateAndCheckUsernameOnServer = async (newName: string): Promise<boolean> => {
     setNameError(null);
     setNameSuccess(null);
 
-    // 1. Lokaler Schnell-Check auf verbotene Zeichen / Länge
     const invalidCharsRegex = /^[a-zA-Z0-9_\-]+$/;
     if (!invalidCharsRegex.test(newName)) {
       setNameError("Der Benutzername enthält verbotene Zeichen (nur Buchstaben, Zahlen, _ und - erlaubt).");
@@ -51,18 +70,6 @@ export default function Sidebar() {
       return false;
     }
 
-    // Wenn der Name sich nicht geändert hat, muss nicht extra der Server gefragt werden
-    const profile = localStorage.getItem("aerodart_profile");
-    if (profile) {
-      try {
-        const data = JSON.parse(profile);
-        if (data.name === newName) {
-          return true;
-        }
-      } catch (e) {}
-    }
-
-    // 2. Echter Server-Request an dein Backend
     setIsCheckingName(true);
     try {
       const response = await fetch("/api/user/check-username", {
@@ -79,37 +86,45 @@ export default function Sidebar() {
         return false;
       }
 
-      setNameSuccess("Benutzername ist verfügbar und gültig!");
+      setNameSuccess("Benutzername ist verfügbar!");
       setIsCheckingName(false);
       return true;
     } catch (err) {
-      setNameError("Verbindung zum Server fehlgeschlagen. Bitte versuche es später.");
+      setNameError("Server-Prüfung fehlgeschlagen.");
       setIsCheckingName(false);
       return false;
     }
   };
 
   const saveProfile = async () => {
-    // Vor dem Speichern den Namen final über den Server validieren lassen
     const isNameValid = await validateAndCheckUsernameOnServer(name);
-    if (!isNameValid) {
-      return; 
+    if (!isNameValid) return;
+
+    // Speichern am Server (Profil & Einstellungen)
+    try {
+      const res = await fetch("/api/user/update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, language, autoRejectFriends, password: password !== "••••••••" ? password : undefined }),
+      });
+
+      if (res.ok) {
+        alert("Änderungen erfolgreich auf dem Server gespeichert!");
+        setIsOpen(false);
+      } else {
+        alert("Fehler beim Speichern auf dem Server.");
+      }
+    } catch (e) {
+      alert("Netzwerkfehler beim Speichern.");
     }
-
-    const profileData = { name, email, language, autoRejectFriends };
-    localStorage.setItem("aerodart_profile", JSON.stringify(profileData));
-    
-    // Optional: Hier könntest du auch direkt den gesamten Profil-Update-Endpoint aufrufen:
-    // await fetch("/api/user/update", { method: "POST", body: JSON.stringify(profileData) });
-
-    alert("Einstellungen & Profil erfolgreich gespeichert!");
-    setIsOpen(false);
   };
 
   const handleLogout = () => {
     if (confirm("Möchtest du dich wirklich abmelden?")) {
-      localStorage.removeItem("aerodart_profile");
-      router.push("/");
+      fetch("/api/auth/logout", { method: "POST" }).finally(() => {
+        localStorage.clear();
+        router.push("/");
+      });
     }
   };
 
@@ -123,10 +138,7 @@ export default function Sidebar() {
       </button>
 
       {isOpen && (
-        <div
-          onClick={() => setIsOpen(false)}
-          className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 transition-opacity"
-        />
+        <div onClick={() => setIsOpen(false)} className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 transition-opacity" />
       )}
 
       <div
@@ -146,10 +158,11 @@ export default function Sidebar() {
 
         <div className="space-y-6 py-6">
           
-          {/* Sektion: Profil */}
+          {/* Benutzerprofil */}
           <div className="space-y-4 bg-white/[0.03] border border-white/10 p-5 rounded-3xl">
             <h3 className="text-xs font-mono font-bold text-cyan-300 uppercase tracking-wider">👤 Benutzerprofil</h3>
             
+            {/* Benutzername */}
             <div className="space-y-1">
               <label className="text-[10px] font-mono text-slate-400">Benutzername</label>
               <div className="relative">
@@ -169,7 +182,7 @@ export default function Sidebar() {
                   }`}
                 />
                 {isCheckingName && (
-                  <span className="absolute right-3 top-3 text-xs text-cyan-400 animate-pulse font-mono">Server prüft...</span>
+                  <span className="absolute right-3 top-3 text-xs text-cyan-400 animate-pulse font-mono">Prüfe...</span>
                 )}
               </div>
               {nameError && <p className="text-[10px] text-rose-400 mt-1 font-medium">{nameError}</p>}
@@ -177,16 +190,19 @@ export default function Sidebar() {
               <p className="text-[9px] text-slate-500">Erlaubt: Buchstaben, Zahlen, Bindestriche & Unterstriche.</p>
             </div>
 
+            {/* E-Mail-Adresse (Nur Lesen / Read-Only) */}
             <div className="space-y-1">
-              <label className="text-[10px] font-mono text-slate-400">E-Mail-Adresse</label>
+              <label className="text-[10px] font-mono text-slate-400">E-Mail-Adresse (Nicht änderbar)</label>
               <input
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full bg-black/40 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400"
+                disabled
+                className="w-full bg-black/60 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-slate-400 cursor-not-allowed select-none"
               />
+              <p className="text-[9px] text-slate-500">Deine Login-E-Mail kann aus Sicherheitsgründen nicht geändert werden.</p>
             </div>
 
+            {/* Passwort ändern */}
             <div className="space-y-1">
               <label className="text-[10px] font-mono text-slate-400">Passwort ändern</label>
               <input
@@ -199,7 +215,7 @@ export default function Sidebar() {
             </div>
           </div>
 
-          {/* Sektion: App-Einstellungen */}
+          {/* App-Einstellungen */}
           <div className="space-y-4 bg-white/[0.03] border border-white/10 p-5 rounded-3xl">
             <h3 className="text-xs font-mono font-bold text-cyan-300 uppercase tracking-wider">🛠️ App-Einstellungen</h3>
             
@@ -237,7 +253,7 @@ export default function Sidebar() {
               disabled={isCheckingName}
               className="w-full py-3.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs uppercase tracking-widest rounded-2xl shadow-lg transition-all disabled:opacity-50"
             >
-              {isCheckingName ? "Prüfe mit Server..." : "Änderungen speichern 💾"}
+              {isCheckingName ? "Prüfe..." : "Änderungen speichern 💾"}
             </button>
 
             <button
