@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import BottomNav from "@/components/BottomNav";
 
@@ -8,7 +8,7 @@ interface Player {
   id: string;
   name: string;
   isBot: boolean;
-  botLevel?: number; // 20 bis 120 (Avg)
+  botLevel?: number; // 30 bis 110 (Avg)
   score: number;
 }
 
@@ -29,12 +29,18 @@ export default function X01GamePage() {
   // --- LIVE SPIEL STATE ---
   const [step, setStep] = useState<"setup" | "playing">("setup");
   const [activePlayerIndex, setActivePlayerIndex] = useState<number>(0);
-  const [inputDart, setInputDart] = useState<string>("");
+  
+  // Wurf-Eingabe für Lokale Spieler (bis zu 3 Darts pro Aufnahme)
+  const [currentDartInput, setCurrentDartInput] = useState<string>("");
+  const [currentRoundDarts, setCurrentRoundDarts] = useState<number[]>([]);
+  
+  // Bot Live-Anzeige
+  const [botLiveThrowText, setBotLiveThrowText] = useState<string>("");
   const [matchHistory, setMatchHistory] = useState<string[]>([]);
   const [winner, setWinner] = useState<string | null>(null);
 
-  // Spieler hinzufügen
-  const addHumanPlayer = () => {
+  // Lokalen Spieler hinzufügen
+  const addLocalPlayer = () => {
     if (!newPlayerName.trim()) return;
     const finalScore = startScoreOption === "custom" ? parseInt(customScoreInput) || 501 : parseInt(startScoreOption);
     setPlayers([...players, { id: Date.now().toString(), name: newPlayerName.trim(), isBot: false, score: finalScore }]);
@@ -54,7 +60,6 @@ export default function X01GamePage() {
     setPlayers(players.filter(p => p.id !== id));
   };
 
-  // Spiel starten
   const startGame = () => {
     const finalScore = startScoreOption === "custom" ? parseInt(customScoreInput) || 501 : parseInt(startScoreOption);
     if (isNaN(finalScore) || finalScore <= 0) {
@@ -65,118 +70,209 @@ export default function X01GamePage() {
     const initializedPlayers = players.map(p => ({ ...p, score: finalScore }));
     setPlayers(initializedPlayers);
     setActivePlayerIndex(0);
+    setCurrentRoundDarts([]);
     setStep("playing");
     setMatchHistory([`🎯 X01 Match gestartet mit ${finalScore} Punkten (${outMode.toUpperCase()} OUT)`]);
   };
 
-  // Wurf ausführen
-  const handleThrow = (scoreValue: number) => {
-    if (winner !== null) return;
+  // Hilfsfunktion: Prüft, ob ein einzelner Dart-Treffer ein gültiges Checkout-Ende ist
+  const isValidCheckout = (remainingAfterThrow: number, dartValue: number, isDoubleSegment: boolean, isBullseye: boolean): boolean => {
+    if (remainingAfterThrow !== 0) return false;
 
+    if (outMode === "single") {
+      return true; // Jedes Feld beendet das Spiel
+    }
+    if (outMode === "double") {
+      return isDoubleSegment || (isBullseye && dartValue === 50); // Nur Doppel oder Double-Bull (50)
+    }
+    if (outMode === "master") {
+      return isDoubleSegment || isBullseye || dartValue > 20; // Doppel, Triple oder Bull
+    }
+    return false;
+  };
+
+  // Lokaler Spieler wirft einen einzelnen Dart
+  const handleLocalDartThrow = (points: number, isDouble: boolean = false, isBull: boolean = false) => {
+    if (winner !== null) return;
     const currentPlayer = players[activePlayerIndex];
-    if (scoreValue < 0 || scoreValue > 180) {
-      alert("Ungültiger Wurf (0 bis 180 erlaubt).");
+
+    if (points < 0 || points > 60) {
+      alert("Ungültiger Dart-Wert.");
       return;
     }
 
+    const newRound = [...currentRoundDarts, points];
+    setCurrentRoundDarts(newRound);
+
     const currentScore = currentPlayer.score;
-    let newScore = currentScore - scoreValue;
-    let bust = false;
+    const tempScore = currentScore - points;
 
-    // Checkout-Regeln prüfen (vereinfacht: Überworfen bei < 0 oder genau 1 im Double/Master Out)
-    if (newScore < 0 || (newScore === 0 && outMode === "double" && scoreValue % 2 !== 0 && false)) { // Standard X01 Regeln
-      // Überworfen Check
-      bust = true;
+    // Überworfen Check
+    if (tempScore < 0 || tempScore === 1 || (tempScore === 0 && !isValidCheckout(tempScore, points, isDouble, isBull))) {
+      setMatchHistory(prev => [`❌ ${currentPlayer.name} hat sich überworfen! (Rest bleibt ${currentScore})`, ...prev]);
+      // Runde sofort beenden bei Bust
+      finishPlayerTurn(currentScore, [...newRound]);
+      return;
     }
 
-    // Spezifische Out-Bedingungen
-    if (newScore < 0) {
-      bust = true;
-    } else if (newScore === 0) {
-      // Bei Double Out muss der letzte Wurf ein Doppel sein (hier im UI vereinfacht als Treffer gewertet, sofern Score 0)
+    // Wenn Score auf 0 und gültiges Checkout
+    if (tempScore === 0) {
+      updatePlayerScoreAndFinish(tempScore, [...newRound]);
+      return;
     }
 
-    let updatedPlayers = [...players];
-
-    if (bust) {
-      newScore = currentScore; // Score bleibt erhalten
-      setMatchHistory(prev => [`❌ ${currentPlayer.name} hat sich überworfen (${scoreValue})!`, ...prev]);
+    // Wenn 3 Darts geworfen wurden
+    if (newRound.length === 3) {
+      finishPlayerTurn(tempScore, newRound);
     } else {
-      updatedPlayers[activePlayerIndex].score = newScore;
-      setMatchHistory(prev => [`🎯 ${currentPlayer.name} wirft ${scoreValue} Punkte. Rest: ${newScore}`, ...prev]);
-
-      if (newScore === 0) {
-        setWinner(currentPlayer.name);
-        setMatchHistory(prev => [`🏆 ${currentPlayer.name} hat das Spiel gewonnen!`, ...prev]);
-        return;
-      }
+      currentPlayer.score = tempScore; // Zwischenstand aktualisieren
+      setPlayers([...players]);
     }
-
-    setPlayers(updatedPlayers);
-    moveToNextPlayer(updatedPlayers);
   };
 
-  // Nächster Spieler / Bot Zug
-  const moveToNextPlayer = (currentPlayersList: Player[]) => {
-    let nextIndex = (activePlayerIndex + 1) % currentPlayersList.length;
+  // Schnelleingabe für Gesamtaufnahme (z.B. Button "140")
+  const handleLocalTotalThrow = (totalScore: number) => {
+    if (totalScore < 0 || totalScore > 180) return;
+    const currentPlayer = players[activePlayerIndex];
+    const currentScore = currentPlayer.score;
+    const tempScore = currentScore - totalScore;
+
+    if (tempScore < 0 || tempScore === 1) {
+      setMatchHistory(prev => [`❌ ${currentPlayer.name} hat sich überworfen (${totalScore})!`, ...prev]);
+      finishPlayerTurn(currentScore, [totalScore]);
+      return;
+    }
+
+    updatePlayerScoreAndFinish(tempScore, [totalScore]);
+  };
+
+  const updatePlayerScoreAndFinish = (newScore: number, dartsThrown: number[]) => {
+    const currentPlayer = players[activePlayerIndex];
+    currentPlayer.score = newScore;
+    const totalRoundScore = dartsThrown.reduce((a, b) => a + b, 0);
+
+    setMatchHistory(prev => [
+      `🎯 ${currentPlayer.name} wirft ${totalRoundScore} Pkt. (Darts: ${dartsThrown.join(", ")}). Rest: ${newScore}`,
+      ...prev
+    ]);
+
+    if (newScore === 0) {
+      setWinner(currentPlayer.name);
+      setMatchHistory(prev => [`🏆 ${currentPlayer.name} hat das Spiel gewonnen!`, ...prev]);
+      setPlayers([...players]);
+      return;
+    }
+
+    setPlayers([...players]);
+    moveToNextPlayer();
+  };
+
+  const finishPlayerTurn = (restScore: number, dartsThrown: number[]) => {
+    const currentPlayer = players[activePlayerIndex];
+    currentPlayer.score = restScore;
+    const totalRoundScore = dartsThrown.reduce((a, b) => a + b, 0);
+
+    setMatchHistory(prev => [
+      `🎯 ${currentPlayer.name} beendet Aufnahme mit ${totalRoundScore} Pkt. Rest: ${restScore}`,
+      ...prev
+    ]);
+    setPlayers([...players]);
+    moveToNextPlayer();
+  };
+
+  const moveToNextPlayer = () => {
+    setCurrentRoundDarts([]);
+    let nextIndex = (activePlayerIndex + 1) % players.length;
     setActivePlayerIndex(nextIndex);
 
-    const nextPlayer = currentPlayersList[nextIndex];
+    const nextPlayer = players[nextIndex];
     if (nextPlayer.isBot && winner === null) {
-      // Bot ist am Zug nach kurzer Verzögerung
-      setTimeout(() => {
-        executeBotTurn(nextPlayer, nextIndex, currentPlayersList);
-      }, 1000);
+      // Bot-Zug in Echtzeit starten
+      executeBotLiveTurn(nextPlayer, nextIndex);
     }
   };
 
-  const executeBotTurn = (bot: Player, botIndex: number, currentPlayersList: Player[]) => {
+  // --- BOT ECHTZEIT-LOGIK (WIRFT JEDEN DART EINZELN) ---
+  const executeBotLiveTurn = (bot: Player, botIndex: number) => {
     if (winner !== null) return;
-    
-    // Bot-Berechnung basierend auf Bot-Level (Durchschnitt)
-    const avg = bot.botLevel || 50;
-    // Zufälliger Wurf um den Durchschnitt herum (z.B. 26 bis Max 140/180)
-    const randomVariation = (Math.random() * 40) - 20;
-    let botThrow = Math.round((avg / 3) * 3 + randomVariation); 
-    if (botThrow < 0) botThrow = 0;
-    if (botThrow > 180) botThrow = 180;
-    
-    // Wenn Rest kleiner ist als Wurf, evtl. genau treffen
-    if (bot.score - botThrow < 0) {
-      botThrow = Math.min(bot.score, Math.floor(Math.random() * 30));
-    }
 
-    const currentScore = bot.score;
-    let newScore = currentScore - botThrow;
-    let updatedPlayers = [...currentPlayersList];
+    let avg = bot.botLevel || 50;
+    let singleDartAvg = avg / 3; // Ungefährer Schnitt pro Dart
 
-    if (newScore < 0) {
-      newScore = currentScore;
-      setMatchHistory(prev => [`❌ ${bot.name} hat sich überworfen (${botThrow}).`, ...prev]);
-    } else {
-      updatedPlayers[botIndex].score = newScore;
-      setMatchHistory(prev => [`🤖 ${bot.name} wirft ${botThrow} Punkte. Rest: ${newScore}`, ...prev]);
+    let dartsToThrowCount = 3;
+    let currentBotScore = bot.score;
+    let botRoundDarts: number[] = [];
 
-      if (newScore === 0) {
-        setWinner(bot.name);
-        setMatchHistory(prev => [`🏆 ${bot.name} hat das Spiel gewonnen!`, ...prev]);
+    let dartStep = 0;
+
+    const throwNextBotDart = () => {
+      if (winner !== null) return;
+      if (dartStep >= dartsToThrowCount || currentBotScore === 0) {
+        // Bot Runde beendet
+        setBotLiveThrowText("");
+        let updatedPlayers = [...players];
+        updatedPlayers[botIndex].score = currentBotScore;
         setPlayers(updatedPlayers);
+
+        const totalThrown = botRoundDarts.reduce((a, b) => a + b, 0);
+        setMatchHistory(prev => [`🤖 ${bot.name} wirft insgesamt ${totalThrown} Pkt. Rest: ${currentScoreText(currentBotScore)}`, ...prev]);
+
+        if (currentBotScore === 0) {
+          setWinner(bot.name);
+          setMatchHistory(prev => [`🏆 ${bot.name} hat das Spiel gewonnen!`, ...prev]);
+          return;
+        }
+
+        // Weiter zum nächsten Spieler
+        let nextIndex = (botIndex + 1) % players.length;
+        setActivePlayerIndex(nextIndex);
+        if (players[nextIndex].isBot && winner === null) {
+          setTimeout(() => executeBotLiveTurn(players[nextIndex], nextIndex), 1000);
+        }
         return;
       }
-    }
 
-    setPlayers(updatedPlayers);
-    
-    // Weiter zum nächsten Spieler
-    let nextIndex = (botIndex + 1) % updatedPlayers.length;
-    setActivePlayerIndex(nextIndex);
+      // Einen einzelnen Dart berechnen
+      let randomVal = Math.round(singleDartAvg + (Math.random() * 16 - 8));
+      if (randomVal < 0) randomVal = 0;
+      if (randomVal > 60) randomVal = 60; // Max Tripple 20
 
-    if (updatedPlayers[nextIndex].isBot && winner === null) {
-      setTimeout(() => {
-        executeBotTurn(updatedPlayers[nextIndex], nextIndex, updatedPlayers);
-      }, 1000);
-    }
+      // Checkout Finish Logik für den letzten Dart
+      let tempScore = currentBotScore - randomVal;
+      if (tempScore < 0 || tempScore === 1) {
+        // Überworfen
+        setBotLiveThrowText(`❌ ${bot.name} wirft ${randomVal} (Überworfen!)`);
+        setMatchHistory(prev => [`❌ ${bot.name} hat sich überworfen mit Dart ${randomVal}`, ...prev]);
+        setTimeout(() => {
+          setBotLiveThrowText("");
+          // Bot-Runde bricht bei Überwurf ab
+          let updatedPlayers = [...players];
+          setPlayers(updatedPlayers);
+          let nextIndex = (botIndex + 1) % players.length;
+          setActivePlayerIndex(nextIndex);
+          if (players[nextIndex].isBot && winner === null) {
+            setTimeout(() => executeBotLiveTurn(players[nextIndex], nextIndex), 1000);
+          }
+        }, 1200);
+        return;
+      }
+
+      currentBotScore = tempScore;
+      botRoundDarts.push(randomVal);
+      setBotLiveThrowText(`🎯 ${bot.name} wirft Dart ${dartStep + 1}: ${randomVal} (Rest: ${currentBotScore})`);
+
+      // Spieler-Score temporär live aktualisieren für die Anzeige
+      players[botIndex].score = currentBotScore;
+      setPlayers([...players]);
+
+      dartStep++;
+      setTimeout(throwNextBotDart, 900); // 900ms Pause zwischen den Darts
+    };
+
+    setTimeout(throwNextBotDart, 600);
   };
+
+  const currentScoreText = (score: number) => score;
 
   return (
     <div className="min-h-screen bg-[#0a0708] text-slate-100 font-sans pb-28">
@@ -195,14 +291,14 @@ export default function X01GamePage() {
 
       <main className="max-w-4xl mx-auto px-4 md:px-8 py-8 space-y-6">
         {step === "setup" ? (
-          /* ================= SETUP ================= */
+          /* ================= SETUP ANSICHT ================= */
           <div className="bg-[#120a0e] border border-rose-950/80 rounded-2xl p-6 md:p-8 space-y-6 shadow-xl">
             <div>
-              <h1 className="text-2xl font-black uppercase text-white tracking-wider">X01 – Professionelles Setup</h1>
-              <p className="text-xs text-slate-400 mt-1">Wähle deinen Startscore, Out-Modus und füge beliebig viele Spieler oder Bots hinzu.</p>
+              <h1 className="text-2xl font-black uppercase text-white tracking-wider">X01 – Spielkonfiguration</h1>
+              <p className="text-xs text-slate-400 mt-1">Wähle Startpunkte, Checkout-Regeln und füge lokale Spieler oder Bots hinzu.</p>
             </div>
 
-            {/* Startpunkte Optionen */}
+            {/* Startpunkte */}
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase text-slate-400 tracking-wider">Startpunkte</label>
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
@@ -244,7 +340,7 @@ export default function X01GamePage() {
               )}
             </div>
 
-            {/* Out Modus */}
+            {/* Checkout Out-Modus */}
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase text-slate-400 tracking-wider">Checkout Modus</label>
               <div className="grid grid-cols-3 gap-2">
@@ -268,7 +364,7 @@ export default function X01GamePage() {
               </div>
             </div>
 
-            {/* Spieler & Bot Verwaltung */}
+            {/* Teilnehmer Verwaltung */}
             <div className="space-y-3 pt-2 border-t border-rose-950/60">
               <label className="text-xs font-bold uppercase text-slate-400 tracking-wider">Teilnehmer ({players.length})</label>
               
@@ -276,10 +372,10 @@ export default function X01GamePage() {
                 {players.map((p) => (
                   <div key={p.id} className="flex items-center justify-between bg-slate-900/80 border border-slate-800 px-4 py-3 rounded-xl">
                     <div className="flex items-center gap-3">
-                      <span className="text-base">{p.isBot ? "🤖" : "👤"}</span>
+                      <span className="text-base">{p.isBot ? "🤖" : "🎯"}</span>
                       <div>
                         <p className="font-extrabold text-white text-xs uppercase">{p.name}</p>
-                        <p className="text-[10px] text-slate-400 font-mono">{p.isBot ? `Bot Stärke: ${p.botLevel} 3-Dart Avg` : "Menschlicher Spieler"}</p>
+                        <p className="text-[10px] text-slate-400 font-mono">{p.isBot ? `Bot Avg: ${p.botLevel}` : "Lokaler Spieler"}</p>
                       </div>
                     </div>
                     <button
@@ -303,15 +399,15 @@ export default function X01GamePage() {
                     className="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-rose-500"
                   />
                   <button
-                    onClick={addHumanPlayer}
+                    onClick={addLocalPlayer}
                     className="bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs px-4 py-2 rounded-xl transition-colors border border-slate-700"
                   >
-                    + Mensch
+                    + Lokal
                   </button>
                 </div>
 
                 <div className="flex gap-2 items-center bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl">
-                  <span className="text-[10px] text-slate-400 font-bold whitespace-nowrap">Bot Avg: {newBotLevel}</span>
+                  <span className="text-[10px] text-slate-400 font-bold whitespace-nowrap">Avg: {newBotLevel}</span>
                   <input
                     type="range"
                     min="30"
@@ -339,13 +435,13 @@ export default function X01GamePage() {
             </button>
           </div>
         ) : (
-          /* ================= LIVE SPIEL ================= */
+          /* ================= LIVE SPIEL ANSICHT ================= */
           <div className="space-y-6">
             {/* Gewinner Banner */}
             {winner && (
               <div className="bg-emerald-950/80 border border-emerald-500 rounded-2xl p-6 text-center space-y-3 shadow-2xl animate-bounce">
-                <h2 className="text-2xl font-black text-emerald-400 uppercase">🎉 SPIELER GEWONNEN! 🎉</h2>
-                <p className="text-white font-bold text-lg">{winner} hat das Match für sich entschieden!</p>
+                <h2 className="text-2xl font-black text-emerald-400 uppercase">🎉 GEWINNER! 🎉</h2>
+                <p className="text-white font-bold text-lg">{winner} hat das Match gewonnen!</p>
                 <div className="flex justify-center gap-4 pt-2">
                   <button
                     onClick={() => setStep("setup")}
@@ -363,7 +459,7 @@ export default function X01GamePage() {
               </div>
             )}
 
-            {/* Alle Spieler Scoreboard */}
+            {/* Scoreboard aller Spieler */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {players.map((p, idx) => (
                 <div
@@ -375,7 +471,7 @@ export default function X01GamePage() {
                   }`}
                 >
                   <p className="text-[10px] font-bold uppercase text-slate-400 truncate flex items-center justify-center gap-1">
-                    <span>{p.isBot ? "🤖" : "👤"}</span> {p.name}
+                    <span>{p.isBot ? "🤖" : "🎯"}</span> {p.name}
                   </p>
                   <p className="text-3xl font-mono font-black text-white mt-1">{p.score}</p>
                   {idx === activePlayerIndex && winner === null && (
@@ -387,54 +483,77 @@ export default function X01GamePage() {
               ))}
             </div>
 
-            {/* Eingabe-Tasten für aktiven menschlichen Spieler */}
+            {/* Eingabe für Lokalen Spieler */}
             {!winner && !players[activePlayerIndex].isBot ? (
               <div className="bg-[#120a0e] border border-rose-950/80 rounded-2xl p-6 space-y-4 shadow-xl text-center">
-                <p className="text-xs font-mono text-rose-400 font-bold uppercase">
-                  {players[activePlayerIndex].name} ist am Zug – Wähle geworfene Punkte:
-                </p>
+                <div className="flex justify-between items-center">
+                  <p className="text-xs font-mono text-rose-400 font-bold uppercase">
+                    {players[activePlayerIndex].name} ist am Zug (Dart {currentRoundDarts.length + 1} von 3)
+                  </p>
+                  {currentRoundDarts.length > 0 && (
+                    <p className="text-xs font-mono text-slate-300">
+                      Bisher geworfen: <strong className="text-white">{currentRoundDarts.join(" + ")}</strong>
+                    </p>
+                  )}
+                </div>
 
+                {/* Schnell-Auswahl Gesamtaufnahme */}
                 <div className="grid grid-cols-4 gap-2">
                   {[26, 41, 45, 60, 81, 100, 140, 180].map((val) => (
                     <button
                       key={val}
-                      onClick={() => handleThrow(val)}
-                      className="py-3 bg-slate-900 hover:bg-rose-600 border border-slate-800 hover:border-rose-500 rounded-xl font-mono font-bold text-white transition-all shadow"
+                      onClick={() => handleLocalTotalThrow(val)}
+                      className="py-3 bg-slate-900 hover:bg-rose-600 border border-slate-800 hover:border-rose-500 rounded-xl font-mono font-bold text-white transition-all shadow text-xs"
                     >
-                      {val}
+                      Gesamt: {val}
                     </button>
                   ))}
                 </div>
 
-                <div className="flex gap-2 pt-2">
+                <div className="pt-2 border-t border-rose-950/40 flex gap-2">
                   <input
                     type="number"
-                    placeholder="Punkte (0-180)"
-                    value={inputDart}
-                    onChange={(e) => setInputDart(e.target.value)}
+                    placeholder="Einzelner Dart Wert (0-60)"
+                    id="singleDartInput"
                     className="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 text-white font-mono text-sm focus:outline-none focus:border-rose-500"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        const val = parseInt((e.target as HTMLInputElement).value);
+                        if (!isNaN(val) && val >= 0 && val <= 60) {
+                          handleLocalDartThrow(val, false, false);
+                          (e.target as HTMLInputElement).value = "";
+                        } else {
+                          alert("Bitte Wert zwischen 0 und 60 eingeben.");
+                        }
+                      }
+                    }}
                   />
                   <button
                     onClick={() => {
-                      const val = parseInt(inputDart);
-                      if (!isNaN(val) && val >= 0 && val <= 180) {
-                        handleThrow(val);
-                        setInputDart("");
+                      const inputEl = document.getElementById("singleDartInput") as HTMLInputElement;
+                      const val = parseInt(inputEl.value);
+                      if (!isNaN(val) && val >= 0 && val <= 60) {
+                        handleLocalDartThrow(val, false, false);
+                        inputEl.value = "";
                       } else {
-                        alert("Bitte gib einen gültigen Wert zwischen 0 und 180 ein.");
+                        alert("Bitte gültigen Dart-Wert (0-60) eingeben.");
                       }
                     }}
                     className="px-6 py-3 bg-rose-600 hover:bg-rose-500 rounded-xl font-bold text-white text-xs transition-all shadow"
                   >
-                    Eintragen
+                    Einzelner Dart
                   </button>
                 </div>
               </div>
             ) : !winner ? (
-              <div className="bg-[#120a0e] border border-emerald-950/80 rounded-2xl p-6 text-center shadow-xl">
+              /* Bot Echtzeit-Live Anzeige */
+              <div className="bg-[#120a0e] border border-emerald-950/80 rounded-2xl p-6 text-center shadow-xl space-y-3">
                 <p className="text-xs font-mono text-emerald-400 font-bold animate-pulse">
-                  🤖 {players[activePlayerIndex].name} wirft...
+                  🤖 Bot am Zug...
                 </p>
+                <div className="text-lg font-mono font-bold text-white bg-slate-900 border border-slate-800 py-3 rounded-xl">
+                  {botLiveThrowText || "Berechne Wurf..."}
+                </div>
               </div>
             ) : null}
 
