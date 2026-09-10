@@ -143,7 +143,7 @@ export default function X01MatchPage() {
     setCurrentDartIndex(0);
 
     if (!matchWon) {
-      const nextIdx = (activePlayerIndex + 1) matchData.players.length; // Korrektur Modulo
+      const nextIdx = (activePlayerIndex + 1) % matchData.players.length; // Korrektur Modulo
       const nextIndex = (activePlayerIndex + 1) % matchData.players.length;
       setActivePlayerIndex(nextIndex);
 
