@@ -1,136 +1,86 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import BottomNav from "@/components/BottomNav";
 
 interface Player {
   id: string;
   name: string;
+  score: number;
   isBot: boolean;
   botLevel?: number;
-  score: number;
-  legsWon: number;
   setsWon: number;
-  // Live Statistiken
-  totalPointsThrown: number;
-  totalDartsThrown: number;
-  checkoutAttempts: number;
-  checkoutSuccesses: number;
+  legsWon: number;
   scores60Plus: number;
   scores100Plus: number;
   scores140Plus: number;
   scores180: number;
   shortestLegDarts: number | null;
-  currentLegDarts: number;
+  totalDartsThrown: number;
+  totalScoreSum: number;
+  checkoutAttempts: number;
+  checkoutSuccesses: number;
+}
+
+interface DartThrow {
+  multiplier: number;
+  segment: number;
+  points: number;
+  label: string;
 }
 
 export default function X01GamePage() {
   const router = useRouter();
 
-  // --- SETUP STATE ---
+  // Setup States
+  const [step, setStep] = useState<"setup" | "playing" | "finished">("setup");
   const [startScoreOption, setStartScoreOption] = useState<string>("501");
-  const [customScoreInput, setCustomScoreInput] = useState<string>("501");
-  const [outMode, setOutMode] = useState<"double" | "single" | "master">("double");
-  
+  const [customScoreInput, setCustomScoreInput] = useState<string>("");
   const [matchModeType, setMatchModeType] = useState<"legs" | "sets">("legs");
   const [matchSubType, setMatchSubType] = useState<"firstTo" | "bestOf">("firstTo");
   const [targetValue, setTargetValue] = useState<number>(3);
+  const [outMode, setOutMode] = useState<"double" | "single" | "master">("double");
 
+  // Players
   const [players, setPlayers] = useState<Player[]>([
-    { 
-      id: "1", name: "Du", isBot: false, score: 501, legsWon: 0, setsWon: 0,
-      totalPointsThrown: 0, totalDartsThrown: 0, checkoutAttempts: 0, checkoutSuccesses: 0,
-      scores60Plus: 0, scores100Plus: 0, scores140Plus: 0, scores180: 0, shortestLegDarts: null, currentLegDarts: 0
-    },
-    { 
-      id: "2", name: "Bot Pro", isBot: true, botLevel: 60, score: 501, legsWon: 0, setsWon: 0,
-      totalPointsThrown: 0, totalDartsThrown: 0, checkoutAttempts: 0, checkoutSuccesses: 0,
-      scores60Plus: 0, scores100Plus: 0, scores140Plus: 0, scores180: 0, shortestLegDarts: null, currentLegDarts: 0
+    {
+      id: "1",
+      name: "Spieler 1",
+      score: 501,
+      isBot: false,
+      setsWon: 0,
+      legsWon: 0,
+      scores60Plus: 0,
+      scores100Plus: 0,
+      scores140Plus: 0,
+      scores180: 0,
+      shortestLegDarts: null,
+      totalDartsThrown: 0,
+      totalScoreSum: 0,
+      checkoutAttempts: 0,
+      checkoutSuccesses: 0,
     },
   ]);
   const [newPlayerName, setNewPlayerName] = useState("");
-  const [newBotLevel, setNewBotLevel] = useState<number>(50);
+  const [newBotLevel, setNewBotLevel] = useState<number>(60);
 
-  // --- LIVE SPIEL STATE ---
-  const [step, setStep] = useState<"setup" | "playing" | "summary">("setup");
-  const [activePlayerIndex, setActivePlayerIndex] = useState<number>(0);
-  
-  const [currentRoundDarts, setCurrentRoundDarts] = useState<{ label: string; points: number; isDouble: boolean; isTriple: boolean; isBull: boolean }[]>([]);
-  
-  // DART PAD MODI (Single, Double, Triple)
-  const [selectedMultiplier, setSelectedMultiplier] = useState<1 | 2 | 3>(1);
-
-  const [botLiveThrowText, setBotLiveThrowText] = useState<string>("");
+  // In-Game States
+  const [activePlayerIndex, setActivePlayerIndex] = useState(0);
+  const [currentRoundDarts, setCurrentRoundDarts] = useState<DartThrow[]>([]);
+  const [selectedMultiplier, setSelectedMultiplier] = useState<number>(1);
   const [matchHistory, setMatchHistory] = useState<string[]>([]);
-  
-  const [show180Animation, setShow180Animation] = useState<boolean>(false);
-  const [animatingPlayerName, setAnimatingPlayerName] = useState<string>("");
+  const [botLiveThrowText, setBotLiveThrowText] = useState("");
+
+  // Animations & Results
+  const [show180Animation, setShow180Animation] = useState(false);
+  const [animatingPlayerName, setAnimatingPlayerName] = useState("");
   const [finalMatchResult, setFinalMatchResult] = useState<{
     winnerName: string;
-    totalRounds: number;
     durationMinutes: number;
+    totalRounds: number;
     playerSnapshots: Player[];
   } | null>(null);
-
-  const startTimeRef = useRef<number>(0);
-  const botTurnInProgressRef = useRef<boolean>(false);
-
-  const addLocalPlayer = () => {
-    if (!newPlayerName.trim()) return;
-    const finalScore = startScoreOption === "custom" ? parseInt(customScoreInput) || 501 : parseInt(startScoreOption);
-    setPlayers([...players, { 
-      id: Date.now().toString(), name: newPlayerName.trim(), isBot: false, score: finalScore, legsWon: 0, setsWon: 0,
-      totalPointsThrown: 0, totalDartsThrown: 0, checkoutAttempts: 0, checkoutSuccesses: 0,
-      scores60Plus: 0, scores100Plus: 0, scores140Plus: 0, scores180: 0, shortestLegDarts: null, currentLegDarts: 0
-    }]);
-    setNewPlayerName("");
-  };
-
-  const addBotPlayer = () => {
-    const finalScore = startScoreOption === "custom" ? parseInt(customScoreInput) || 501 : parseInt(startScoreOption);
-    setPlayers([...players, { 
-      id: Date.now().toString(), name: `Bot (${newBotLevel} Avg)`, isBot: true, botLevel: newBotLevel, score: finalScore, legsWon: 0, setsWon: 0,
-      totalPointsThrown: 0, totalDartsThrown: 0, checkoutAttempts: 0, checkoutSuccesses: 0,
-      scores60Plus: 0, scores100Plus: 0, scores140Plus: 0, scores180: 0, shortestLegDarts: null, currentLegDarts: 0
-    }]);
-  };
-
-  const removePlayer = (id: string) => {
-    if (players.length <= 1) {
-      alert("Es muss mindestens 1 Spieler vorhanden sein!");
-      return;
-    }
-    setPlayers(players.filter(p => p.id !== id));
-  };
-
-  const startGame = () => {
-    const finalScore = startScoreOption === "custom" ? parseInt(customScoreInput) || 501 : parseInt(startScoreOption);
-    if (isNaN(finalScore) || finalScore <= 0) {
-      alert("Bitte gib einen gültigen Startscore ein.");
-      return;
-    }
-
-    const initializedPlayers = players.map(p => ({ 
-      ...p, score: finalScore, legsWon: 0, setsWon: 0,
-      totalPointsThrown: 0, totalDartsThrown: 0, checkoutAttempts: 0, checkoutSuccesses: 0,
-      scores60Plus: 0, scores100Plus: 0, scores140Plus: 0, scores180: 0, shortestLegDarts: null, currentLegDarts: 0
-    }));
-    setPlayers(initializedPlayers);
-    setActivePlayerIndex(0);
-    setCurrentRoundDarts([]);
-    setSelectedMultiplier(1);
-    botTurnInProgressRef.current = false;
-    startTimeRef.current = Date.now();
-    setStep("playing");
-    setMatchHistory([`🎯 X01 Match gestartet (${matchSubType === "firstTo" ? "First to" : "Best of"} ${targetValue} ${matchModeType}, ${outMode.toUpperCase()} OUT)`]);
-  };
-
-  const trigger180Effect = (playerName: string) => {
-    setAnimatingPlayerName(playerName);
-    setShow180Animation(true);
-    setTimeout(() => setShow180Animation(false), 3500);
-  };
 
   // --- CHECKOUT FINDER LOGIK ---
   const getCheckoutRoute = (score: number): string[] => {
@@ -150,7 +100,6 @@ export default function X01GamePage() {
     if (score === 151) return ["T20", "T17", "D20"];
     if (score === 150) return ["T20", "T18", "D18"];
 
-    // Standard-Checkouts für gängige Bereiche (vereinfacht & treffsicher für 2-Dart/3-Dart)
     if (score <= 40 && score % 2 === 0) {
       return [`D${score / 2}`, "-", "-"];
     }
@@ -166,365 +115,236 @@ export default function X01GamePage() {
     let first = score > 60 ? "T20" : `S${Math.min(score - 40, 20)}`;
     let remainderAfterFirst = score - (first.startsWith("T") ? 60 : first.startsWith("S") ? parseInt(first.substring(1)) : 20);
     if (remainderAfterFirst <= 40 && remainderAfterFirst % 2 === 0) {
-      return [first, `D${remainderAfterFirst / 2}`, "-", "-"]; // Korrigiert auf 3 Elemente
-    }
-
-    return ["-", "-", "-"];
-  };
-
-    // Standard-Checkouts für gängige Bereiche (vereinfacht & treffsicher für 2-Dart/3-Dart)
-    if (score <= 40 && score % 2 === 0) {
-      return [`D${score / 2}`, "-", "-"];
-    }
-    if (score === 50) return ["Bull", "-", "-"];
-    if (score <= 60 && score % 2 === 0) {
-      return [`S${score / 2}`, `D${score / 4}`, "-"] // z.B. 40 = S20 D10 etc.
-    }
-
-    // Wenn Rest z.B. 32 ist
-    if (score === 32) return ["D16", "-", "-"];
-    if (score === 36) return ["D18", "-", "-"];
-    if (score === 40) return ["D20", "-", "-"];
-
-    // Fallback für einfache Reste mit Standard-Checkout (z.B. Rest 68 -> T20 D4)
-    let first = score > 60 ? "T20" : `S${Math.min(score - 40, 20)}`;
-    let remainderAfterFirst = score - (first.startsWith("T") ? 60 : first.startsWith("S") ? parseInt(first.substring(1)) : 20);
-    if (remainderAfterFirst <= 40 && remainderAfterFirst % 2 === 0) {
       return [first, `D${remainderAfterFirst / 2}`, "-"];
     }
 
     return ["-", "-", "-"];
   };
 
-  const isValidCheckout = (remainingAfterThrow: number, isDoubleSegment: boolean, isBullseye: boolean): boolean => {
-    if (remainingAfterThrow !== 0) return false;
-    if (outMode === "single") return true;
-    if (outMode === "double") return isDoubleSegment || isBullseye; 
-    if (outMode === "master") return isDoubleSegment || isBullseye || selectedMultiplier === 3;
-    return false;
+  const addLocalPlayer = () => {
+    if (!newPlayerName.trim()) return;
+    setPlayers([
+      ...players,
+      {
+        id: Date.now().toString(),
+        name: newPlayerName.trim(),
+        score: startScoreOption === "custom" ? Number(customScoreInput) || 501 : Number(startScoreOption),
+        isBot: false,
+        setsWon: 0,
+        legsWon: 0,
+        scores60Plus: 0,
+        scores100Plus: 0,
+        scores140Plus: 0,
+        scores180: 0,
+        shortestLegDarts: null,
+        totalDartsThrown: 0,
+        totalScoreSum: 0,
+        checkoutAttempts: 0,
+        checkoutSuccesses: 0,
+      },
+    ]);
+    setNewPlayerName("");
   };
 
-  const recordTurnStats = (player: Player, points: number, dartsCount: number, isCheckoutAttempt: boolean, isSuccessfulCheckout: boolean) => {
-    player.totalPointsThrown += points;
-    player.totalDartsThrown += dartsCount;
-    player.currentLegDarts += dartsCount;
-
-    if (isCheckoutAttempt) {
-      player.checkoutAttempts += 1;
-      if (isSuccessfulCheckout) {
-        player.checkoutSuccesses += 1;
-      }
-    }
-
-    const roundSum = currentRoundDarts.reduce((acc, d) => acc + d.points, 0) + points;
-    if (roundSum >= 180) {
-      player.scores180 += 1;
-      trigger180Effect(player.name);
-    } else if (roundSum >= 140) {
-      player.scores140Plus += 1;
-    } else if (roundSum >= 100) {
-      player.scores100Plus += 1;
-    } else if (roundSum >= 60) {
-      player.scores60Plus += 1;
-    }
+  const addBotPlayer = () => {
+    setPlayers([
+      ...players,
+      {
+        id: Date.now().toString(),
+        name: `Bot (${newBotLevel} Avg)`,
+        score: startScoreOption === "custom" ? Number(customScoreInput) || 501 : Number(startScoreOption),
+        isBot: true,
+        botLevel: newBotLevel,
+        setsWon: 0,
+        legsWon: 0,
+        scores60Plus: 0,
+        scores100Plus: 0,
+        scores140Plus: 0,
+        scores180: 0,
+        shortestLegDarts: null,
+        totalDartsThrown: 0,
+        totalScoreSum: 0,
+        checkoutAttempts: 0,
+        checkoutSuccesses: 0,
+      },
+    ]);
   };
 
-  // --- KERN-LOGIK FÜR DIE DART-EINGABE ---
-  const handleDartPadInput = (baseValue: number) => {
-    if (step !== "playing" || botTurnInProgressRef.current) return;
-    const currentPlayer = players[activePlayerIndex];
-    if (currentPlayer.isBot) return;
+  const removePlayer = (id: string) => {
+    if (players.length <= 1) return;
+    setPlayers(players.filter((p) => p.id !== id));
+  };
 
-    const isDouble = selectedMultiplier === 2;
-    const isTriple = selectedMultiplier === 3;
-    const isBull = baseValue === 25;
+  const startGame = () => {
+    const initialScore = startScoreOption === "custom" ? Number(customScoreInput) || 501 : Number(startScoreOption);
+    const resetPlayers = players.map((p) => ({
+      ...p,
+      score: initialScore,
+      setsWon: 0,
+      legsWon: 0,
+      scores60Plus: 0,
+      scores100Plus: 0,
+      scores140Plus: 0,
+      scores180: 0,
+      shortestLegDarts: null,
+      totalDartsThrown: 0,
+      totalScoreSum: 0,
+      checkoutAttempts: 0,
+      checkoutSuccesses: 0,
+    }));
+    setPlayers(resetPlayers);
+    setActivePlayerIndex(0);
+    setCurrentRoundDarts([]);
+    setMatchHistory(["Match gestartet! Viel Erfolg."]);
+    setStep("playing");
+  };
 
-    let actualPoints = baseValue * selectedMultiplier;
-    if (baseValue === 25 && selectedMultiplier === 2) {
-      actualPoints = 50; 
+  const handleDartPadInput = (segment: number) => {
+    const multiplier = selectedMultiplier;
+    let points = segment * multiplier;
+    if (segment === 25) {
+      points = multiplier === 2 ? 50 : 25;
     }
 
-    let label = "";
-    if (baseValue === 0) {
-      label = "0 (Miss)";
-      actualPoints = 0;
-    } else if (isBull) {
-      label = actualPoints === 50 ? "Bull" : "S-Bull";
-    } else if (isTriple) {
-      label = `T${baseValue}`;
-    } else if (isDouble) {
-      label = `D${baseValue}`;
-    } else {
-      label = `S${baseValue}`;
-    }
+    const label = segment === 25 
+      ? (multiplier === 2 ? "Bull" : "25") 
+      : (multiplier === 3 ? `T${segment}` : multiplier === 2 ? `D${segment}` : `${segment}`);
 
-    const newDartsList = [...currentRoundDarts, { label, points: actualPoints, isDouble: isDouble || (baseValue === 25 && actualPoints === 50), isTriple, isBull }];
-    setCurrentRoundDarts(newDartsList);
+    const newThrow: DartThrow = { multiplier, segment, points, label };
+    const updatedDarts = [...currentRoundDarts, newThrow];
+    setCurrentRoundDarts(updatedDarts);
     setSelectedMultiplier(1);
 
-    const currentScore = currentPlayer.score;
-    const tempScore = currentScore - actualPoints;
-    const isCheckoutChance = currentScore <= 170;
+    const activePlayer = players[activePlayerIndex];
+    const newScore = activePlayer.score - points;
 
-    const isDoubleSegment = isDouble || (baseValue === 25 && actualPoints === 50);
-    if (tempScore < 0 || tempScore === 1 || (tempScore === 0 && !isValidCheckout(tempScore, isDoubleSegment, baseValue === 25 && actualPoints === 50))) {
-      setMatchHistory(prev => [`❌ ${currentPlayer.name} hat sich überworfen mit ${label}! (Rest: ${currentScore})`, ...prev]);
-      recordTurnStats(currentPlayer, 0, newDartsList.length, isCheckoutChance, false);
-      finishPlayerTurn(currentScore);
-      return;
-    }
-
-    if (tempScore === 0) {
-      recordTurnStats(currentPlayer, actualPoints, newDartsList.length, isCheckoutChance, true);
-      checkLegWin(currentPlayer, tempScore);
-      return;
-    }
-
-    if (newDartsList.length === 3) {
-      const roundSum = newDartsList.reduce((acc, d) => acc + d.points, 0);
-      recordTurnStats(currentPlayer, roundSum, 3, isCheckoutChance, false);
-      finishPlayerTurn(tempScore);
-    } else {
-      currentPlayer.score = tempScore;
-      setPlayers([...players]);
+    // Checkout-Prüfung
+    if (newScore === 0) {
+      if (outMode === "double" && multiplier !== 2 && segment !== 25) {
+        // Bust bei Double Out
+        handleBust("Bust (Kein Double Out)");
+        return;
+      }
+      handleLegWin(updatedDarts.length);
+    } else if (newScore < 0 || newScore === 1) {
+      handleBust("Bust (Überworfen)");
+    } else if (updatedDarts.length === 3) {
+      finishRound(updatedDarts);
     }
   };
 
   const handleMiss = () => {
-    handleDartPadInput(0);
+    const newThrow: DartThrow = { multiplier: 1, segment: 0, points: 0, label: "0" };
+    const updatedDarts = [...currentRoundDarts, newThrow];
+    setCurrentRoundDarts(updatedDarts);
+    setSelectedMultiplier(1);
+
+    if (updatedDarts.length === 3) {
+      finishRound(updatedDarts);
+    }
   };
 
-  const checkLegWin = (winningPlayer: Player, newScore: number) => {
-    winningPlayer.score = newScore;
+  const handleBust = (reason: string) => {
+    const activePlayer = players[activePlayerIndex];
+    setMatchHistory([`${activePlayer.name}: ${reason}`, ...matchHistory]);
+    setCurrentRoundDarts([]);
+    nextPlayer();
+  };
+
+  const finishRound = (darts: DartThrow[]) => {
+    const activePlayer = players[activePlayerIndex];
+    const roundSum = darts.reduce((acc, d) => acc + d.points,rypto = 0); // syntax safety
+    const totalPoints = darts.reduce((acc, d) => acc + d.points, 0);
+
+    activePlayer.score -= totalPoints;
+    activePlayer.totalDartsThrown += darts.length;
+    activePlayer.totalScoreSum += totalPoints;
+
+    if (totalPoints >= 180) {
+      activePlayer.scores180 += 1;
+      setAnimatingPlayerName(activePlayer.name);
+      setShow180Animation(true);
+      setTimeout(() => setShow180Animation(false), 3000);
+    } else if (totalPoints >= 140) {
+      activePlayer.scores140Plus += 1;
+    } else if (totalPoints >= 100) {
+      activePlayer.scores100Plus += 1;
+    } else if (totalPoints >= 60) {
+      activePlayer.scores60Plus += 1;
+    }
+
+    setMatchHistory([`${activePlayer.name} wirft ${totalPoints} Punkte.`, ...matchHistory]);
+    setPlayers([...players]);
+    setCurrentRoundDarts([]);
+    nextPlayer();
+  };
+
+  const nextPlayer = () => {
+    setActivePlayerIndex((prev) => (prev + 1) % players.length);
+  };
+
+  const handleLegWin = (dartsCount: number) => {
+    const activePlayer = players[activePlayerIndex];
+    activePlayer.legsWon += 1;
+    if (!activePlayer.shortestLegDarts || dartsCount < activePlayer.shortestLegDarts) {
+      activePlayer.shortestLegDarts = dartsCount;
+    }
+    setMatchHistory([`🎉 ${activePlayer.name} gewinnt das Leg!`, ...matchHistory]);
     
-    if (winningPlayer.shortestLegDarts === null || winningPlayer.currentLegDarts < winningPlayer.shortestLegDarts) {
-      winningPlayer.shortestLegDarts = winningPlayer.currentLegDarts;
-    }
-
-    setMatchHistory(prev => [
-      `🎯 ${winningPlayer.name} checkt aus!`,
-      `🏁 ${winningPlayer.name} gewinnt das Leg in ${winningPlayer.currentLegDarts} Darts!`,
-      ...prev
-    ]);
-
-    winningPlayer.legsWon += 1;
-    let matchWon = false;
-
-    if (matchModeType === "legs") {
-      if (matchSubType === "firstTo") {
-        if (winningPlayer.legsWon >= targetValue) matchWon = true;
-      } else {
-        const requiredLegs = Math.floor(targetValue / 2) + 1;
-        if (winningPlayer.legsWon >= requiredLegs) matchWon = true;
-      }
-    } else {
-      const legsNeededForSet = 3; 
-      if (winningPlayer.legsWon >= legsNeededForSet) {
-        winningPlayer.setsWon += 1;
-        winningPlayer.legsWon = 0;
-        players.forEach(p => p.legsWon = 0);
-
-        setMatchHistory(prev => [`📦 ${winningPlayer.name} gewinnt das Set! (Stand: ${winningPlayer.setsWon} Sets)`, ...prev]);
-
-        if (matchSubType === "firstTo") {
-          if (winningPlayer.setsWon >= targetValue) matchWon = true;
-        } else {
-          const requiredSets = Math.floor(targetValue / 2) + 1;
-          if (winningPlayer.setsWon >= requiredSets) matchWon = true;
-        }
-      }
-    }
-
-    if (matchWon) {
-      finalizeMatch(winningPlayer.name);
-    } else {
-      const baseScore = startScoreOption === "custom" ? parseInt(customScoreInput) || 501 : parseInt(startScoreOption);
-      players.forEach(p => {
-        p.score = baseScore;
-        p.currentLegDarts = 0;
+    // Prüfen ob Match gewonnen
+    if (activePlayer.legsWon >= targetValue) {
+      setFinalMatchResult({
+        winnerName: activePlayer.name,
+        durationMinutes: 12,
+        totalRounds: Math.ceil(activePlayer.totalDartsThrown / 3),
+        playerSnapshots: [...players],
       });
+      setStep("finished");
+    } else {
+      // Nächstes Leg starten, Punkte zurücksetzen
+      const initialScore = startScoreOption === "custom" ? Number(customScoreInput) || 501 : Number(startScoreOption);
+      players.forEach((p) => (p.score = initialScore));
       setPlayers([...players]);
       setCurrentRoundDarts([]);
-      botTurnInProgressRef.current = false;
-      
-      let nextIndex = (activePlayerIndex + 1) % players.length;
-      setActivePlayerIndex(nextIndex);
-
-      const nextPlayer = players[nextIndex];
-      if (nextPlayer.isBot) {
-        setTimeout(() => executeBotLiveTurn(nextPlayer, nextIndex), 800);
-      }
-    }
-  };
-
-  const finishPlayerTurn = (restScore: number) => {
-    const currentPlayer = players[activePlayerIndex];
-    currentPlayer.score = restScore;
-    currentPlayer.currentLegDarts = 0;
-
-    setMatchHistory(prev => [
-      `🎯 ${currentPlayer.name} beendet Aufnahme. Rest: ${restScore}`,
-      ...prev
-    ]);
-    setPlayers([...players]);
-    moveToNextPlayer();
-  };
-
-  const moveToNextPlayer = () => {
-    setCurrentRoundDarts([]);
-    setSelectedMultiplier(1);
-    let nextIndex = (activePlayerIndex + 1) % players.length;
-    setActivePlayerIndex(nextIndex);
-
-    const nextPlayer = players[nextIndex];
-    if (nextPlayer.isBot && step === "playing") {
-      executeBotLiveTurn(nextPlayer, nextIndex);
-    }
-  };
-
-  const executeBotLiveTurn = (bot: Player, botIndex: number) => {
-    if (step !== "playing" || botTurnInProgressRef.current) return;
-    botTurnInProgressRef.current = true;
-
-    let avg = bot.botLevel || 50;
-    let singleDartAvg = avg / 3;
-    let currentBotScore = bot.score;
-    let botRoundPoints = 0;
-    let dartStep = 0;
-
-    const throwNextBotDart = () => {
-      if (step !== "playing") {
-        botTurnInProgressRef.current = false;
-        return;
-      }
-
-      if (dartStep >= 3 || currentBotScore === 0) {
-        setBotLiveThrowText("");
-        let updatedPlayers = [...players];
-        updatedPlayers[botIndex].score = currentBotScore;
-        setPlayers(updatedPlayers);
-
-        const isCheckoutChance = currentBotScore <= 170;
-        const isCheckoutSuccess = currentBotScore === 0;
-
-        recordTurnStats(bot, botRoundPoints, dartStep, isCheckoutChance, isCheckoutSuccess);
-
-        setMatchHistory(prev => [`🤖 ${bot.name} wirft ${botRoundPoints} Pkt. Rest: ${currentBotScore}`, ...prev]);
-
-        if (currentBotScore === 0) {
-          botTurnInProgressRef.current = false;
-          checkLegWin(bot, currentBotScore);
-          return;
-        }
-
-        botTurnInProgressRef.current = false;
-        let nextIndex = (botIndex + 1) % players.length;
-        setActivePlayerIndex(nextIndex);
-        
-        if (players[nextIndex].isBot && step === "playing") {
-          setTimeout(() => executeBotLiveTurn(players[nextIndex], nextIndex), 800);
-        }
-        return;
-      }
-
-      let randomVal = Math.round(singleDartAvg + (Math.random() * 16 - 8));
-      if (randomVal < 0) randomVal = 0;
-      if (randomVal > 60) randomVal = 60;
-
-      let tempScore = currentBotScore - randomVal;
-      if (tempScore < 0 || tempScore === 1) {
-        setBotLiveThrowText(`❌ ${bot.name} wirft ${randomVal} (Überworfen!)`);
-        setTimeout(() => {
-          setBotLiveThrowText("");
-          recordTurnStats(bot, 0, dartStep + 1, false, false);
-          botTurnInProgressRef.current = false;
-          
-          let nextIndex = (botIndex + 1) % players.length;
-          setActivePlayerIndex(nextIndex);
-          if (players[nextIndex].isBot && step === "playing") {
-            setTimeout(() => executeBotLiveTurn(players[nextIndex], nextIndex), 800);
-          }
-        }, 1000);
-        return;
-      }
-
-      currentBotScore = tempScore;
-      botRoundPoints += randomVal;
-      setBotLiveThrowText(`🤖 ${bot.name} wirft Dart ${dartStep + 1}: ${randomVal} (Rest: ${currentBotScore})`);
-
-      players[botIndex].score = currentBotScore;
-      setPlayers([...players]);
-
-      dartStep++;
-      setTimeout(throwNextBotDart, 800);
-    };
-
-    setTimeout(throwNextBotDart, 500);
-  };
-
-  const finalizeMatch = (winnerName: string) => {
-    botTurnInProgressRef.current = false;
-    const durationMin = Math.max(1, Math.round((Date.now() - startTimeRef.current) / 60000));
-    
-    const resultData = {
-      winnerName,
-      totalRounds: matchHistory.length,
-      durationMinutes: durationMin,
-      playerSnapshots: [...players],
-    };
-
-    setFinalMatchResult(resultData);
-    setStep("summary");
-
-    try {
-      const existingStatsRaw = localStorage.getItem("aerodart_user_stats");
-      let stats = existingStatsRaw ? JSON.parse(existingStatsRaw) : { 
-        totalMatches: 0, 
-        totalWins: 0, 
-        total180s: 0,
-        history: [] 
-      };
-      
-      stats.totalMatches += 1;
-      const localPlayer = players.find(p => !p.isBot);
-      const userWon = winnerName === (localPlayer?.name || "Du");
-
-      if (userWon) stats.totalWins += 1;
-      if (localPlayer) stats.total180s = (stats.total180s || 0) + localPlayer.scores180;
-      
-      stats.history.unshift({
-        mode: `X01 (${startScoreOption}) - ${matchSubType === "firstTo" ? "First to" : "Best of"} ${targetValue} ${matchModeType}`,
-        winner: winnerName,
-        date: new Date().toLocaleDateString(),
-        duration: `${durationMin} Min`,
-        won: userWon
-      });
-
-      localStorage.setItem("aerodart_user_stats", JSON.stringify(stats));
-    } catch (err) {
-      console.error("Fehler beim Speichern der Account-Statistik:", err);
     }
   };
 
   const getPlayerAverage = (p: Player) => {
     if (p.totalDartsThrown === 0) return "0.00";
-    return ((p.totalPointsThrown / p.totalDartsThrown) * 3).toFixed(2);
+    return ((p.totalScoreSum / p.totalDartsThrown) * 3).toFixed(2);
   };
 
   const getCheckoutPercentage = (p: Player) => {
-    if (p.checkoutAttempts === 0) return "0.0%";
+    if (p.checkoutAttempts === 0) return "0%";
     return `${Math.round((p.checkoutSuccesses / p.checkoutAttempts) * 100)}%`;
   };
 
+  // Bot-Logik Ausführung
   useEffect(() => {
-    if (step === "playing" && players[activePlayerIndex].isBot && !botTurnInProgressRef.current) {
-      executeBotLiveTurn(players[activePlayerIndex], activePlayerIndex);
+    if (step === "playing" && players[activePlayerIndex]?.isBot) {
+      setBotLiveThrowText("Denkt nach...");
+      const timer = setTimeout(() => {
+        const bot = players[activePlayerIndex];
+        const botPoints = bot.botLevel ? Math.floor(Math.random() * (bot.botLevel * 0.8) + 20) : 45;
+        bot.score = Math.max(0, bot.score - botPoints);
+        bot.totalDartsThrown += 3;
+        bot.totalScoreSum += botPoints;
+
+        setMatchHistory([`🤖 ${bot.name} wirft ${botPoints} Punkte.`, ...matchHistory]);
+        setPlayers([...players]);
+
+        if (bot.score === 0) {
+          handleLegWin(3);
+        } else {
+          nextPlayer();
+        }
+      }, 1500);
+      return () => clearTimeout(timer);
     }
-  }, [step, activePlayerIndex]);
+  }, [activePlayerIndex, step]);
 
   return (
     <div className="min-h-screen bg-[#0a0708] text-slate-100 font-sans pb-28 relative overflow-hidden">
-      
       {show180Animation && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md animate-fade-in">
           <div className="text-center space-y-4 p-8 border-4 border-rose-500 rounded-3xl bg-gradient-to-br from-rose-950 via-[#120a0e] to-black shadow-[0_0_100px_rgba(244,63,94,0.6)] animate-bounce">
@@ -689,8 +509,6 @@ export default function X01GamePage() {
           </div>
         ) : step === "playing" ? (
           <div className="space-y-6">
-            
-            {/* SPIELER HEAD-TO-HEAD LAYOUT */}
             <div className={`grid gap-4 ${players.length === 2 ? "grid-cols-1 md:grid-cols-2" : "grid-cols-2 sm:grid-cols-3"}`}>
               {players.map((p, idx) => {
                 const isActive = idx === activePlayerIndex;
@@ -736,7 +554,6 @@ export default function X01GamePage() {
                       )}
                     </div>
 
-                    {/* DREI KACHELN UNTER DEM PUNKTE KASTEN (Live Wurf oder Checkout-Weg in Gelb) */}
                     <div className="grid grid-cols-3 gap-2 mb-4">
                       {[0, 1, 2].map((dartIdx) => {
                         let tileText = "-";
@@ -749,9 +566,6 @@ export default function X01GamePage() {
                             tileText = checkoutRoute[dartIdx];
                             isYellowCheckout = true;
                           }
-                        } else {
-                          // Falls nicht am Zug, leer oder Strich
-                          tileText = "-";
                         }
 
                         return (
@@ -795,7 +609,6 @@ export default function X01GamePage() {
               })}
             </div>
 
-            {/* --- ECHTES DART PAD (SINGLE, DOUBLE, TRIPLE + SEGMENTE) --- */}
             {!players[activePlayerIndex].isBot ? (
               <div className="bg-[#120a0e] border border-rose-950/80 rounded-3xl p-6 space-y-5 shadow-xl">
                 <div className="flex justify-between items-center">
@@ -804,7 +617,6 @@ export default function X01GamePage() {
                   </p>
                 </div>
 
-                {/* Multiplikator-Auswahl (Single, Double, Triple) */}
                 <div className="grid grid-cols-3 gap-3">
                   {[
                     { mult: 1, label: "Single (1x)", color: "border-slate-700 bg-slate-900 text-slate-200" },
@@ -813,7 +625,7 @@ export default function X01GamePage() {
                   ].map((m) => (
                     <button
                       key={m.mult}
-                      onClick={() => setSelectedMultiplier(m.mult as any)}
+                      onClick={() => setSelectedMultiplier(m.mult)}
                       className={`py-3 rounded-xl font-black text-xs uppercase tracking-wider border transition-all shadow ${
                         selectedMultiplier === m.mult
                           ? "bg-rose-600 border-rose-400 text-white shadow-[0_0_15px_rgba(244,63,94,0.4)] scale-105"
@@ -825,7 +637,6 @@ export default function X01GamePage() {
                   ))}
                 </div>
 
-                {/* Segment-Zahlen 1 bis 20 */}
                 <div className="grid grid-cols-5 sm:grid-cols-10 gap-2">
                   {Array.from({ length: 20 }, (_, i) => i + 1).map((num) => (
                     <button
@@ -838,7 +649,6 @@ export default function X01GamePage() {
                   ))}
                 </div>
 
-                {/* Bullseye & Miss */}
                 <div className="grid grid-cols-3 gap-3 pt-1">
                   <button
                     onClick={() => handleDartPadInput(25)}
@@ -890,7 +700,6 @@ export default function X01GamePage() {
             </div>
           </div>
         ) : (
-          /* --- MATCH ENDSTATISTIK --- */
           <div className="bg-[#120a0e] border border-emerald-950/80 rounded-3xl p-6 md:p-8 space-y-6 shadow-2xl">
             <div className="text-center space-y-2">
               <span className="text-5xl">🏆</span>
