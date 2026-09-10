@@ -21,6 +21,10 @@ export default function X01MatchPage() {
   const [totalPointsMatch, setTotalPointsMatch] = useState<{ [key: string]: number }>({});
   const [statsHigh, setStatsHigh] = useState<{ [key: string]: { s60: number; s100: number; s140: number; s180: number } }>({});
 
+  // Neu: Multiplikator (1 = Single, 2 = Double, 3 = Triple) & Checkout Modal State
+  const [multiplier, setMultiplier] = useState<number>(1);
+  const [showCheckoutModal, setShowCheckoutModal] = useState<boolean>(false);
+
   useEffect(() => {
     if (matchId) {
       const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
@@ -78,6 +82,29 @@ export default function X01MatchPage() {
     return `Finish mgl.`;
   };
 
+  // Klick auf eine normale Zahl mit aktivem Multiplikator
+  const handleNumberInput = (baseVal: number) => {
+    if (winner || !matchData) return;
+    
+    // Bull (50) kann nicht getrippelt werden, max verdoppelt (Bull = 50, Outer/Inner)
+    let calculatedVal = baseVal * multiplier;
+    if (baseVal === 50 && multiplier === 3) calculatedVal = 50; // Bull bleibt 50
+
+    if (currentDartIndex < 3) {
+      const newDarts = [...currentTurnDarts];
+      newDarts[currentDartIndex] = calculatedVal;
+      setCurrentTurnDarts(newDarts);
+      setMultiplier(1); // Nach Wurf wieder auf Single zurücksetzen
+      
+      const nextIndex = currentDartIndex + 1;
+      setCurrentDartIndex(nextIndex);
+
+      if (nextIndex === 3) {
+        setTimeout(() => submitTurn(newDarts), 200);
+      }
+    }
+  };
+
   const handleKeyPad = (val: string | number) => {
     if (winner || !matchData) return;
 
@@ -90,16 +117,8 @@ export default function X01MatchPage() {
       }
     } else if (val === "ENTER") {
       submitTurn();
-    } else {
-      if (currentDartIndex < 3) {
-        const newDarts = [...currentTurnDarts];
-        newDarts[currentDartIndex] = Number(val);
-        setCurrentTurnDarts(newDarts);
-        setCurrentDartIndex(currentDartIndex + 1);
-        if (currentDartIndex + 1 === 3) {
-          setTimeout(() => submitTurn(newDarts), 200);
-        }
-      }
+    } else if (typeof val === "number") {
+      handleNumberInput(val);
     }
   };
 
@@ -111,6 +130,7 @@ export default function X01MatchPage() {
       alert("Ungültiger Wurf (max 180 Punkte).");
       setCurrentTurnDarts([0, 0, 0]);
       setCurrentDartIndex(0);
+      setMultiplier(1);
       return;
     }
 
@@ -120,6 +140,18 @@ export default function X01MatchPage() {
 
     let valid = true;
     if (newScore < 0 || newScore === 1) valid = false;
+
+    // Checkout-Modus Prüfung (z.B. Double Out verlangt Treffer auf ein Double zum Schluss)
+    if (newScore === 0 && valid && matchData.checkoutMode === "Double Out") {
+      // Letzter geworfener Dart muss ein Double oder Bull (50) sein
+      const lastDart = darts.filter(d => d > 0).pop() || 0;
+      // Ein Dart ist ein Double wenn er gerade ist (außer Single Bull 50? In manchen Regeln ist Bull 50 auch gültig, prüfen wir ob es ein gerader Wert oder Bull ist)
+      // Einfache Heuristik für Double Out: Ist der letzte Wurf durch 2 teilbar oder Bull (50)?
+      const isDoubleOrBull = (lastDart > 0 && lastDart % 2 === 0) || lastDart === 50;
+      if (!isDoubleOrBull) {
+        valid = false; // Fehlwurf beim Double Out
+      }
+    }
 
     let updatedScores = { ...scores };
     let legWon = false;
@@ -131,9 +163,11 @@ export default function X01MatchPage() {
       updatedScores[currentPlayer] = newScore;
     }
 
-    const dCount = darts.filter(d => d > 0).length || 3;
-    const newLegDarts = (dartsThrownLeg[currentPlayer] || 0) + dCount;
-    const newMatchDarts = (totalDartsMatch[currentPlayer] || 0) + dCount;
+    const dCount = darts.filter(d => d > 0).length || (forcedDarts ? darts.filter(d => d > 0).length : 3);
+    const actualDartsCount = dCount === 0 ? 3 : dCount;
+
+    const newLegDarts = (dartsThrownLeg[currentPlayer] || 0) + actualDartsCount;
+    const newMatchDarts = (totalDartsMatch[currentPlayer] || 0) + actualDartsCount;
     const newMatchPoints = (totalPointsMatch[currentPlayer] || 0) + (valid ? totalPoints : 0);
 
     setDartsThrownLeg({ ...dartsThrownLeg, [currentPlayer]: newLegDarts });
@@ -152,6 +186,7 @@ export default function X01MatchPage() {
 
     setCurrentTurnDarts([0, 0, 0]);
     setCurrentDartIndex(0);
+    setMultiplier(1);
 
     if (legWon) {
       if (!matchData.manualFinish) {
@@ -168,6 +203,32 @@ export default function X01MatchPage() {
     }
   };
 
+  // Schneller Checkout (z.B. Rest 40 -> Checkout geklickt -> wählt 1 Dart -> Rest 0)
+  const handleQuickCheckout = (dartsNeeded: number) => {
+    const currentPlayer = matchData.players[activePlayerIndex];
+    const currentScore = scores[currentPlayer];
+
+    let updatedScores = { ...scores };
+    updatedScores[currentPlayer] = 0;
+
+    const newLegDarts = (dartsThrownLeg[currentPlayer] || 0) + dartsNeeded;
+    const newMatchDarts = (totalDartsMatch[currentPlayer] || 0) + dartsNeeded;
+    const newMatchPoints = (totalPointsMatch[currentPlayer] || 0) + currentScore;
+
+    setDartsThrownLeg({ ...dartsThrownLeg, [currentPlayer]: newLegDarts });
+    setTotalDartsMatch({ ...totalDartsMatch, [currentPlayer]: newMatchDarts });
+    setTotalPointsMatch({ ...totalPointsMatch, [currentPlayer]: newMatchPoints });
+    setScores(updatedScores);
+    setShowCheckoutModal(false);
+
+    if (!matchData.manualFinish) {
+      saveMatchComplete(currentPlayer);
+    } else {
+      const nextIndex = (activePlayerIndex + 1) % matchData.players.length;
+      setActivePlayerIndex(nextIndex);
+    }
+  };
+
   const simulateBot = (botIndex: number, botScore: number) => {
     if (winner || !matchData) return;
     const botName = matchData.players[botIndex];
@@ -181,7 +242,6 @@ export default function X01MatchPage() {
     let legWon = false;
     if (newScore === 0) legWon = true;
 
-    // Verwende den funktionalen State-Updater, damit die Punkte des menschlichen Spielers erhalten bleiben!
     setScores(prevScores => {
       const updated = { ...prevScores };
       if (newScore === 0) {
@@ -202,7 +262,6 @@ export default function X01MatchPage() {
 
     setActivePlayerIndex((prev) => (prev + 1) % matchData.players.length);
   };
-
 
   const getLegAvg = (player: string) => {
     const darts = dartsThrownLeg[player] || 0;
@@ -250,28 +309,58 @@ export default function X01MatchPage() {
             </h2>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            {checkoutText && !winner && !currentPlayer.includes("Bot") && (
+              <button
+                onClick={() => setShowCheckoutModal(true)}
+                className="bg-emerald-500/20 border border-emerald-500/50 hover:bg-emerald-500/30 text-emerald-300 font-mono font-bold text-xs px-4 py-3 rounded-2xl transition-all shadow-lg flex items-center gap-2 animate-pulse"
+              >
+                <span>🎯</span> Check-Out ({currentScore})
+              </button>
+            )}
+
             {checkoutText && (
               <div className="bg-amber-500/10 border border-amber-500/30 px-5 py-2.5 rounded-2xl text-center backdrop-blur-md">
-                <p className="text-[9px] font-mono uppercase text-amber-400 font-bold">Checkout</p>
+                <p className="text-[9px] font-mono uppercase text-amber-400 font-bold">Checkout Weg</p>
                 <p className="text-sm font-black font-mono text-amber-300 tracking-wider">
                   {checkoutText}
                 </p>
               </div>
             )}
-
-            {matchData.manualFinish && !winner && (
-              <button
-                onClick={() => saveMatchComplete(currentPlayer)}
-                className="bg-emerald-500/20 border border-emerald-500/50 hover:bg-emerald-500/30 text-emerald-300 font-mono font-bold text-xs px-4 py-3 rounded-2xl transition-all shadow-lg"
-              >
-                🏁 Match beenden ({currentPlayer})
-              </button>
-            )}
           </div>
         </div>
 
-        {/* Spieler Karten mit riesigen Scores */}
+        {/* Checkout Modal Popup */}
+        {showCheckoutModal && (
+          <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+            <div className="bg-slate-900 border border-emerald-500/40 rounded-3xl p-6 max-w-sm w-full text-center space-y-4 shadow-2xl">
+              <span className="text-4xl">🎯</span>
+              <h3 className="text-lg font-black text-white uppercase">Check-Out geschafft!</h3>
+              <p className="text-xs text-slate-300">Du hast <strong className="text-emerald-400 font-mono">{currentScore}</strong> Restpunkte ausgecheckt. Wie viele Darts hast du gebraucht?</p>
+              
+              <div className="grid grid-cols-3 gap-3 pt-2">
+                {[1, 2, 3].map((dCount) => (
+                  <button
+                    key={dCount}
+                    onClick={() => handleQuickCheckout(dCount)}
+                    className="py-4 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-300 font-mono font-black text-lg rounded-2xl transition-all shadow-lg"
+                  >
+                    {dCount} {dCount === 1 ? "Dart" : "Darts"}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                onClick={() => setShowCheckoutModal(false)}
+                className="w-full mt-2 py-2 text-xs font-mono text-slate-400 hover:text-white"
+              >
+                Abbrechen
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Spieler Karten */}
         <div className={`grid grid-cols-1 sm:grid-cols-2 ${matchData.players.length > 2 ? 'lg:grid-cols-4' : 'lg:grid-cols-2'} gap-4`}>
           {matchData.players.map((player: string, idx: number) => {
             const isActive = activePlayerIndex === idx && !winner;
@@ -315,7 +404,7 @@ export default function X01MatchPage() {
           })}
         </div>
 
-        {/* Keypad */}
+        {/* Keypad mit Multiplikator-Leiste */}
         {!winner && !currentPlayer.includes("Bot") ? (
           <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/10 rounded-3xl p-6 max-w-lg mx-auto space-y-6 shadow-2xl">
             <div className="space-y-2 text-center">
@@ -337,6 +426,32 @@ export default function X01MatchPage() {
               </div>
             </div>
 
+            {/* NEU: Multiplikator-Leiste (Single, Double, Triple) */}
+            <div className="grid grid-cols-3 gap-2 bg-black/40 p-1.5 rounded-2xl border border-white/10">
+              {[
+                { label: "Single (1x)", val: 1 },
+                { label: "Double (2x)", val: 2 },
+                { label: "Triple (3x)", val: 3 },
+              ].map((m) => (
+                <button
+                  key={m.val}
+                  onClick={() => setMultiplier(m.val)}
+                  className={`py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all ${
+                    multiplier === m.val
+                      ? m.val === 3 
+                        ? "bg-amber-500/30 border border-amber-400 text-amber-300 shadow-lg shadow-amber-950/50" 
+                        : m.val === 2 
+                        ? "bg-cyan-500/30 border border-cyan-400 text-cyan-300 shadow-lg shadow-cyan-950/50"
+                        : "bg-white/10 text-white border border-white/20"
+                      : "bg-transparent text-slate-400 hover:text-white"
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Zahlen Keypad */}
             <div className="grid grid-cols-3 gap-2.5">
               {[20, 19, 18, 17, 16, 15, 10, 5, 50, 0, "DEL", "ENTER"].map((btn) => (
                 <button
@@ -350,7 +465,7 @@ export default function X01MatchPage() {
                       : "bg-white/5 border border-white/10 text-white hover:bg-white/10 hover:border-cyan-500/40"
                   }`}
                 >
-                  {btn}
+                  {multiplier > 1 && typeof btn === "number" && btn !== 0 ? `${multiplier === 3 ? 'T' : 'D'}${btn}` : btn}
                 </button>
               ))}
             </div>
@@ -362,6 +477,7 @@ export default function X01MatchPage() {
                   onClick={() => {
                     setCurrentTurnDarts([val, 0, 0]);
                     setCurrentDartIndex(1);
+                    setMultiplier(1);
                   }}
                   className="py-2.5 bg-white/5 border border-white/10 hover:border-cyan-400/50 rounded-xl text-xs font-mono font-bold text-slate-200 transition-all hover:bg-cyan-500/10"
                 >
@@ -379,7 +495,7 @@ export default function X01MatchPage() {
         ) : null}
 
         {winner && (
-          <div className="bg-white/[0.04] backdrop-blur-2xl border border-amber-500/50 rounded-3xl p-8 text-center space-y-4 max-w-md mx-auto shadow-2xl animate-fadeIn">
+          <div className="bg-white/[0.04] backdrop-blur-xl border border-amber-500/50 rounded-3xl p-8 text-center space-y-4 max-w-md mx-auto shadow-2xl animate-fadeIn">
             <span className="text-6xl animate-bounce">🏆</span>
             <h3 className="text-2xl font-black text-white uppercase">Match beendet!</h3>
             <p className="text-xs text-slate-300">Der Gewinner ist <span className="text-amber-400 font-bold text-base">{winner}</span>.</p>
