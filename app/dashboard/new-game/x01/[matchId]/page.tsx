@@ -178,19 +178,22 @@ export default function X01MatchPage() {
     const points = Math.min(botScore, Math.max(10, Math.floor(avg * 0.8 + Math.random() * 25)));
     const newScore = botScore - points;
     
-    let updatedScores = { ...scores };
     let legWon = false;
+    if (newScore === 0) legWon = true;
 
-    if (newScore === 0) {
-      updatedScores[botName] = 0;
-      legWon = true;
-    } else if (newScore > 1) {
-      updatedScores[botName] = newScore;
-    }
+    // Verwende den funktionalen State-Updater, damit die Punkte des menschlichen Spielers erhalten bleiben!
+    setScores(prevScores => {
+      const updated = { ...prevScores };
+      if (newScore === 0) {
+        updated[botName] = 0;
+      } else if (newScore > 1) {
+        updated[botName] = newScore;
+      }
+      return updated;
+    });
 
-    setScores(updatedScores);
-    setTotalDartsMatch(prev => ({ ...prev, [botName]: prev[botName] + 3 }));
-    setTotalPointsMatch(prev => ({ ...prev, [botName]: prev[botName] + points }));
+    setTotalDartsMatch(prev => ({ ...prev, [botName]: (prev[botName] || 0) + 3 }));
+    setTotalPointsMatch(prev => ({ ...prev, [botName]: (prev[botName] || 0) + points }));
 
     if (legWon && !matchData.manualFinish) {
       saveMatchComplete(botName);
@@ -199,6 +202,7 @@ export default function X01MatchPage() {
 
     setActivePlayerIndex((prev) => (prev + 1) % matchData.players.length);
   };
+
 
   const getLegAvg = (player: string) => {
     const darts = dartsThrownLeg[player] || 0;
