@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import BottomNav from "@/components/BottomNav";
-import { supabase } from "@/lib/supabase";
 
 export default function X01MatchPage() {
   const router = useRouter();
@@ -22,79 +21,52 @@ export default function X01MatchPage() {
   const [totalPointsMatch, setTotalPointsMatch] = useState<{ [key: string]: number }>({});
   const [statsHigh, setStatsHigh] = useState<{ [key: string]: { s60: number; s100: number; s140: number; s180: number } }>({});
 
+  // Modi: "darts" (Einzelne Darts mit Multiplikator) oder "total" (Direkte Aufnahme)
   const [inputMode, setInputMode] = useState<"darts" | "total">("darts");
   const [totalInputScore, setTotalInputScore] = useState<string>("");
 
   const [multiplier, setMultiplier] = useState<number>(1);
   const [showCheckoutModal, setShowCheckoutModal] = useState<boolean>(false);
 
-  // Match aus Supabase laden (statt localStorage)
   useEffect(() => {
-    async function fetchMatchFromSupabase() {
-      if (!matchId) return;
-
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session || !session.user) {
-        router.push("/login");
-        return;
+    if (matchId) {
+      const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
+      const match = history.find((m: any) => m.matchId === matchId);
+      if (match) {
+        setMatchData(match);
+        setScores(match.scores || {});
+        
+        const initialDarts: any = {};
+        const initialStats: any = {};
+        match.players.forEach((p: string) => {
+          initialDarts[p] = 0;
+          initialStats[p] = { s60: 0, s100: 0, s140: 0, s180: 0 };
+        });
+        setDartsThrownLeg(initialDarts);
+        setTotalDartsMatch(initialDarts);
+        setTotalPointsMatch(initialDarts);
+        setStatsHigh(initialStats);
       }
-
-      const { data, error } = await supabase
-        .from("matches")
-        .select("*")
-        .eq("id", matchId)
-        .single();
-
-      if (error || !data) {
-        console.error("Match nicht gefunden:", error?.message);
-        return;
-      }
-
-      const match = data.match_data;
-      setMatchData(match);
-      setScores(match.scores || {});
-
-      const initialDarts: any = {};
-      const initialStats: any = {};
-      match.players.forEach((p: string) => {
-        initialDarts[p] = 0;
-        initialStats[p] = { s60: 0, s100: 0, s140: 0, s180: 0 };
-      });
-      setDartsThrownLeg(initialDarts);
-      setTotalDartsMatch(initialDarts);
-      setTotalPointsMatch(initialDarts);
-      setStatsHigh(initialStats);
     }
+  }, [matchId]);
 
-    fetchMatchFromSupabase();
-  }, [matchId, router]);
-
-  // Match als beendet in Supabase speichern
-  const saveMatchComplete = async (winningPlayer: string) => {
+  const saveMatchComplete = (winningPlayer: string) => {
     setWinner(winningPlayer);
-
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session || !session.user) return;
-
-    // Aktuelles Match-Objekt aktualisieren
-    const updatedMatchData = {
-      ...matchData,
-      status: "completed",
-      winner: winningPlayer,
-      totalDartsMatch,
-      totalPointsMatch,
-      statsHigh,
-    };
-
-    // In Supabase aktualisieren
-    const { error } = await supabase
-      .from("matches")
-      .update({ match_data: updatedMatchData })
-      .eq("id", matchId);
-
-    if (error) {
-      console.error("Fehler beim Speichern des beendeten Matches:", error.message);
-    }
+    const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
+    const updated = history.map((m: any) => {
+      if (m.matchId === matchId) {
+        return {
+          ...m,
+          status: "completed",
+          winner: winningPlayer,
+          totalDartsMatch,
+          totalPointsMatch,
+          statsHigh,
+        };
+      }
+      return m;
+    });
+    localStorage.setItem("aerodart_match_history", JSON.stringify(updated));
   };
 
   const getCheckoutWay = (score: number) => {
@@ -117,7 +89,7 @@ export default function X01MatchPage() {
     if (winner || !matchData) return;
     
     let calculatedVal = baseVal * multiplier;
-    if ((baseVal === 25 || baseVal === 50) && multiplier === 3) calculatedVal = 50;
+    if ((baseVal === 25 || baseVal === 50) && multiplier === 3) calculatedVal = 50; // Bull/25 max verdoppelbar
 
     if (currentDartIndex < 3) {
       const newDarts = [...currentTurnDarts];
@@ -155,7 +127,7 @@ export default function X01MatchPage() {
           alert("Bitte einen gültigen Wert zwischen 0 und 180 eingeben.");
           return;
         }
-        submitTurn([total, 0, 0], 3);
+        submitTurn([total, 0, 0], 3); // 3 Darts für die Aufnahme angenommen
       } else {
         submitTurn();
       }
@@ -447,6 +419,7 @@ export default function X01MatchPage() {
         {!winner && !currentPlayer.includes("Bot") ? (
           <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/10 rounded-3xl p-6 max-w-lg mx-auto space-y-6 shadow-2xl">
             
+            {/* Input Modus Switcher (Einzelne Darts vs. Komplette Aufnahme) */}
             <div className="grid grid-cols-2 gap-2 bg-black/40 p-1.5 rounded-2xl border border-white/10">
               <button
                 onClick={() => setInputMode("darts")}
@@ -470,6 +443,7 @@ export default function X01MatchPage() {
               </button>
             </div>
 
+            {/* Anzeige des aktuellen Wurfs / der Gesamtaufnahme */}
             {inputMode === "darts" ? (
               <div className="space-y-2 text-center">
                 <p className="text-xs text-cyan-300 uppercase font-mono font-bold tracking-wider">Aktueller Wurf (3 Darts)</p>
@@ -489,6 +463,7 @@ export default function X01MatchPage() {
                   ))}
                 </div>
 
+                {/* Multiplikator-Leiste */}
                 <div className="grid grid-cols-3 gap-2 bg-black/40 p-1.5 rounded-2xl border border-white/10 mt-3">
                   {[
                     { label: "Single (1x)", val: 1 },
@@ -522,6 +497,7 @@ export default function X01MatchPage() {
               </div>
             )}
 
+            {/* Zahlen Keypad (Von 20 bis 1, plus 25 und Bull 50) */}
             <div className="space-y-2">
               <div className="grid grid-cols-5 gap-1.5 max-h-48 overflow-y-auto pr-1">
                 {[20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 25, 50, 0].map((btn) => (
@@ -554,6 +530,7 @@ export default function X01MatchPage() {
               </div>
             </div>
 
+            {/* Schnelltasten für gängige Aufnahmen */}
             <div className="grid grid-cols-4 gap-2 pt-3 border-t border-white/10">
               {[26, 41, 45, 60, 81, 100, 140, 180].map((val) => (
                 <button
