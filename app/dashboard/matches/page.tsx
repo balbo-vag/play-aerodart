@@ -4,77 +4,81 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import BottomNav from "@/components/BottomNav";
 
-export default function MatchesHistoryPage() {
+export default function MatchesPage() {
   const router = useRouter();
   const [matches, setMatches] = useState<any[]>([]);
 
   useEffect(() => {
-    try {
-      const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
-      setMatches(history);
-    } catch (e) {
-      console.error(e);
-    }
+    const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
+    setMatches(history);
   }, []);
 
+  const deleteMatch = (matchId: string, e: React.MouseEvent) => {
+    e.stopPropagation(); // Verhindert das Öffnen des Matches beim Klick auf Löschen
+    if (confirm("Möchtest du dieses Match wirklich löschen?")) {
+      const updatedMatches = matches.filter((m) => m.matchId !== matchId);
+      localStorage.setItem("aerodart_match_history", JSON.stringify(updatedMatches));
+      setMatches(updatedMatches);
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-[#0a0708] text-slate-100 font-sans pb-28">
-      <header className="px-6 py-4 flex items-center justify-between border-b border-rose-950/40 bg-[#0a0708]/85 sticky top-0 z-40 backdrop-blur-md">
-        <div className="flex items-center cursor-pointer py-1" onClick={() => router.push("/dashboard")}>
-          <img src="/logo.png" alt="AeroDart Logo" className="h-10 md:h-12 w-auto object-contain" />
+    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950/40 to-slate-900 text-slate-100 font-sans pb-32">
+      <header className="px-6 py-4 flex items-center justify-between border-b border-white/10 bg-slate-950/60 sticky top-0 z-40 backdrop-blur-xl">
+        <div className="flex items-center cursor-pointer" onClick={() => router.push("/dashboard")}>
+          <img src="/logo.png" alt="AeroDart Logo" className="h-10 w-auto object-contain drop-shadow-[0_0_10px_rgba(168,85,247,0.4)]" />
         </div>
-        <button
-          onClick={() => router.push("/dashboard/new-game/x01/new")}
-          className="text-xs font-mono font-bold text-rose-400 bg-rose-500/10 border border-rose-500/20 px-3 py-2 rounded-xl"
-        >
+        <button onClick={() => router.push("/dashboard/new-game")} className="text-xs font-mono font-bold text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 px-3.5 py-2 rounded-2xl hover:bg-cyan-500/20 transition-all shadow-lg">
           + Neues Spiel
         </button>
       </header>
 
-      <main className="max-w-4xl mx-auto px-4 py-8 space-y-6">
-        <div>
-          <h1 className="text-2xl font-black uppercase text-white tracking-wider">Match-History</h1>
-          <p className="text-xs text-slate-400 mt-1">Alle absolvierten Spiele, Lobbys und Statistiken im Überblick.</p>
-        </div>
+      <main className="max-w-4xl mx-auto px-4 py-6 space-y-4">
+        <h1 className="text-2xl font-black text-white tracking-wide mb-4">Match Historie & Laufende Spiele</h1>
 
         {matches.length === 0 ? (
-          <div className="bg-[#120a0e] border border-rose-950/80 rounded-3xl p-10 text-center space-y-4">
-            <span className="text-5xl">📜</span>
-            <h2 className="text-lg font-bold text-white">Noch keine Spiele aufgezeichnet</h2>
-            <p className="text-xs text-slate-400 max-w-sm mx-auto">
-              Sobald du ein X01-Match startest oder beendest, wird es automatisch hier hinterlegt.
-            </p>
+          <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/10 rounded-3xl p-10 text-center space-y-4 shadow-2xl">
+            <span className="text-4xl">📜</span>
+            <p className="text-slate-400 text-sm">Keine gespeicherten Matches vorhanden.</p>
             <button
-              onClick={() => router.push("/dashboard/new-game/x01/new")}
-              className="px-6 py-3 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-lg transition-all"
+              onClick={() => router.push("/dashboard/new-game")}
+              className="px-6 py-3 bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-lg"
             >
-              Erstes Spiel starten 🎯
+              Jetzt Spiel starten
             </button>
           </div>
         ) : (
           <div className="space-y-3">
-            {matches.map((match, idx) => (
+            {matches.map((match) => (
               <div
-                key={match.matchId || idx}
+                key={match.matchId}
                 onClick={() => router.push(`/dashboard/new-game/x01/${match.matchId}`)}
-                className="bg-[#120a0e] border border-rose-950/80 hover:border-rose-500/60 rounded-2xl p-5 flex items-center justify-between cursor-pointer transition-all shadow-md group"
+                className="bg-white/[0.03] backdrop-blur-2xl border border-white/10 hover:border-cyan-400/50 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 cursor-pointer transition-all shadow-xl group"
               >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm">🎯</span>
-                    <span className="font-bold text-white uppercase text-sm tracking-wide">X01 ({match.startScore || "501"})</span>
-                    <span className="text-[10px] font-mono bg-slate-900 border border-slate-800 px-2 py-0.5 rounded text-slate-400">
-                      ID: {match.matchId?.substring(0, 8)}...
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full uppercase">
+                      {match.gameType} ({match.startScore})
+                    </span>
+                    <span className="text-[10px] font-mono text-slate-400">
+                      {new Date(match.createdAt).toLocaleDateString()} {new Date(match.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-400 font-mono">Datum: {match.date}</p>
+                  <h3 className="font-bold text-base text-white group-hover:text-cyan-300 transition-colors">
+                    {match.players.join(" vs. ")}
+                  </h3>
                 </div>
 
-                <div className="text-right">
-                  <p className="text-[10px] font-bold uppercase text-slate-500">Status / Gewinner</p>
-                  <p className={`font-black text-xs uppercase group-hover:scale-105 transition-transform ${match.winner ? "text-amber-400" : "text-rose-400"}`}>
-                    {match.winner ? `${match.winner} 👑` : "Läuft aktiv ⏳"}
-                  </p>
+                <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
+                  <button
+                    onClick={(e) => deleteMatch(match.matchId, e)}
+                    className="bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 px-4 py-2 rounded-xl text-xs font-mono font-bold transition-all"
+                  >
+                    🗑️ Löschen
+                  </button>
+                  <span className="text-xs font-bold text-cyan-300 font-mono bg-cyan-500/10 border border-cyan-500/20 px-4 py-2 rounded-xl group-hover:bg-cyan-500/20">
+                    Fortsetzen →
+                  </span>
                 </div>
               </div>
             ))}
