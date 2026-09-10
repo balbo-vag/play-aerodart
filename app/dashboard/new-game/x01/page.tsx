@@ -3,7 +3,6 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import BottomNav from "@/components/BottomNav";
-import { supabase } from "@/lib/supabase";
 
 export default function X01ConfigPage() {
   const router = useRouter();
@@ -38,13 +37,7 @@ export default function X01ConfigPage() {
     }
   };
 
-  const startGame = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session || !session.user) {
-      router.push("/login");
-      return;
-    }
-
+  const startGame = () => {
     const matchId = Math.random().toString(36).substring(2, 9);
     const matchData = {
       matchId,
@@ -61,24 +54,12 @@ export default function X01ConfigPage() {
         acc[p] = startScore;
         return acc;
       }, {}),
-      status: "active",
+      status: "active", // active oder completed
       createdAt: new Date().toISOString(),
     };
 
-    // In Supabase speichern (user_id wird automatisch zugeordnet)
-    const { error } = await supabase.from("matches").insert([
-      {
-        id: matchId,
-        user_id: session.user.id,
-        match_data: matchData,
-      },
-    ]);
-
-    if (error) {
-      console.error("Fehler beim Erstellen des Matches in Supabase:", error.message);
-      alert("Fehler beim Starten des Matches. Bitte versuche es erneut.");
-      return;
-    }
+    const existingHistory = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
+    localStorage.setItem("aerodart_match_history", JSON.stringify([matchData, ...existingHistory]));
 
     router.push(`/dashboard/new-game/x01/${matchId}`);
   };
@@ -102,7 +83,7 @@ export default function X01ConfigPage() {
             <p className="text-xs text-slate-400 mt-1">Konfiguriere Legs, Sets und Bot-Stärken im modernen Glass-Look.</p>
           </div>
 
-          {/* Start Score */}
+          {/* Start Score mit speziellem 501 STATS AVAILABLE Button */}
           <div className="space-y-2">
             <label className="text-xs font-mono uppercase text-cyan-300 font-bold tracking-wider block">Start Score</label>
             <div className="grid grid-cols-4 gap-2">
@@ -119,6 +100,7 @@ export default function X01ConfigPage() {
                       }`}
                     >
                       {score}
+                      {/* Unterbrochener Rahmen mit STATS AVAILABLE */}
                       <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-2 bg-slate-950 border border-dashed border-cyan-400/80 rounded-md">
                         <span className="text-[8px] font-mono font-bold text-cyan-300 tracking-tighter uppercase whitespace-nowrap">
                           STATS AVAILABLE
