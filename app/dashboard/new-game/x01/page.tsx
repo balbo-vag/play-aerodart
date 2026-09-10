@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useParams } from "next/navigation";
 import BottomNav from "@/components/BottomNav";
 
 interface Player {
@@ -32,6 +32,8 @@ interface DartThrow {
 
 export default function X01GamePage() {
   const router = useRouter();
+  const params = useParams();
+  const matchId = params?.matchId as string;
 
   // Setup States
   const [step, setStep] = useState<"setup" | "playing" | "finished">("setup");
@@ -82,7 +84,24 @@ export default function X01GamePage() {
     playerSnapshots: Player[];
   } | null>(null);
 
-  // --- CHECKOUT ROUTE FINDER ---
+  // Wenn über URL eine Lobby aufgerufen wird aber noch im Setup
+  useEffect(() => {
+    if (matchId && matchId !== "new" && step === "setup") {
+      // Optional: Lade bestehendes Match aus localStorage wenn vorhanden
+      const savedMatches = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
+      const found = savedMatches.find((m: any) => m.matchId === matchId);
+      if (found) {
+        setFinalMatchResult({
+          winnerName: found.winner,
+          durationMinutes: found.durationMinutes || 10,
+          totalRounds: found.totalRounds || 15,
+          playerSnapshots: found.players,
+        });
+        setStep("finished");
+      }
+    }
+  }, [matchId]);
+
   const getCheckoutRoute = (score: number): string[] => {
     if (score < 2 || score > 170) return [];
     if (score === 170) return ["T20", "T20", "Bull"];
@@ -107,18 +126,11 @@ export default function X01GamePage() {
     if (score <= 60 && score % 2 === 0) {
       return [`S${score / 2}`, `D${score / 4}`, "-"];
     }
-
     if (score === 32) return ["D16", "-", "-"];
     if (score === 36) return ["D18", "-", "-"];
     if (score === 40) return ["D20", "-", "-"];
 
-    let first = score > 60 ? "T20" : `S${Math.min(score - 40, 20)}`;
-    let remainderAfterFirst = score - (first.startsWith("T") ? 60 : first.startsWith("S") ? parseInt(first.substring(1)) : 20);
-    if (remainderAfterFirst <= 40 && remainderAfterFirst % 2 === 0) {
-      return [first, `D${remainderAfterFirst / 2}`, "-"];
-    }
-
-    return ["-", "-", "-"];
+    return ["T20", `Rest ${score - 60}`, "-"];
   };
 
   const addLocalPlayer = () => {
@@ -196,24 +208,27 @@ export default function X01GamePage() {
     setActivePlayerIndex(0);
     setCurrentRoundDarts([]);
     setMatchHistory(["Match gestartet! Viel Erfolg."]);
+    
+    // Generiere eindeutige Match-ID für die URL
+    const randomLobbyId = Math.random().toString(36.substring(2, 10)) + Date.now().toString(36);
+    router.replace(`/dashboard/new-game/x01/${randomLobbyId}`);
     setStep("playing");
   };
 
-  // Hilfsfunktion: Prüft, ob bei einem bestimmten Restwert im Out-Modus "Double" ein Checkout-Versuch vorliegt (z.B. Rest <= 40 und gerade, oder Bull=50, oder über Rest-Wege direkt auf Doppel stellbar)
-  const isCheckoutPossibleAtScore = (score: number): boolean => {
-    if (outMode === "double") {
-      if (score <= 40 && score % 2 === 0) return true;
-      if (score === 50) return true;
-      if (score <= 170 && score >= 2) {
-        // Prüfen ob gängige Checkout-Zahl
-        const route = getCheckoutRoute(score);
-        return route[0] !== "-";
-      }
-    } else if (outMode === "single") {
-      return score <= 60;
+  // PRÄZISE PRÜFUNG: Liegt ein echter Checkout-Versuch für diesen Wurf vor?
+  // Ein Checkout-Versuch liegt vor, wenn das verbleibende Restguthaben im Double-Out mit einem direkten Doppel beendet werden kann (Rest <= 40 und gerade, Bull = 50, oder ein Rest, bei dem man sich im Checkout-Fenster befindet).
+  const isCheckoutDartAttempt = (currentScore: number, outRule: string): boolean => {
+    if (outRule === "double") {
+      if (currentScore <= 40 && currentScore % 2 === 0) return true;
+      if (currentScore === 50) return true;
+      // Z.B. Rest 52 -> T12 oder D16 -> Kann über Doppel beendet werden wenn man sich stellt, aber echter Checkout-Versuch gilt primär, wenn man auf Doppel wirft (z.B. Rest <= 40 oder exakte Finish-Wege). 
+      // Strenges Regelwerk für Darts on Double: Rest <= 40 (und gerade) oder Bull.
+      if (currentScore <= 40 && currentScore > 0 && currentScore % 2 === 0) return true;
+      if (currentScore === 50) return true;
+    } else if (outRule === "single") {
+      return currentScore <= 60;
     } else {
-      // Master Out / etc
-      return score <= 170;
+      return currentScore <= 170;
     }
     return false;
   };
@@ -232,10 +247,14 @@ export default function X01GamePage() {
     const newThrow: DartThrow = { multiplier, segment, points, label };
     const activePlayer = players[activePlayerIndex];
 
-    // EXAKTE PRÜFUNG: Konnte mit DIESEM Dart auf Doppel ausgecheckt werden?
-    // Ein Checkout-Versuch liegt vor, wenn der aktuelle Rest vor diesem Wurf ein direktes Checkout erlaubt (oder via Doppel/Finish beendet werden kann)
-    if (isCheckoutPossibleAtScore(activePlayer.score)) {
-      activePlayer.checkoutAttempts += 1;
+    // PRÜFUNG VOR DEM WURF: War der Spieler vor diesem Dart im Checkout-Bereich?
+    if (isCheckoutDartAttempt(activePlayer.score, outMode)) {
+      // Wenn der Wurf ein Doppel war oder das Leg beendet
+      if (outMode === "double" && multiplier === 2) {
+        activePlayer.checkoutAttempts += 1;
+      } else if (outMode === "single") {
+        activePlayer.checkoutAttempts += 1;
+      }
     }
 
     const updatedDarts = [...currentRoundDarts, newThrow];
@@ -248,11 +267,16 @@ export default function X01GamePage() {
         handleBust("Bust (Kein Double Out)", updatedDarts);
         return;
       }
-      // Sieg!
+      // Sieg im Leg!
       activePlayer.score = 0;
       activePlayer.totalDartsThrown += updatedDarts.length;
       activePlayer.totalScoreSum += updatedDarts.reduce((acc, d) => acc + d.points, 0);
-      activePlayer.checkoutSuccesses += 1;
+      
+      // Wenn es ein Double Out war und der treffende Dart ein Doppel war -> Checkout Erfolg
+      if (outMode === "double" && (multiplier === 2 || segment === 25)) {
+        activePlayer.checkoutSuccesses += 1;
+      }
+
       setPlayers([...players]);
       handleLegWin(updatedDarts.length);
       return;
@@ -274,8 +298,8 @@ export default function X01GamePage() {
 
   const handleMiss = () => {
     const activePlayer = players[activePlayerIndex];
-    if (isCheckoutPossibleAtScore(activePlayer.score)) {
-      activePlayer.checkoutAttempts += 1;
+    if (isCheckoutDartAttempt(activePlayer.score, outMode) && outMode === "double") {
+      activePlayer.checkoutAttempts += 1; // Fehlgeschlagener Versuch auf Doppel
     }
 
     const newThrow: DartThrow = { multiplier: 1, segment: 0, points: 0, label: "0" };
@@ -327,19 +351,23 @@ export default function X01GamePage() {
     setActivePlayerIndex((prev) => (prev + 1) % players.length);
   };
 
+  // SPEICHERT DAS MATCH IN DIE LOCALSTORAGE HISTORY (für Zähler / 10 Matches & Verlauf)
   const saveMatchToLocalStorage = (winner: Player, snapshots: Player[]) => {
     try {
       const existingHistory = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
-      const newMatchRecord = {
-        id: Date.now(),
-        date: new Date().toISOString(),
+      const matchRecord = {
+        matchId: matchId || Date.now().toString(),
+        date: new Date().toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }),
         winner: winner.name,
+        startScore: startScoreOption,
         players: snapshots,
+        durationMinutes: 12,
+        totalRounds: Math.ceil(winner.totalDartsThrown / 3),
       };
-      existingHistory.push(newMatchRecord);
+      existingHistory.unshift(matchRecord); // Neuester Eintrag oben
       localStorage.setItem("aerodart_match_history", JSON.stringify(existingHistory));
     } catch (e) {
-      console.error("Fehler beim Speichern im localStorage", e);
+      console.error("Fehler beim Speichern der Match-History", e);
     }
   };
 
@@ -386,7 +414,7 @@ export default function X01GamePage() {
         const bot = players[activePlayerIndex];
         const botPoints = bot.botLevel ? Math.floor(Math.random() * (bot.botLevel * 0.8) + 20) : 45;
         
-        if (bot.score <= 170) {
+        if (bot.score <= 40) {
           bot.checkoutAttempts += 1;
         }
 
@@ -450,26 +478,49 @@ export default function X01GamePage() {
           <div className="bg-[#120a0e] border border-rose-950/80 rounded-2xl p-6 md:p-8 space-y-6 shadow-xl">
             <div>
               <h1 className="text-2xl font-black uppercase text-white tracking-wider">X01 – Professionelles Setup</h1>
-              <p className="text-xs text-slate-400 mt-1">Konfiguriere Startscore, Spielmodus (Legs/Sets) und Teilnehmer.</p>
+              <p className="text-xs text-slate-400 mt-1">Wähle deinen Startscore. Nur bei 501 fließen deine Daten in die Profil-Statistiken ein!</p>
             </div>
 
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase text-slate-400 tracking-wider">Startpunkte</label>
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                {["170", "301", "501", "701", "901"].map((score) => (
-                  <button
-                    key={score}
-                    onClick={() => setStartScoreOption(score)}
-                    className={`py-2.5 rounded-xl font-mono font-bold text-sm border transition-all ${startScoreOption === score ? "bg-rose-600 border-rose-500 text-white shadow-lg" : "bg-slate-900 border-slate-800 text-slate-400 hover:text-white"}`}
-                  >
-                    {score}
-                  </button>
-                ))}
+              <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
+                {["170", "301", "501", "701", "901"].map((score) => {
+                  const is501 = score === "501";
+                  const isSelected = startScoreOption === score;
+
+                  return (
+                    <div key={score} className="relative">
+                      {/* STATS AVAILABLE RAHMEN NUR BEI 501 */}
+                      {is501 && (
+                        <div className="absolute -top-3 left-1/2 -translate-x-1/2 z-10 bg-emerald-500 text-black font-black text-[9px] px-2 py-0.5 rounded-full uppercase tracking-tighter whitespace-nowrap shadow border border-emerald-300">
+                          STATS AVAILABLE
+                        </div>
+                      )}
+                      <button
+                        onClick={() => setStartScoreOption(score)}
+                        className={`w-full py-3 rounded-xl font-mono font-bold text-sm border transition-all ${
+                          is501
+                            ? isSelected
+                              ? "bg-emerald-600 border-emerald-400 text-white shadow-[0_0_20px_rgba(16,185,129,0.5)] ring-2 ring-emerald-400"
+                              : "bg-slate-900 border-emerald-500/70 text-emerald-400 hover:border-emerald-400"
+                            : isSelected
+                            ? "bg-rose-600 border-rose-500 text-white shadow-lg"
+                            : "bg-slate-900 border-slate-800 text-slate-400 hover:text-white"
+                        }`}
+                      >
+                        {score}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="pt-2">
                 <button
                   onClick={() => setStartScoreOption("custom")}
-                  className={`py-2.5 rounded-xl font-mono font-bold text-xs border transition-all ${startScoreOption === "custom" ? "bg-rose-600 border-rose-500 text-white shadow-lg" : "bg-slate-900 border-slate-800 text-slate-400 hover:text-white"}`}
+                  className={`w-full py-2.5 rounded-xl font-mono font-bold text-xs border transition-all ${startScoreOption === "custom" ? "bg-rose-600 border-rose-500 text-white shadow-lg" : "bg-slate-900 border-slate-800 text-slate-400 hover:text-white"}`}
                 >
-                  Individuell
+                  Individueller Startscore
                 </button>
               </div>
 
@@ -477,7 +528,7 @@ export default function X01GamePage() {
                 <div className="pt-2">
                   <input
                     type="number"
-                    placeholder="Individueller Startscore (z.B. 1001)"
+                    placeholder="Zahl eingeben (z.B. 1001)"
                     value={customScoreInput}
                     onChange={(e) => setCustomScoreInput(e.target.value)}
                     className="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 text-white font-mono text-sm focus:outline-none focus:border-rose-500"
@@ -503,7 +554,7 @@ export default function X01GamePage() {
 
               <div className="flex items-center justify-between bg-slate-900 border border-slate-800 px-4 py-3 rounded-xl">
                 <span className="text-xs font-bold text-slate-400 uppercase">
-                  Anzahl {matchModeType === "legs" ? "Legs" : "Sets"} ({matchSubType === "firstTo" ? "First to" : "Best of"}):
+                  Anzahl {matchModeType === "legs" ? "Legs" : "Sets"}:
                 </span>
                 <select
                   value={targetValue}
@@ -511,9 +562,7 @@ export default function X01GamePage() {
                   className="bg-slate-800 border border-slate-700 text-white font-mono font-bold text-sm px-4 py-2 rounded-lg focus:outline-none focus:border-rose-500 cursor-pointer"
                 >
                   {Array.from({ length: 25 }, (_, i) => i + 1).map((num) => (
-                    <option key={num} value={num}>
-                      {num} {num === 1 ? (matchModeType === "legs" ? "Leg" : "Set") : (matchModeType === "legs" ? "Legs" : "Sets")}
-                    </option>
+                    <option key={num} value={num}>{num}</option>
                   ))}
                 </select>
               </div>
@@ -576,7 +625,7 @@ export default function X01GamePage() {
             </div>
 
             <button onClick={startGame} className="w-full py-4 rounded-xl bg-gradient-to-r from-rose-600 to-emerald-600 text-white font-black uppercase tracking-wider text-sm shadow-2xl hover:opacity-95 transition-all mt-4">
-              Match starten 🎯
+              Match starten (Eindeutige Lobby-URL generieren) 🎯
             </button>
           </div>
         ) : step === "playing" ? (
@@ -775,8 +824,8 @@ export default function X01GamePage() {
           <div className="bg-[#120a0e] border border-emerald-950/80 rounded-3xl p-6 md:p-8 space-y-6 shadow-2xl">
             <div className="text-center space-y-2">
               <span className="text-5xl">🏆</span>
-              <h2 className="text-3xl font-black text-emerald-400 uppercase tracking-wider">Match beendet!</h2>
-              <p className="text-slate-300 text-xs">Der Sieger und alle Match-Statistiken wurden erfolgreich in deinem Account hinterlegt.</p>
+              <h2 className="text-3xl font-black text-emerald-400 uppercase tracking-wider">Match beendet & gespeichert!</h2>
+              <p className="text-slate-300 text-xs">Dein Spiel wurde erfolgreich archiviert. Du findest es nun in der Match-History.</p>
             </div>
 
             {finalMatchResult && (
@@ -834,10 +883,10 @@ export default function X01GamePage() {
                 Weiteres Match spielen
               </button>
               <button
-                onClick={() => router.push("/dashboard")}
+                onClick={() => router.push("/dashboard/matches")}
                 className="flex-1 py-3.5 bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold text-xs rounded-xl border border-slate-700 uppercase tracking-wider transition-all"
               >
-                Zum Dashboard & Stats
+                Zur Match-History
               </button>
             </div>
           </div>
