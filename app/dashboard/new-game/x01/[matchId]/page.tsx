@@ -19,7 +19,6 @@ export default function X01MatchPage() {
   const [dartsThrownLeg, setDartsThrownLeg] = useState<{ [key: string]: number }>({});
   const [totalDartsMatch, setTotalDartsMatch] = useState<{ [key: string]: number }>({});
   const [totalPointsMatch, setTotalPointsMatch] = useState<{ [key: string]: number }>({});
-  
   const [statsHigh, setStatsHigh] = useState<{ [key: string]: { s60: number; s100: number; s140: number; s180: number } }>({});
 
   useEffect(() => {
@@ -148,14 +147,10 @@ export default function X01MatchPage() {
 
   const simulateBot = (botIndex: number, botScore: number) => {
     if (winner || !matchData) return;
-    
-    // Bot-Stärke aus Namen extrahieren (z.B. "Bot (AVG 85)" -> 85)
     const botName = matchData.players[botIndex];
     let avg = 60;
     const matchAvg = botName.match(/\d+/);
-    if (matchAvg) {
-      avg = Number(matchAvg[0]);
-    }
+    if (matchAvg) avg = Number(matchAvg[0]);
 
     const points = Math.min(botScore, Math.max(10, Math.floor(avg * 0.8 + Math.random() * 25)));
     const newScore = botScore - points;
@@ -194,48 +189,51 @@ export default function X01MatchPage() {
     return ((pts / darts) * 3).toFixed(2);
   };
 
-  if (!matchData) return <div className="min-h-screen bg-slate-900 text-white p-8">Lade Match...</div>;
+  if (!matchData) return <div className="min-h-screen bg-slate-950 text-white p-8">Lade Match...</div>;
 
   const currentPlayer = matchData.players[activePlayerIndex];
   const currentScore = scores[currentPlayer] || matchData.startScore;
   const checkoutText = getCheckoutWay(currentScore);
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 font-sans pb-32">
-      <header className="px-6 py-4 flex items-center justify-between border-b border-slate-800 bg-slate-900/90 sticky top-0 z-40 backdrop-blur-md">
+    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950/40 to-slate-900 text-slate-100 font-sans pb-32">
+      {/* Glassmorphism Header */}
+      <header className="px-6 py-4 flex items-center justify-between border-b border-white/10 bg-slate-950/60 sticky top-0 z-40 backdrop-blur-xl">
         <div className="flex items-center cursor-pointer py-1" onClick={() => router.push("/dashboard")}>
-          <img src="/logo.png" alt="AeroDart Logo" className="h-10 md:h-12 w-auto object-contain" />
+          <img src="/logo.png" alt="AeroDart Logo" className="h-10 md:h-12 w-auto object-contain drop-shadow-[0_0_10px_rgba(168,85,247,0.4)]" />
         </div>
-        <button onClick={() => router.push("/dashboard/matches")} className="text-xs font-mono font-bold text-rose-400 bg-rose-500/10 border border-rose-500/20 px-3 py-2 rounded-xl">
+        <button onClick={() => router.push("/dashboard/matches")} className="text-xs font-mono font-bold text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 px-3.5 py-2 rounded-2xl hover:bg-cyan-500/20 transition-all shadow-lg">
           📜 Matches
         </button>
       </header>
 
       <main className="max-w-6xl mx-auto px-4 py-6 space-y-6">
         
-        {/* Top Info Banner */}
-        <div className="bg-slate-800 border border-slate-700/80 rounded-3xl p-5 flex flex-col md:flex-row items-center justify-between gap-4 shadow-xl">
+        {/* Status Top-Banner mit Glass Glow */}
+        <div className="bg-white/[0.04] backdrop-blur-xl border border-white/10 rounded-3xl p-5 flex flex-col md:flex-row items-center justify-between gap-4 shadow-2xl">
           <div>
             <div className="flex items-center gap-2">
-              <span className="bg-rose-500/20 text-rose-400 border border-rose-500/30 text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+              <span className="bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 text-[10px] font-mono font-bold px-3 py-1 rounded-full uppercase tracking-wider shadow-inner">
                 X01 ({matchData.startScore}) • {matchData.checkoutMode}
               </span>
               <span className="text-xs font-mono text-slate-400">Lobby: {matchId.substring(0, 6)}</span>
             </div>
-            <h2 className="text-xl font-black text-white mt-1 uppercase">Aktiver Spieler: <span className="text-rose-400">{currentPlayer}</span></h2>
+            <h2 className="text-xl font-black text-white mt-2 uppercase tracking-wide">
+              Am Zug: <span className="text-cyan-400 drop-shadow-[0_0_12px_rgba(34,211,238,0.6)]">{currentPlayer}</span>
+            </h2>
           </div>
 
           {checkoutText && (
-            <div className="bg-amber-500/15 border border-amber-500/40 px-5 py-2.5 rounded-2xl text-center">
-              <p className="text-[10px] font-mono uppercase text-amber-400 font-bold">Empfohlener Checkout-Weg</p>
-              <p className="text-sm font-black font-mono text-amber-300 tracking-wider">
+            <div className="bg-amber-500/10 border border-amber-500/30 px-6 py-3 rounded-2xl text-center backdrop-blur-md shadow-lg">
+              <p className="text-[10px] font-mono uppercase text-amber-400 font-bold">Checkout Empfehlung</p>
+              <p className="text-base font-black font-mono text-amber-300 tracking-wider drop-shadow">
                 {checkoutText}
               </p>
             </div>
           )}
         </div>
 
-        {/* Player Cards Grid */}
+        {/* Spieler Karten mit riesigen Scores */}
         <div className={`grid grid-cols-1 sm:grid-cols-2 ${matchData.players.length > 2 ? 'lg:grid-cols-4' : 'lg:grid-cols-2'} gap-4`}>
           {matchData.players.map((player: string, idx: number) => {
             const isActive = activePlayerIndex === idx && !winner;
@@ -243,76 +241,77 @@ export default function X01MatchPage() {
             return (
               <div
                 key={player}
-                className={`p-5 rounded-3xl border transition-all flex flex-col justify-between shadow-lg ${
+                className={`p-6 rounded-3xl border transition-all flex flex-col justify-between backdrop-blur-2xl shadow-2xl ${
                   isActive
-                    ? "bg-slate-800 border-rose-500 ring-2 ring-rose-500/40 shadow-rose-950/30"
-                    : "bg-slate-800/70 border-slate-700/80 opacity-90"
+                    ? "bg-gradient-to-b from-cyan-950/40 to-slate-900/80 border-cyan-400/80 ring-4 ring-cyan-500/20 shadow-cyan-950/50 scale-[1.02]"
+                    : "bg-white/[0.03] border-white/10 opacity-80 hover:opacity-100"
                 }`}
               >
-                <div className="flex items-center justify-between border-b border-slate-700/60 pb-2">
-                  <span className="font-bold text-sm text-white uppercase tracking-wide truncate max-w-[130px]">
-                    {player} {isActive && " 👈"}
+                <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                  <span className="font-extrabold text-sm text-white uppercase tracking-wider truncate max-w-[130px]">
+                    {player} {isActive && " 🔥"}
                   </span>
                   <div className="text-right">
-                    <span className="text-[10px] font-mono text-slate-400 block">Leg AVG: <strong className="text-rose-400">{getLegAvg(player)}</strong></span>
+                    <span className="text-[10px] font-mono text-slate-400 block">Leg AVG: <strong className="text-cyan-400">{getLegAvg(player)}</strong></span>
                     <span className="text-[10px] font-mono text-slate-400">Match AVG: <strong className="text-slate-200">{getMatchAvg(player)}</strong></span>
                   </div>
                 </div>
 
-                <div className="my-4 text-center">
-                  <span className="text-5xl font-black font-mono tracking-tighter text-white">
+                {/* Riesiger Score */}
+                <div className="my-6 text-center">
+                  <span className="text-7xl font-black font-mono tracking-tighter text-white drop-shadow-[0_0_25px_rgba(255,255,255,0.15)]">
                     {scores[player] !== undefined ? scores[player] : matchData.startScore}
                   </span>
-                  <div className="text-[10px] font-mono text-slate-400 mt-1">
+                  <div className="text-xs font-mono text-cyan-300/80 mt-2 font-bold tracking-wide">
                     Darts im Leg: {dartsThrownLeg[player] || 0}
                   </div>
                 </div>
 
-                <div className="grid grid-cols-4 gap-1 text-center bg-slate-900/70 p-2 rounded-xl border border-slate-700/60 text-[10px] font-mono">
+                <div className="grid grid-cols-4 gap-1 text-center bg-black/30 p-2.5 rounded-2xl border border-white/5 text-[10px] font-mono">
                   <div><span className="text-slate-400 block">60+</span><strong className="text-white">{stats.s60}</strong></div>
                   <div><span className="text-slate-400 block">100+</span><strong className="text-white">{stats.s100}</strong></div>
                   <div><span className="text-slate-400 block">140+</span><strong className="text-white">{stats.s140}</strong></div>
-                  <div><span className="text-rose-400 block">180</span><strong className="text-rose-400">{stats.s180}</strong></div>
+                  <div><span className="text-cyan-400 block">180</span><strong className="text-cyan-400">{stats.s180}</strong></div>
                 </div>
               </div>
             );
           })}
         </div>
 
-        {/* Keypad or Bot View */}
+        {/* Modernes Keypad mit Glass-Look */}
         {!winner && !currentPlayer.includes("Bot") ? (
-          <div className="bg-slate-800 border border-slate-700/80 rounded-3xl p-6 max-w-lg mx-auto space-y-6 shadow-2xl">
+          <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/10 rounded-3xl p-6 max-w-lg mx-auto space-y-6 shadow-2xl">
             
             <div className="space-y-2 text-center">
-              <p className="text-xs text-slate-300 uppercase font-mono font-bold">Geworfene Darts (Aktueller Turn)</p>
+              <p className="text-xs text-cyan-300 uppercase font-mono font-bold tracking-wider">Aktueller Wurf</p>
               <div className="grid grid-cols-3 gap-3">
                 {currentTurnDarts.map((dartVal, dIdx) => (
                   <div
                     key={dIdx}
-                    className={`h-16 rounded-2xl border flex flex-col items-center justify-center font-mono font-black text-2xl transition-all ${
+                    className={`h-20 rounded-2xl border flex flex-col items-center justify-center font-mono font-black text-3xl transition-all shadow-inner ${
                       currentDartIndex === dIdx
-                        ? "bg-rose-500/20 border-rose-500 text-rose-300 shadow-md ring-1 ring-rose-500"
-                        : "bg-slate-900 border-slate-700 text-white"
+                        ? "bg-cyan-500/20 border-cyan-400 text-cyan-200 shadow-cyan-500/30 ring-2 ring-cyan-400/50"
+                        : "bg-black/40 border-white/10 text-white"
                     }`}
                   >
-                    <span className="text-[9px] uppercase text-slate-400 font-sans">Dart {dIdx + 1}</span>
+                    <span className="text-[10px] uppercase text-slate-400 font-sans tracking-widest mb-0.5">Dart {dIdx + 1}</span>
                     {dartVal}
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-2.5">
               {[20, 19, 18, 17, 16, 15, 10, 5, 50, 0, "DEL", "ENTER"].map((btn) => (
                 <button
                   key={String(btn)}
                   onClick={() => handleKeyPad(btn)}
-                  className={`py-3.5 rounded-xl font-black text-sm transition-all shadow-sm ${
+                  className={`py-4 rounded-2xl font-black text-base transition-all shadow-lg active:scale-95 ${
                     btn === "ENTER"
-                      ? "bg-rose-600 hover:bg-rose-500 text-white shadow-rose-950"
+                      ? "bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white shadow-cyan-950/50"
                       : btn === "DEL"
-                      ? "bg-slate-900 border border-slate-700 text-rose-400 hover:bg-slate-700"
-                      : "bg-slate-900 border border-slate-700 text-white hover:bg-slate-700"
+                      ? "bg-white/5 border border-white/10 text-cyan-300 hover:bg-white/10"
+                      : "bg-white/5 border border-white/10 text-white hover:bg-white/10 hover:border-cyan-500/40"
                   }`}
                 >
                   {btn}
@@ -320,7 +319,7 @@ export default function X01MatchPage() {
               ))}
             </div>
 
-            <div className="grid grid-cols-4 gap-2 pt-2 border-t border-slate-700">
+            <div className="grid grid-cols-4 gap-2 pt-3 border-t border-white/10">
               {[26, 41, 45, 60, 81, 100, 140, 180].map((val) => (
                 <button
                   key={val}
@@ -328,7 +327,7 @@ export default function X01MatchPage() {
                     setCurrentTurnDarts([val, 0, 0]);
                     setCurrentDartIndex(1);
                   }}
-                  className="py-2 bg-slate-900 border border-slate-700 hover:border-rose-500/50 rounded-xl text-xs font-mono font-bold text-slate-200 transition-all"
+                  className="py-2.5 bg-white/5 border border-white/10 hover:border-cyan-400/50 rounded-xl text-xs font-mono font-bold text-slate-200 transition-all hover:bg-cyan-500/10"
                 >
                   {val}
                 </button>
@@ -337,21 +336,21 @@ export default function X01MatchPage() {
 
           </div>
         ) : currentPlayer.includes("Bot") && !winner ? (
-          <div className="bg-slate-800 border border-slate-700 rounded-3xl p-8 text-center space-y-3 max-w-md mx-auto shadow-xl">
-            <span className="text-3xl animate-spin inline-block">🤖</span>
-            <h3 className="text-base font-bold text-white uppercase">Bot am Zug...</h3>
+          <div className="bg-white/[0.04] backdrop-blur-xl border border-white/10 rounded-3xl p-8 text-center space-y-3 max-w-md mx-auto shadow-2xl">
+            <span className="text-4xl animate-spin inline-block">🤖</span>
+            <h3 className="text-base font-bold text-white uppercase tracking-wide">Bot am Zug...</h3>
             <p className="text-xs text-slate-400">{currentPlayer} wirft seine Darts.</p>
           </div>
         ) : null}
 
         {winner && (
-          <div className="bg-slate-800 border border-amber-500/50 rounded-3xl p-8 text-center space-y-4 max-w-md mx-auto shadow-2xl animate-fadeIn">
-            <span className="text-5xl">🏆</span>
+          <div className="bg-white/[0.04] backdrop-blur-2xl border border-amber-500/50 rounded-3xl p-8 text-center space-y-4 max-w-md mx-auto shadow-2xl animate-fadeIn">
+            <span className="text-6xl animate-bounce">🏆</span>
             <h3 className="text-2xl font-black text-white uppercase">Match beendet!</h3>
-            <p className="text-xs text-slate-300">Der Gewinner ist <span className="text-amber-400 font-bold text-sm">{winner}</span>.</p>
+            <p className="text-xs text-slate-300">Der Gewinner ist <span className="text-amber-400 font-bold text-base">{winner}</span>.</p>
             <button
               onClick={() => router.push("/dashboard/new-game")}
-              className="w-full py-4 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs uppercase tracking-wider rounded-2xl shadow-lg transition-all"
+              className="w-full py-4 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs uppercase tracking-widest rounded-2xl shadow-xl transition-all"
             >
               Neues Match starten 🎯
             </button>
