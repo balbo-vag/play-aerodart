@@ -78,7 +78,7 @@ export default function LoginPage() {
         
         {/* Logo Header */}
         <div className="text-center space-y-2">
-          <img src="/logo.png" alt="AeroDart Logo" className="h-12 w-auto mx-auto object-contain drop-shadow-[0_0_15px_rgba(34,211,238,0.4)]" />
+          <img src="/logo.png" alt="AeroDart Logo" className="h-20 w-auto mx-auto object-contain drop-shadow-[0_0_15px_rgba(34,211,238,0.4)]" />
         </div>
 
         {/* Login / SignUp Glass Card */}
