@@ -11,10 +11,11 @@ export default function BottomNav() {
     { label: "Dashboard", icon: "🏠", path: "/dashboard" },
     { label: "Spielen", icon: "🎯", path: "/dashboard/new-game" },
     { label: "Matches", icon: "📜", path: "/dashboard/matches" },
+    { label: "Stats", icon: "📊", path: "/dashboard/stats" }, // Hier ist der Stats-Punkt wieder da!
   ];
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-50 bg-[#0a0708]/90 border-t border-rose-950/40 backdrop-blur-lg px-6 py-3">
+    <div className="fixed bottom-0 left-0 right-0 z-50 bg-[#0a0708]/90 border-t border-rose-950/40 backdrop-blur-lg px-4 py-3">
       <div className="max-w-md mx-auto flex items-center justify-around">
         {navItems.map((item) => {
           const isActive = pathname === item.path || (item.path !== "/dashboard" && pathname.startsWith(item.path));
