@@ -1,156 +1,70 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import { useRouter } from "next/navigation";
 import BottomNav from "@/components/BottomNav";
 
-export default function X01SetupPage() {
+export default function NewGamePage() {
   const router = useRouter();
-  const [startScore, setStartScore] = useState<number>(501);
-  const [checkoutMode, setCheckoutMode] = useState<"Double Out" | "Single Out" | "Master Out">("Double Out");
-  const [players, setPlayers] = useState<string[]>(["Spieler 1"]);
-  const [newPlayerName, setNewPlayerName] = useState<string>("");
 
-  const addPlayer = () => {
-    if (!newPlayerName.trim()) return;
-    setPlayers([...players, newPlayerName.trim()]);
-    setNewPlayerName("");
-  };
-
-  const removePlayer = (index: number) => {
-    if (players.length <= 1) return;
-    setPlayers(players.filter((_, i) => i !== index));
-  };
-
-  const startGame = () => {
-    const initialScores: { [key: string]: number } = {};
-    players.forEach((p) => {
-      initialScores[p] = startScore;
-    });
-
-    // Zufällige Lobby-ID generieren
-    const randomLobbyId = Math.random().toString(36).substring(2, 10) + Date.now().toString(36);
-
-    // Match-Objekt für die Historie anlegen
-    const newMatchObj = {
-      matchId: randomLobbyId,
-      date: new Date().toLocaleDateString() + " " + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      startScore,
-      checkoutMode,
-      players,
-      scores: initialScores,
-      winner: null
-    };
-
-    // In localStorage speichern
-    const existingHistory = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
-    localStorage.setItem("aerodart_match_history", JSON.stringify([newMatchObj, ...existingHistory]));
-
-    // Direkt zur dynamischen Match-Seite weiterleiten
-    router.push(`/dashboard/new-game/x01/${randomLobbyId}`);
-  };
+  const gameModes = [
+    { title: "X01 MATCH", badge: "Klassisch", desc: "Der Standard. Herunterzählen von Startpunkten bis auf Punkt Null mit Checkout.", route: "/dashboard/new-game/x01" },
+    { title: "BOB'S 27", badge: "Training", desc: "Starte mit 27 Punkten. Treffe die geforderten Doppel um Punkte zu sammeln.", route: "/dashboard/new-game/bobs27" },
+    { title: "CRICKET", badge: "Taktik", desc: "Besetze die Felder 15 bis 20 und das Bullseye vor deinem Gegner.", route: "/dashboard/new-game/cricket" },
+    { title: "AROUND THE CLOCK", badge: "Präzision", desc: "Treffe nacheinander alle Segmente von 1 bis 20 und schließe mit Bull ab.", route: "/dashboard/new-game/around-the-clock" },
+    { title: "HALVE IT / SHANGHAI", badge: "Party", desc: "Sammle Punkte auf vorgegebene Ziele. Bei Fehlschuss halbiert sich dein Score.", route: "/dashboard/new-game/halve-it" },
+    { title: "HIGH SCORE", badge: "Power", desc: "Wer erzielt in 7 Runden (21 Darts) die höchste Punktzahl?", route: "/dashboard/new-game/high-score" },
+    { title: "ELIMINATION", badge: "Party", desc: "Erreiche die genaue Punktzahl des Gegners, um ihn wieder auf 0 zu werfen.", route: "/dashboard/new-game/elimination" },
+    { title: "170 / CHECKOUT TRAINER", badge: "Pro Training", desc: "Trainiere spezifische High-Finish-Wege ab 170 unter Zeitdruck.", route: "/dashboard/new-game/checkout-trainer" },
+  ];
 
   return (
     <div className="min-h-screen bg-[#0a0708] text-slate-100 font-sans pb-28">
+      {/* HEADER */}
       <header className="px-6 py-4 flex items-center justify-between border-b border-rose-950/40 bg-[#0a0708]/85 sticky top-0 z-40 backdrop-blur-md">
         <div className="flex items-center cursor-pointer py-1" onClick={() => router.push("/dashboard")}>
           <img src="/logo.png" alt="AeroDart Logo" className="h-10 md:h-12 w-auto object-contain" />
         </div>
         <button
-          onClick={() => router.push("/dashboard/matches")}
-          className="text-xs font-mono font-bold text-rose-400 bg-rose-500/10 border border-rose-500/20 px-3 py-2 rounded-xl"
+          onClick={() => router.push("/dashboard")}
+          className="text-xs font-mono font-bold text-slate-400 hover:text-rose-400 transition-colors bg-slate-900 border border-slate-800 px-3 py-2 rounded-xl"
         >
-          📜 Matches
+          ← ZURÜCK ZUM DASHBOARD
         </button>
       </header>
 
-      <main className="max-w-lg mx-auto px-4 py-8 space-y-6">
-        <div className="bg-[#120a0e] border border-rose-950/80 rounded-3xl p-6 shadow-xl space-y-6">
-          <div>
-            <h1 className="text-xl font-black uppercase tracking-wider text-white">X01 - Spielkonfiguration</h1>
-            <p className="text-xs text-slate-400 mt-1">Lege die Regeln fest und füge Spieler hinzu, bevor das Match startet.</p>
-          </div>
-          
-          <div className="space-y-2">
-            <label className="text-xs font-bold uppercase text-slate-400">Start-Score</label>
-            <div className="grid grid-cols-3 gap-2">
-              {[301, 501, 701].map((score) => (
-                <button
-                  key={score}
-                  onClick={() => setStartScore(score)}
-                  className={`py-3 rounded-xl font-black text-sm transition-all ${
-                    startScore === score
-                      ? "bg-rose-600 text-white shadow-lg shadow-rose-900/40 ring-2 ring-rose-400/50"
-                      : "bg-slate-900 border border-slate-800 text-slate-400 hover:text-white"
-                  }`}
-                >
-                  {score}
-                </button>
-              ))}
-            </div>
-          </div>
+      {/* MAIN CONTENT */}
+      <main className="max-w-6xl mx-auto px-4 md:px-8 py-8 space-y-6">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-black uppercase text-white tracking-wider">Wähle deinen Spielmodus</h1>
+          <p className="text-xs md:text-sm text-slate-400 mt-1">Klicke auf einen Modus, um ihn im nächsten Schritt anzupassen.</p>
+        </div>
 
-          <div className="space-y-2">
-            <label className="text-xs font-bold uppercase text-slate-400">Checkout-Modus</label>
-            <div className="grid grid-cols-3 gap-2">
-              {(["Double Out", "Single Out", "Master Out"] as const).map((mode) => (
-                <button
-                  key={mode}
-                  onClick={() => setCheckoutMode(mode)}
-                  className={`py-2 px-1 rounded-xl font-bold text-[11px] transition-all ${
-                    checkoutMode === mode
-                      ? "bg-rose-600 text-white shadow-md"
-                      : "bg-slate-900 border border-slate-800 text-slate-400"
-                  }`}
-                >
-                  {mode}
-                </button>
-              ))}
+        {/* Responsive Grid für Desktop */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {gameModes.map((mode, idx) => (
+            <div
+              key={idx}
+              onClick={() => router.push(mode.route)}
+              className="bg-gradient-to-br from-[#130b0e] to-[#0d090c] border border-rose-950/60 hover:border-rose-500/50 rounded-2xl p-5 cursor-pointer transition-all hover:scale-[1.01] shadow-lg flex flex-col justify-between space-y-4 group"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg md:text-xl font-black text-white tracking-wide group-hover:text-rose-400 transition-colors">
+                  {mode.title}
+                </h3>
+                <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 text-slate-300">
+                  {mode.badge}
+                </span>
+              </div>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                {mode.desc}
+              </p>
             </div>
-          </div>
-
-          <div className="space-y-3">
-            <label className="text-xs font-bold uppercase text-slate-400">Spieler hinzufügen</label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={newPlayerName}
-                onChange={(e) => setNewPlayerName(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && addPlayer()}
-                placeholder="Spielername..."
-                className="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-rose-500"
-              />
-              <button
-                onClick={addPlayer}
-                className="bg-rose-600 hover:bg-rose-500 text-white font-bold px-4 py-2.5 rounded-xl text-sm transition-all"
-              >
-                +
-              </button>
-            </div>
-
-            <div className="space-y-2 pt-2">
-              {players.map((p, idx) => (
-                <div key={idx} className="flex items-center justify-between bg-slate-900/60 border border-slate-800/80 px-4 py-2.5 rounded-xl">
-                  <span className="text-sm font-medium text-white">🎯 {p}</span>
-                  {players.length > 1 && (
-                    <button onClick={() => removePlayer(idx)} className="text-rose-500 text-xs font-bold hover:text-rose-400">
-                      Entfernen
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <button
-            onClick={startGame}
-            className="w-full py-4 bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 text-white font-black uppercase tracking-wider rounded-2xl shadow-xl shadow-rose-950/50 transition-all text-sm mt-4"
-          >
-            Spiel starten 🚀
-          </button>
+          ))}
         </div>
       </main>
 
+      {/* ZENTRALE BOTTOM NAV */}
       <BottomNav />
     </div>
   );
