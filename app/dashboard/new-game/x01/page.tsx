@@ -218,10 +218,8 @@ export default function X01GamePage() {
     const activePlayer = players[activePlayerIndex];
     const newScore = activePlayer.score - points;
 
-    // Checkout-Prüfung
     if (newScore === 0) {
       if (outMode === "double" && multiplier !== 2 && segment !== 25) {
-        // Bust bei Double Out
         handleBust("Bust (Kein Double Out)");
         return;
       }
@@ -253,7 +251,6 @@ export default function X01GamePage() {
 
   const finishRound = (darts: DartThrow[]) => {
     const activePlayer = players[activePlayerIndex];
-    const roundSum = darts.reduce((acc, d) => acc + d.points,rypto = 0); // syntax safety
     const totalPoints = darts.reduce((acc, d) => acc + d.points, 0);
 
     activePlayer.score -= totalPoints;
@@ -291,7 +288,6 @@ export default function X01GamePage() {
     }
     setMatchHistory([`🎉 ${activePlayer.name} gewinnt das Leg!`, ...matchHistory]);
     
-    // Prüfen ob Match gewonnen
     if (activePlayer.legsWon >= targetValue) {
       setFinalMatchResult({
         winnerName: activePlayer.name,
@@ -301,7 +297,6 @@ export default function X01GamePage() {
       });
       setStep("finished");
     } else {
-      // Nächstes Leg starten, Punkte zurücksetzen
       const initialScore = startScoreOption === "custom" ? Number(customScoreInput) || 501 : Number(startScoreOption);
       players.forEach((p) => (p.score = initialScore));
       setPlayers([...players]);
@@ -319,7 +314,6 @@ export default function X01GamePage() {
     return `${Math.round((p.checkoutSuccesses / p.checkoutAttempts) * 100)}%`;
   };
 
-  // Bot-Logik Ausführung
   useEffect(() => {
     if (step === "playing" && players[activePlayerIndex]?.isBot) {
       setBotLiveThrowText("Denkt nach...");
