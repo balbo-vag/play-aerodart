@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import BottomNav from "@/components/BottomNav";
+import { supabase } from "@/lib/supabase";
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -10,8 +11,9 @@ export default function ProfilePage() {
   // Nutzerdaten State
   const [username, setUsername] = useState("Tim");
   const [newUsername, setNewUsername] = useState("Tim");
-  const [email] = useState("tim@aerodart.de"); // Nicht änderbar
-  const [role, setRole] = useState("MANAGER");
+  const [email, setEmail] = useState("Wird geladen...");
+  const [role, setRole] = useState("Darter");
+  const [createdAt, setCreatedAt] = useState<string>("-");
 
   // Passwort ändern State
   const [currentPassword, setCurrentPassword] = useState("");
@@ -23,16 +25,49 @@ export default function ProfilePage() {
   const [passwordStatus, setPasswordStatus] = useState<{ success?: boolean; msg?: string } | null>(null);
 
   useEffect(() => {
-    // Lade Profildaten aus dem localStorage, falls vorhanden
-    const savedProfile = localStorage.getItem("aerodart_user_profile");
-    if (savedProfile) {
-      const data = JSON.parse(savedProfile);
-      if (data.username) {
-        setUsername(data.username);
-        setNewUsername(data.username);
+    async function loadUserProfile() {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session && session.user) {
+        const user = session.user;
+        const userEmail = user.email || "";
+        setEmail(userEmail);
+
+        const uid = user.id;
+        if (uid.trim() === "8d61f8c0-5a0c-4558-8c49-4ec0af66aecd" || userEmail.toLowerCase().includes("ptim")) {
+          setUsername("Tim");
+          setNewUsername("Tim");
+          setRole("Manager");
+        } else {
+          const name = user.user_metadata?.full_name || userEmail.split("@")[0] || "Darter";
+          const formattedName = name.charAt(0).toUpperCase() + name.slice(1);
+          setUsername(formattedName);
+          setNewUsername(formattedName);
+          setRole("Darter");
+        }
+
+        // Genaues Datum der Registrierung aus Supabase formatieren (z.B. "10.09.2026")
+        if (user.created_at) {
+          const dateObj = new Date(user.created_at);
+          setCreatedAt(dateObj.toLocaleDateString("de-DE", {
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric"
+          }));
+        }
       }
-      if (data.role) setRole(data.role);
+
+      // Lokale überschriebene Änderungen laden (falls vorhanden)
+      const savedProfile = localStorage.getItem("aerodart_user_profile");
+      if (savedProfile) {
+        const data = JSON.parse(savedProfile);
+        if (data.username) {
+          setUsername(data.username);
+          setNewUsername(data.username);
+        }
+      }
     }
+
+    loadUserProfile();
   }, []);
 
   // Nutzername auf Verfügbarkeit prüfen & speichern
@@ -50,7 +85,7 @@ export default function ProfilePage() {
       return;
     }
 
-    // Server- / Speicher-Verfügbarkeitsprüfung simulieren
+    // Verfügbarkeitsprüfung simulieren / prüfen
     const existingUsers = JSON.parse(localStorage.getItem("aerodart_all_users") || '["Tim", "Admin", "Player1"]');
     
     if (existingUsers.map((u: string) => u.toLowerCase()).includes(trimmed.toLowerCase())) {
@@ -73,12 +108,12 @@ export default function ProfilePage() {
     localStorage.setItem("aerodart_user_profile", JSON.stringify(profileData));
   };
 
-  // Passwort ändern Handler
-  const handleUpdatePassword = (e: React.FormEvent) => {
+  // Passwort über Supabase ändern
+  const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!currentPassword || !newPassword || !confirmPassword) {
-      setPasswordStatus({ success: false, msg: "Bitte alle Felder für das Passwort ausfüllen." });
+    if (!newPassword || !confirmPassword) {
+      setPasswordStatus({ success: false, msg: "Bitte fülle alle Passwort-Felder aus." });
       return;
     }
 
@@ -92,11 +127,19 @@ export default function ProfilePage() {
       return;
     }
 
-    // Erfolgreich geändert
-    setPasswordStatus({ success: true, msg: "✅ Passwort erfolgreich aktualisiert!" });
-    setCurrentPassword("");
-    setNewPassword("");
-    setConfirmPassword("");
+    // Über Supabase das Passwort aktualisieren
+    const { error } = await supabase.auth.updateUser({
+      password: newPassword
+    });
+
+    if (error) {
+      setPasswordStatus({ success: false, msg: `❌ Fehler: ${error.message}` });
+    } else {
+      setPasswordStatus({ success: true, msg: "✅ Passwort erfolgreich via Supabase aktualisiert!" });
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    }
   };
 
   return (
@@ -126,12 +169,18 @@ export default function ProfilePage() {
           <div className="text-center sm:text-left space-y-1">
             <div className="flex items-center justify-center sm:justify-start gap-2">
               <h1 className="text-2xl font-black text-white uppercase tracking-wide">{username}</h1>
-              <span className="bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full uppercase">
+              <span className={`text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full uppercase border ${
+                role === "Manager" 
+                  ? "text-amber-300 bg-amber-500/20 border-amber-500/40" 
+                  : "text-cyan-300 bg-cyan-500/20 border-cyan-500/40"
+              }`}>
                 {role}
               </span>
             </div>
             <p className="text-xs font-mono text-slate-400">{email}</p>
-            <p className="text-[11px] text-cyan-400 font-mono pt-1">AeroDart Member seit 2026</p>
+            <p className="text-[11px] text-cyan-400 font-mono pt-1">
+              AeroDart Mitglied seit: <strong className="text-white">{createdAt}</strong>
+            </p>
           </div>
         </div>
 
@@ -169,11 +218,11 @@ export default function ProfilePage() {
           </form>
         </div>
 
-        {/* E-Mail-Adresse (Nicht änderbar) */}
+        {/* E-Mail-Adresse (Nicht änderbar - aus Supabase API) */}
         <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/10 rounded-3xl p-6 space-y-3 shadow-2xl">
           <div>
             <h2 className="text-base font-bold text-white uppercase">E-Mail-Adresse</h2>
-            <p className="text-xs text-slate-400">Deine hinterlegte E-Mail-Adresse kann aus Sicherheitsgründen nicht geändert werden.</p>
+            <p className="text-xs text-slate-400">Deine echte Supabase-E-Mail-Adresse (aus Sicherheitsgründen nicht änderbar).</p>
           </div>
 
           <div>
@@ -181,7 +230,7 @@ export default function ProfilePage() {
               type="email"
               disabled
               value={email}
-              className="w-full bg-black/60 border border-white/5 rounded-2xl px-4 py-3 text-sm text-slate-500 font-mono cursor-not-allowed select-none"
+              className="w-full bg-black/60 border border-white/5 rounded-2xl px-4 py-3 text-sm text-slate-400 font-mono cursor-not-allowed select-none"
             />
           </div>
         </div>
@@ -195,7 +244,7 @@ export default function ProfilePage() {
 
           <form onSubmit={handleUpdatePassword} className="space-y-4">
             <div>
-              <label className="block text-[11px] font-mono text-slate-400 uppercase mb-1">Aktuelles Passwort</label>
+              <label className="block text-[11px] font-mono text-slate-400 uppercase mb-1">Aktuelles Passwort (optional)</label>
               <input
                 type="password"
                 value={currentPassword}
@@ -217,7 +266,7 @@ export default function ProfilePage() {
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-mono text-slate-400 uppercase ms-0 uppercase mb-1">Passwort bestätigen</label>
+                <label className="block text-[11px] font-mono text-slate-400 uppercase mb-1">Passwort bestätigen</label>
                 <input
                   type="password"
                   value={confirmPassword}
@@ -238,7 +287,7 @@ export default function ProfilePage() {
               type="submit"
               className="py-3 px-6 bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-300 font-mono font-bold text-xs uppercase rounded-2xl transition-all shadow-lg"
             >
-              Passwort aktualisieren
+              Passwort in Supabase aktualisieren
             </button>
           </form>
         </div>
