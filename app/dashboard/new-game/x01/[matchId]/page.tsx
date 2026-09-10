@@ -21,7 +21,10 @@ export default function X01MatchPage() {
   const [totalPointsMatch, setTotalPointsMatch] = useState<{ [key: string]: number }>({});
   const [statsHigh, setStatsHigh] = useState<{ [key: string]: { s60: number; s100: number; s140: number; s180: number } }>({});
 
-  // Neu: Multiplikator (1 = Single, 2 = Double, 3 = Triple) & Checkout Modal State
+  // Modi: "darts" (Einzelne Darts mit Multiplikator) oder "total" (Direkte Aufnahme)
+  const [inputMode, setInputMode] = useState<"darts" | "total">("darts");
+  const [totalInputScore, setTotalInputScore] = useState<string>("");
+
   const [multiplier, setMultiplier] = useState<number>(1);
   const [showCheckoutModal, setShowCheckoutModal] = useState<boolean>(false);
 
@@ -82,19 +85,17 @@ export default function X01MatchPage() {
     return `Finish mgl.`;
   };
 
-  // Klick auf eine normale Zahl mit aktivem Multiplikator
   const handleNumberInput = (baseVal: number) => {
     if (winner || !matchData) return;
     
-    // Bull (50) kann nicht getrippelt werden, max verdoppelt (Bull = 50, Outer/Inner)
     let calculatedVal = baseVal * multiplier;
-    if (baseVal === 50 && multiplier === 3) calculatedVal = 50; // Bull bleibt 50
+    if ((baseVal === 25 || baseVal === 50) && multiplier === 3) calculatedVal = 50; // Bull/25 max verdoppelbar
 
     if (currentDartIndex < 3) {
       const newDarts = [...currentTurnDarts];
       newDarts[currentDartIndex] = calculatedVal;
       setCurrentTurnDarts(newDarts);
-      setMultiplier(1); // Nach Wurf wieder auf Single zurücksetzen
+      setMultiplier(1);
       
       const nextIndex = currentDartIndex + 1;
       setCurrentDartIndex(nextIndex);
@@ -109,27 +110,45 @@ export default function X01MatchPage() {
     if (winner || !matchData) return;
 
     if (val === "DEL") {
-      if (currentDartIndex > 0) {
-        const newDarts = [...currentTurnDarts];
-        newDarts[currentDartIndex - 1] = 0;
-        setCurrentTurnDarts(newDarts);
-        setCurrentDartIndex(currentDartIndex - 1);
+      if (inputMode === "total") {
+        setTotalInputScore(prev => prev.slice(0, -1));
+      } else {
+        if (currentDartIndex > 0) {
+          const newDarts = [...currentTurnDarts];
+          newDarts[currentDartIndex - 1] = 0;
+          setCurrentTurnDarts(newDarts);
+          setCurrentDartIndex(currentDartIndex - 1);
+        }
       }
     } else if (val === "ENTER") {
-      submitTurn();
+      if (inputMode === "total") {
+        const total = Number(totalInputScore);
+        if (isNaN(total) || total < 0 || total > 180) {
+          alert("Bitte einen gültigen Wert zwischen 0 und 180 eingeben.");
+          return;
+        }
+        submitTurn([total, 0, 0], 3); // 3 Darts für die Aufnahme angenommen
+      } else {
+        submitTurn();
+      }
     } else if (typeof val === "number") {
-      handleNumberInput(val);
+      if (inputMode === "total") {
+        setTotalInputScore(prev => (prev.length < 3 ? prev + val : prev));
+      } else {
+        handleNumberInput(val);
+      }
     }
   };
 
-  const submitTurn = (forcedDarts?: number[]) => {
+  const submitTurn = (forcedDarts?: number[], customDartCount?: number) => {
     const darts = forcedDarts || currentTurnDarts;
-    const totalPoints = darts.reduce((a, b) => a + b, 0);
+    const totalPoints = inputMode === "total" ? (forcedDarts ? forcedDarts[0] : Number(totalInputScore)) : darts.reduce((a, b) => a + b, 0);
 
     if (totalPoints > 180) {
       alert("Ungültiger Wurf (max 180 Punkte).");
       setCurrentTurnDarts([0, 0, 0]);
       setCurrentDartIndex(0);
+      setTotalInputScore("");
       setMultiplier(1);
       return;
     }
@@ -141,16 +160,10 @@ export default function X01MatchPage() {
     let valid = true;
     if (newScore < 0 || newScore === 1) valid = false;
 
-    // Checkout-Modus Prüfung (z.B. Double Out verlangt Treffer auf ein Double zum Schluss)
-    if (newScore === 0 && valid && matchData.checkoutMode === "Double Out") {
-      // Letzter geworfener Dart muss ein Double oder Bull (50) sein
+    if (newScore === 0 && valid && matchData.checkoutMode === "Double Out" && inputMode === "darts") {
       const lastDart = darts.filter(d => d > 0).pop() || 0;
-      // Ein Dart ist ein Double wenn er gerade ist (außer Single Bull 50? In manchen Regeln ist Bull 50 auch gültig, prüfen wir ob es ein gerader Wert oder Bull ist)
-      // Einfache Heuristik für Double Out: Ist der letzte Wurf durch 2 teilbar oder Bull (50)?
       const isDoubleOrBull = (lastDart > 0 && lastDart % 2 === 0) || lastDart === 50;
-      if (!isDoubleOrBull) {
-        valid = false; // Fehlwurf beim Double Out
-      }
+      if (!isDoubleOrBull) valid = false;
     }
 
     let updatedScores = { ...scores };
@@ -163,11 +176,9 @@ export default function X01MatchPage() {
       updatedScores[currentPlayer] = newScore;
     }
 
-    const dCount = darts.filter(d => d > 0).length || (forcedDarts ? darts.filter(d => d > 0).length : 3);
-    const actualDartsCount = dCount === 0 ? 3 : dCount;
-
-    const newLegDarts = (dartsThrownLeg[currentPlayer] || 0) + actualDartsCount;
-    const newMatchDarts = (totalDartsMatch[currentPlayer] || 0) + actualDartsCount;
+    const dCount = customDartCount || (inputMode === "total" ? 3 : (darts.filter(d => d > 0).length || 3));
+    const newLegDarts = (dartsThrownLeg[currentPlayer] || 0) + dCount;
+    const newMatchDarts = (totalDartsMatch[currentPlayer] || 0) + dCount;
     const newMatchPoints = (totalPointsMatch[currentPlayer] || 0) + (valid ? totalPoints : 0);
 
     setDartsThrownLeg({ ...dartsThrownLeg, [currentPlayer]: newLegDarts });
@@ -186,6 +197,7 @@ export default function X01MatchPage() {
 
     setCurrentTurnDarts([0, 0, 0]);
     setCurrentDartIndex(0);
+    setTotalInputScore("");
     setMultiplier(1);
 
     if (legWon) {
@@ -203,7 +215,6 @@ export default function X01MatchPage() {
     }
   };
 
-  // Schneller Checkout (z.B. Rest 40 -> Checkout geklickt -> wählt 1 Dart -> Rest 0)
   const handleQuickCheckout = (dartsNeeded: number) => {
     const currentPlayer = matchData.players[activePlayerIndex];
     const currentScore = scores[currentPlayer];
@@ -404,80 +415,134 @@ export default function X01MatchPage() {
           })}
         </div>
 
-        {/* Keypad mit Multiplikator-Leiste */}
+        {/* Keypad Bereich */}
         {!winner && !currentPlayer.includes("Bot") ? (
           <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/10 rounded-3xl p-6 max-w-lg mx-auto space-y-6 shadow-2xl">
-            <div className="space-y-2 text-center">
-              <p className="text-xs text-cyan-300 uppercase font-mono font-bold tracking-wider">Aktueller Wurf</p>
-              <div className="grid grid-cols-3 gap-3">
-                {currentTurnDarts.map((dartVal, dIdx) => (
-                  <div
-                    key={dIdx}
-                    className={`h-20 rounded-2xl border flex flex-col items-center justify-center font-mono font-black text-3xl transition-all shadow-inner ${
-                      currentDartIndex === dIdx
-                        ? "bg-cyan-500/20 border-cyan-400 text-cyan-200 shadow-cyan-500/30 ring-2 ring-cyan-400/50"
-                        : "bg-black/40 border-white/10 text-white"
-                    }`}
+            
+            {/* Input Modus Switcher (Einzelne Darts vs. Komplette Aufnahme) */}
+            <div className="grid grid-cols-2 gap-2 bg-black/40 p-1.5 rounded-2xl border border-white/10">
+              <button
+                onClick={() => setInputMode("darts")}
+                className={`py-2.5 rounded-xl font-bold text-xs uppercase transition-all ${
+                  inputMode === "darts"
+                    ? "bg-cyan-500/25 border border-cyan-400 text-cyan-200 shadow-md"
+                    : "bg-transparent text-slate-400 hover:text-white"
+                }`}
+              >
+                🎯 Einzelne Darts
+              </button>
+              <button
+                onClick={() => setInputMode("total")}
+                className={`py-2.5 rounded-xl font-bold text-xs uppercase transition-all ${
+                  inputMode === "total"
+                    ? "bg-cyan-500/25 border border-cyan-400 text-cyan-200 shadow-md"
+                    : "bg-transparent text-slate-400 hover:text-white"
+                }`}
+              >
+                📊 Komplette Aufnahme
+              </button>
+            </div>
+
+            {/* Anzeige des aktuellen Wurfs / der Gesamtaufnahme */}
+            {inputMode === "darts" ? (
+              <div className="space-y-2 text-center">
+                <p className="text-xs text-cyan-300 uppercase font-mono font-bold tracking-wider">Aktueller Wurf (3 Darts)</p>
+                <div className="grid grid-cols-3 gap-3">
+                  {currentTurnDarts.map((dartVal, dIdx) => (
+                    <div
+                      key={dIdx}
+                      className={`h-20 rounded-2xl border flex flex-col items-center justify-center font-mono font-black text-3xl transition-all shadow-inner ${
+                        currentDartIndex === dIdx
+                          ? "bg-cyan-500/20 border-cyan-400 text-cyan-200 shadow-cyan-500/30 ring-2 ring-cyan-400/50"
+                          : "bg-black/40 border-white/10 text-white"
+                      }`}
+                    >
+                      <span className="text-[10px] uppercase text-slate-400 font-sans tracking-widest mb-0.5">Dart {dIdx + 1}</span>
+                      {dartVal}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Multiplikator-Leiste */}
+                <div className="grid grid-cols-3 gap-2 bg-black/40 p-1.5 rounded-2xl border border-white/10 mt-3">
+                  {[
+                    { label: "Single (1x)", val: 1 },
+                    { label: "Double (2x)", val: 2 },
+                    { label: "Triple (3x)", val: 3 },
+                  ].map((m) => (
+                    <button
+                      key={m.val}
+                      onClick={() => setMultiplier(m.val)}
+                      className={`py-2 rounded-xl font-bold text-xs uppercase transition-all ${
+                        multiplier === m.val
+                          ? m.val === 3 
+                            ? "bg-amber-500/30 border border-amber-400 text-amber-300 shadow-lg" 
+                            : m.val === 2 
+                            ? "bg-cyan-500/30 border border-cyan-400 text-cyan-300 shadow-lg"
+                            : "bg-white/10 text-white border border-white/20"
+                          : "bg-transparent text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-2 text-center">
+                <p className="text-xs text-cyan-300 uppercase font-mono font-bold tracking-wider">Gesamtpunkte der Aufnahme</p>
+                <div className="h-20 rounded-2xl border bg-cyan-500/10 border-cyan-400 text-cyan-200 flex flex-col items-center justify-center font-mono font-black text-4xl shadow-inner">
+                  {totalInputScore || "0"}
+                </div>
+              </div>
+            )}
+
+            {/* Zahlen Keypad (Von 20 bis 1, plus 25 und Bull 50) */}
+            <div className="space-y-2">
+              <div className="grid grid-cols-5 gap-1.5 max-h-48 overflow-y-auto pr-1">
+                {[20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 25, 50, 0].map((btn) => (
+                  <button
+                    key={btn}
+                    onClick={() => handleKeyPad(btn)}
+                    className="py-3 bg-white/5 border border-white/10 hover:border-cyan-400/50 hover:bg-cyan-500/10 rounded-xl font-mono font-bold text-sm text-white transition-all shadow"
                   >
-                    <span className="text-[10px] uppercase text-slate-400 font-sans tracking-widest mb-0.5">Dart {dIdx + 1}</span>
-                    {dartVal}
-                  </div>
+                    {inputMode === "darts" && multiplier > 1 && btn !== 0 && btn !== 25 && btn !== 50
+                      ? `${multiplier === 3 ? 'T' : 'D'}${btn}`
+                      : inputMode === "darts" && multiplier > 1 && (btn === 25 || btn === 50)
+                      ? `D${btn}`
+                      : btn === 50 
+                      ? "Bull" 
+                      : btn}
+                  </button>
                 ))}
+                <button
+                  onClick={() => handleKeyPad("DEL")}
+                  className="py-3 bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 rounded-xl font-mono font-bold text-xs text-rose-300 transition-all shadow col-span-2"
+                >
+                  DEL
+                </button>
+                <button
+                  onClick={() => handleKeyPad("ENTER")}
+                  className="py-3 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 rounded-xl font-mono font-bold text-xs text-white transition-all shadow col-span-3"
+                >
+                  ENTER ↵
+                </button>
               </div>
             </div>
 
-            {/* NEU: Multiplikator-Leiste (Single, Double, Triple) */}
-            <div className="grid grid-cols-3 gap-2 bg-black/40 p-1.5 rounded-2xl border border-white/10">
-              {[
-                { label: "Single (1x)", val: 1 },
-                { label: "Double (2x)", val: 2 },
-                { label: "Triple (3x)", val: 3 },
-              ].map((m) => (
-                <button
-                  key={m.val}
-                  onClick={() => setMultiplier(m.val)}
-                  className={`py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all ${
-                    multiplier === m.val
-                      ? m.val === 3 
-                        ? "bg-amber-500/30 border border-amber-400 text-amber-300 shadow-lg shadow-amber-950/50" 
-                        : m.val === 2 
-                        ? "bg-cyan-500/30 border border-cyan-400 text-cyan-300 shadow-lg shadow-cyan-950/50"
-                        : "bg-white/10 text-white border border-white/20"
-                      : "bg-transparent text-slate-400 hover:text-white"
-                  }`}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
-
-            {/* Zahlen Keypad */}
-            <div className="grid grid-cols-3 gap-2.5">
-              {[20, 19, 18, 17, 16, 15, 10, 5, 50, 0, "DEL", "ENTER"].map((btn) => (
-                <button
-                  key={String(btn)}
-                  onClick={() => handleKeyPad(btn)}
-                  className={`py-4 rounded-2xl font-black text-base transition-all shadow-lg active:scale-95 ${
-                    btn === "ENTER"
-                      ? "bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white shadow-cyan-950/50"
-                      : btn === "DEL"
-                      ? "bg-white/5 border border-white/10 text-cyan-300 hover:bg-white/10"
-                      : "bg-white/5 border border-white/10 text-white hover:bg-white/10 hover:border-cyan-500/40"
-                  }`}
-                >
-                  {multiplier > 1 && typeof btn === "number" && btn !== 0 ? `${multiplier === 3 ? 'T' : 'D'}${btn}` : btn}
-                </button>
-              ))}
-            </div>
-
+            {/* Schnelltasten für gängige Aufnahmen */}
             <div className="grid grid-cols-4 gap-2 pt-3 border-t border-white/10">
               {[26, 41, 45, 60, 81, 100, 140, 180].map((val) => (
                 <button
                   key={val}
                   onClick={() => {
-                    setCurrentTurnDarts([val, 0, 0]);
-                    setCurrentDartIndex(1);
-                    setMultiplier(1);
+                    if (inputMode === "darts") {
+                      setCurrentTurnDarts([val, 0, 0]);
+                      setCurrentDartIndex(1);
+                      setMultiplier(1);
+                    } else {
+                      setTotalInputScore(String(val));
+                    }
                   }}
                   className="py-2.5 bg-white/5 border border-white/10 hover:border-cyan-400/50 rounded-xl text-xs font-mono font-bold text-slate-200 transition-all hover:bg-cyan-500/10"
                 >
