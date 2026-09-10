@@ -8,7 +8,7 @@ export default function Sidebar() {
   const router = useRouter();
   const pathname = usePathname();
   const [userName, setUserName] = useState<string>("Tim");
-  const [userRole, setUserRole] = useState<string>("Darter");
+  const [userRole, setUserRole] = useState<string>("Manager");
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
@@ -21,7 +21,7 @@ export default function Sidebar() {
 
         if (uid.trim() === "8d61f8c0-5a0c-4558-8c49-4ec0af66aecd" || email.toLowerCase().includes("ptim")) {
           setUserName("Tim");
-          setUserRole("Manager"); // Direkt erzwingen für deinen Account!
+          setUserRole("Manager");
         } else {
           const name = user.user_metadata?.full_name || email.split("@")[0] || "Darter";
           setUserName(name.charAt(0).toUpperCase() + name.slice(1));
@@ -42,35 +42,42 @@ export default function Sidebar() {
 
   return (
     <>
-      {/* Burger Button für Mobile/iPad */}
+      {/* Burger Button - Immer erreichbar oben links */}
       <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="fixed top-4 left-4 z-50 p-2.5 bg-slate-900/90 border border-white/10 backdrop-blur-md rounded-2xl text-white shadow-xl md:hidden"
+        onClick={() => setIsOpen(true)}
+        className="fixed top-3 left-3 z-50 p-2.5 bg-slate-900/90 border border-white/10 backdrop-blur-md rounded-2xl text-white shadow-xl hover:bg-slate-800 transition-all flex items-center justify-center"
+        aria-label="Menü öffnen"
       >
-        ☰
+        <span className="text-lg">☰</span>
       </button>
 
-      {/* Backdrop bei offener Sidebar auf Mobile/iPad */}
+      {/* Dunkler Hintergrund-Overlay wenn Sidebar offen ist */}
       {isOpen && (
         <div 
           onClick={() => setIsOpen(false)} 
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-30 md:hidden"
+          className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 transition-opacity"
         />
       )}
 
-      {/* Sidebar Container als festes Overlay */}
-      <aside className={`fixed inset-y-0 left-0 z-40 w-64 bg-slate-950/95 backdrop-blur-2xl border-r border-white/10 p-6 flex flex-col justify-between transition-transform duration-300 md:translate-x-0 ${
+      {/* Einklappbare Sidebar (Drawer) */}
+      <aside className={`fixed inset-y-0 left-0 z-50 w-72 bg-slate-950 border-r border-white/10 p-6 flex flex-col justify-between shadow-2xl transition-transform duration-300 ease-in-out ${
         isOpen ? "translate-x-0" : "-translate-x-full"
       }`}>
-        <div className="space-y-6">
-          <div className="flex items-center justify-between pt-2 md:pt-0">
+        <div className="space-y-6 overflow-y-auto max-h-[calc(100vh-100px)] pr-1">
+          {/* Header mit Logo und Schließen-Kreuz */}
+          <div className="flex items-center justify-between pt-1">
             <img src="/logo.png" alt="AeroDart" className="h-8 w-auto object-contain" />
-            <button onClick={() => setIsOpen(false)} className="md:hidden text-slate-400 hover:text-white text-lg">✕</button>
+            <button 
+              onClick={() => setIsOpen(false)} 
+              className="p-2 text-slate-400 hover:text-white bg-white/5 border border-white/10 rounded-xl transition-all"
+            >
+              ✕
+            </button>
           </div>
 
-          {/* User Info Box in Sidebar */}
+          {/* User Info Box */}
           <div className="bg-white/[0.03] border border-white/10 rounded-2xl p-4 flex items-center gap-3 shadow-inner">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center font-black text-white text-sm uppercase">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center font-black text-white text-sm uppercase shadow-md">
               {userName.substring(0, 2)}
             </div>
             <div className="overflow-hidden">
@@ -85,8 +92,8 @@ export default function Sidebar() {
             </div>
           </div>
 
-          {/* Navigation Links */}
-          <nav className="space-y-1">
+          {/* Navigation */}
+          <nav className="space-y-1.5">
             {navItems.map((item) => {
               const active = pathname === item.href;
               return (
@@ -110,17 +117,19 @@ export default function Sidebar() {
           </nav>
         </div>
 
-        {/* Logout Button */}
-        <button
-          onClick={async () => {
-            await supabase.auth.signOut();
-            localStorage.clear();
-            router.push("/login");
-          }}
-          className="w-full py-3 px-4 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-bold rounded-2xl transition-all flex items-center justify-center gap-2"
-        >
-          <span>🚪</span> Abmelden
-        </button>
+        {/* Abmelden-Button (jetzt garantiert sichtbar am unteren Rand) */}
+        <div className="pt-4 border-t border-white/10">
+          <button
+            onClick={async () => {
+              await supabase.auth.signOut();
+              localStorage.clear();
+              router.push("/login");
+            }}
+            className="w-full py-3 px-4 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-bold rounded-2xl transition-all flex items-center justify-center gap-2 shadow-lg"
+          >
+            <span>🚪</span> Abmelden
+          </button>
+        </div>
       </aside>
     </>
   );
