@@ -42,7 +42,7 @@ export default function Sidebar() {
 
   return (
     <>
-      {/* Burger-Menü-Button (Deutlich getrennt vom Logo links platziert) */}
+      {/* Burger-Menü-Button */}
       <button
         onClick={() => setIsOpen(true)}
         aria-label="Menü öffnen"
@@ -60,11 +60,11 @@ export default function Sidebar() {
       )}
 
       {/* Sidebar Drawer */}
-      <aside className={`fixed inset-y-0 left-0 z-50 w-72 bg-slate-950 border-r border-white/10 flex flex-col justify-between shadow-2xl transition-transform duration-300 ease-in-out ${
+      <aside className={`fixed inset-y-0 left-0 z-50 w-72 bg-slate-950 border-r border-white/10 flex flex-col shadow-2xl transition-transform duration-300 ease-in-out ${
         isOpen ? "translate-x-0" : "-translate-x-full"
       }`}>
         
-        {/* Oberer Bereich (Scrollbar falls Inhalt lang ist) */}
+        {/* Inhalt & Navigation */}
         <div className="p-6 space-y-6 overflow-y-auto flex-1">
           {/* Header mit Logo und Schließen-Button */}
           <div className="flex items-center justify-between">
@@ -94,43 +94,45 @@ export default function Sidebar() {
             </div>
           </div>
 
-          {/* Navigation Links */}
-          <nav className="space-y-1.5">
-            {navItems.map((item) => {
-              const active = pathname === item.href;
-              return (
-                <button
-                  key={item.href}
-                  onClick={() => {
-                    router.push(item.href);
-                    setIsOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-xs font-bold transition-all ${
-                    active 
-                      ? "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shadow-[0_0_15px_rgba(34,211,238,0.15)]" 
-                      : "text-slate-400 hover:text-white hover:bg-white/5"
-                  }`}
-                >
-                  <span className="text-base">{item.icon}</span>
-                  {item.label}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
+          {/* Navigation Links & Abmelden direkt darunter mit Abstand */}
+          <nav className="space-y-1.5 flex flex-col justify-between">
+            <div className="space-y-1.5">
+              {navItems.map((item) => {
+                const active = pathname === item.href;
+                return (
+                  <button
+                    key={item.href}
+                    onClick={() => {
+                      router.push(item.href);
+                      setIsOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-xs font-bold transition-all ${
+                      active 
+                        ? "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shadow-[0_0_15px_rgba(34,211,238,0.15)]" 
+                        : "text-slate-400 hover:text-white hover:bg-white/5"
+                    }`}
+                  >
+                    <span className="text-base">{item.icon}</span>
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
 
-        {/* Unterer Bereich: Abmelden-Button (Fest verankert, scrollt niemals weg) */}
-        <div className="p-6 border-t border-white/10 bg-slate-950/80">
-          <button
-            onClick={async () => {
-              await supabase.auth.signOut();
-              localStorage.clear();
-              router.push("/login");
-            }}
-            className="w-full py-3 px-4 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-bold rounded-2xl transition-all flex items-center justify-center gap-2 shadow-lg"
-          >
-            <span>🚪</span> Abmelden
-          </button>
+            {/* Abmelden-Button direkt unter dem Support-Button mit etwas Abstand */}
+            <div className="pt-6 mt-6 border-t border-white/10">
+              <button
+                onClick={async () => {
+                  await supabase.auth.signOut();
+                  localStorage.clear();
+                  router.push("/login");
+                }}
+                className="w-full py-3 px-4 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-bold rounded-2xl transition-all flex items-center justify-center gap-2 shadow-lg"
+              >
+                <span>🚪</span> Abmelden
+              </button>
+            </div>
+          </nav>
         </div>
 
       </aside>
