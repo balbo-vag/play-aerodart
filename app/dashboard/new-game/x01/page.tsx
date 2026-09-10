@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import BottomNav from "@/components/BottomNav";
 
@@ -25,7 +25,7 @@ export default function X01GamePage() {
   // Modus: First to / Best of
   const [matchModeType, setMatchModeType] = useState<"legs" | "sets">("legs");
   const [matchSubType, setMatchSubType] = useState<"firstTo" | "bestOf">("firstTo");
-  const [targetValue, setTargetValue] = useState<number>(3); // z.B. First to 3 Legs
+  const [targetValue, setTargetValue] = useState<number>(3);
 
   const [players, setPlayers] = useState<Player[]>([
     { id: "1", name: "Du", isBot: false, score: 501, legsWon: 0, setsWon: 0 },
@@ -53,7 +53,6 @@ export default function X01GamePage() {
   } | null>(null);
 
   const startTimeRef = useRef<number>(0);
-  import React, { useRef } from "react"; // Sicherstellen dass useRef da ist
 
   // Lokalen Spieler hinzufügen
   const addLocalPlayer = () => {
@@ -98,7 +97,7 @@ export default function X01GamePage() {
     setShow180Animation(true);
     setTimeout(() => {
       setShow180Animation(false);
-    }, 3500); // Animation blendet sich nach 3.5 Sekunden aus
+    }, 3500);
   };
 
   const isValidCheckout = (remainingAfterThrow: number, dartValue: number, isDoubleSegment: boolean, isBullseye: boolean): boolean => {
@@ -109,7 +108,6 @@ export default function X01GamePage() {
     return false;
   };
 
-  // Lokaler Spieler wirft Dart
   const handleLocalDartThrow = (points: number, isDouble: boolean = false, isBull: boolean = false) => {
     if (step !== "playing") return;
     const currentPlayer = players[activePlayerIndex];
@@ -137,7 +135,6 @@ export default function X01GamePage() {
     }
 
     if (newRound.length === 3) {
-      // Prüfen ob gesamte Aufnahme 180 war
       const roundSum = newRound.reduce((a, b) => a + b, 0);
       if (roundSum === 180) {
         trigger180Effect(currentPlayer.name);
@@ -173,7 +170,6 @@ export default function X01GamePage() {
     finishPlayerTurn(tempScore, [totalScore]);
   };
 
-  // Prüft, ob ein Leg oder Set gewonnen wurde
   const checkLegWin = (winningPlayer: Player, newScore: number, dartsThrown: number[]) => {
     winningPlayer.score = newScore;
     const totalRoundScore = dartsThrown.reduce((a, b) => a + b, 0);
@@ -190,8 +186,6 @@ export default function X01GamePage() {
 
     winningPlayer.legsWon += 1;
 
-    // Zielwert Ermittlung (z.B. First to 3 Legs)
-    // Best of 3 bedeutet man braucht 2 Legs, First to 3 bedeutet man braucht 3 Legs.
     const neededLegs = matchSubType === "firstTo" ? targetValue : Math.ceil(targetValue / 2);
     const neededSets = matchSubType === "firstTo" ? targetValue : Math.ceil(targetValue / 2);
 
@@ -201,11 +195,9 @@ export default function X01GamePage() {
         matchWon = true;
       }
     } else {
-      // Sets Logik
-      if (winningPlayer.legsWon >= 3) { // 3 Legs = 1 Set (Standard)
+      if (winningPlayer.legsWon >= 3) {
         winningPlayer.setsWon += 1;
         winningPlayer.legsWon = 0;
-        // Gegner-Legs zurücksetzen
         players.forEach(p => p.legsWon = 0);
         if (winningPlayer.setsWon >= neededSets) {
           matchWon = true;
@@ -216,7 +208,6 @@ export default function X01GamePage() {
     if (matchWon) {
       finalizeMatch(winningPlayer.name);
     } else {
-      // Nächstes Leg vorbereiten (Scores resetten)
       const baseScore = startScoreOption === "custom" ? parseInt(customScoreInput) || 501 : parseInt(startScoreOption);
       players.forEach(p => p.score = baseScore);
       setPlayers([...players]);
@@ -249,7 +240,6 @@ export default function X01GamePage() {
     }
   };
 
-  // --- BOT LIVE WURF ---
   const executeBotLiveTurn = (bot: Player, botIndex: number) => {
     if (step !== "playing") return;
 
@@ -321,7 +311,6 @@ export default function X01GamePage() {
     setTimeout(throwNextBotDart, 600);
   };
 
-  // --- MATCH ABSCHLIESSEN & SPEICHERN ---
   const finalizeMatch = (winnerName: string) => {
     const durationMin = Math.max(1, Math.round((Date.now() - startTimeRef.current) / 60000));
     
@@ -334,7 +323,6 @@ export default function X01GamePage() {
 
     setStep("summary");
 
-    // In Benutzerstatistik im LocalStorage speichern
     try {
       const existingStatsRaw = localStorage.getItem("aerodart_user_stats");
       let stats = existingStatsRaw ? JSON.parse(existingStatsRaw) : { totalMatches: 0, totalWins: 0, history: [] };
@@ -360,7 +348,6 @@ export default function X01GamePage() {
   return (
     <div className="min-h-screen bg-[#0a0708] text-slate-100 font-sans pb-28 relative overflow-hidden">
       
-      {/* ================= 180er ANIMATION OVERLAY ================= */}
       {show180Animation && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md animate-fade-in">
           <div className="text-center space-y-4 p-8 border-4 border-rose-500 rounded-3xl bg-gradient-to-br from-rose-950 via-[#120a0e] to-black shadow-[0_0_100px_rgba(244,63,94,0.6)] animate-bounce">
@@ -377,7 +364,6 @@ export default function X01GamePage() {
         </div>
       )}
 
-      {/* HEADER */}
       <header className="px-6 py-4 flex items-center justify-between border-b border-rose-950/40 bg-[#0a0708]/85 sticky top-0 z-40 backdrop-blur-md">
         <div className="flex items-center cursor-pointer py-1" onClick={() => router.push("/dashboard")}>
           <img src="/logo.png" alt="AeroDart Logo" className="h-10 md:h-12 w-auto object-contain" />
@@ -392,14 +378,12 @@ export default function X01GamePage() {
 
       <main className="max-w-4xl mx-auto px-4 md:px-8 py-8 space-y-6">
         {step === "setup" ? (
-          /* ================= SETUP ================= */
           <div className="bg-[#120a0e] border border-rose-950/80 rounded-2xl p-6 md:p-8 space-y-6 shadow-xl">
             <div>
               <h1 className="text-2xl font-black uppercase text-white tracking-wider">X01 – Professionelles Setup</h1>
               <p className="text-xs text-slate-400 mt-1">Konfiguriere Startscore, Spielmodus (Legs/Sets) und Teilnehmer.</p>
             </div>
 
-            {/* Startpunkte */}
             <div className="space-y-2">
               <label className="text-xs font-bold uppercase text-slate-400 tracking-wider">Startpunkte</label>
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
@@ -441,7 +425,6 @@ export default function X01GamePage() {
               )}
             </div>
 
-            {/* Spielmodus (First to / Best of Legs oder Sets) */}
             <div className="space-y-3 pt-2 border-t border-rose-950/60">
               <label className="text-xs font-bold uppercase text-slate-400 tracking-wider">Match-Modus & Distanz</label>
               <div className="grid grid-cols-2 gap-3">
@@ -476,7 +459,6 @@ export default function X01GamePage() {
                 </div>
               </div>
 
-              {/* Zielwert Auswahl */}
               <div className="flex items-center gap-3 bg-slate-900 border border-slate-800 px-4 py-3 rounded-xl">
                 <span className="text-xs font-bold text-slate-400 uppercase">Ziel-Anzahl ({targetValue}):</span>
                 <div className="flex gap-2 flex-wrap">
@@ -495,7 +477,6 @@ export default function X01GamePage() {
               </div>
             </div>
 
-            {/* Out Modus */}
             <div className="space-y-2 pt-2 border-t border-rose-950/60">
               <label className="text-xs font-bold uppercase text-slate-400 tracking-wider">Checkout Modus</label>
               <div className="grid grid-cols-3 gap-2">
@@ -519,7 +500,6 @@ export default function X01GamePage() {
               </div>
             </div>
 
-            {/* Teilnehmer */}
             <div className="space-y-3 pt-2 border-t border-rose-950/60">
               <label className="text-xs font-bold uppercase text-slate-400 tracking-wider">Teilnehmer ({players.length})</label>
               <div className="space-y-2">
@@ -542,7 +522,6 @@ export default function X01GamePage() {
                 ))}
               </div>
 
-              {/* Hinzufügen */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                 <div className="flex gap-2">
                   <input
@@ -589,9 +568,7 @@ export default function X01GamePage() {
             </button>
           </div>
         ) : step === "playing" ? (
-          /* ================= LIVE SPIEL ================= */
           <div className="space-y-6">
-            {/* Scoreboard */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {players.map((p, idx) => (
                 <div
@@ -619,7 +596,6 @@ export default function X01GamePage() {
               ))}
             </div>
 
-            {/* Lokale Eingabe */}
             {!players[activePlayerIndex].isBot ? (
               <div className="bg-[#120a0e] border border-rose-950/80 rounded-2xl p-6 space-y-4 shadow-xl text-center">
                 <div className="flex justify-between items-center">
@@ -687,7 +663,6 @@ export default function X01GamePage() {
               </div>
             )}
 
-            {/* Verlauf */}
             <div className="bg-[#120a0e] border border-rose-950/80 rounded-2xl p-5 space-y-2 shadow-xl">
               <h3 className="text-xs font-bold uppercase text-slate-400 tracking-wider">Spielverlauf</h3>
               <div className="max-h-44 overflow-y-auto space-y-1.5 font-mono text-xs pr-1">
@@ -700,7 +675,6 @@ export default function X01GamePage() {
             </div>
           </div>
         ) : (
-          /* ================= AUSFÜHRLICHE STATISTIK / SUMMARY ================= */
           <div className="bg-[#120a0e] border border-emerald-950/80 rounded-2xl p-6 md:p-8 space-y-6 shadow-2xl text-center">
             <div className="space-y-2">
               <span className="text-4xl">🏆</span>
