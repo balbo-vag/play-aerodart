@@ -43,6 +43,25 @@ export default function X01MatchPage() {
     }
   }, [matchId]);
 
+  const saveMatchComplete = (winningPlayer: string) => {
+    setWinner(winningPlayer);
+    const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
+    const updated = history.map((m: any) => {
+      if (m.matchId === matchId) {
+        return {
+          ...m,
+          status: "completed",
+          winner: winningPlayer,
+          totalDartsMatch,
+          totalPointsMatch,
+          statsHigh,
+        };
+      }
+      return m;
+    });
+    localStorage.setItem("aerodart_match_history", JSON.stringify(updated));
+  };
+
   const getCheckoutWay = (score: number) => {
     if (score > 170 || score === 1) return null;
     const checkouts: { [key: number]: string } = {
@@ -103,12 +122,11 @@ export default function X01MatchPage() {
     if (newScore < 0 || newScore === 1) valid = false;
 
     let updatedScores = { ...scores };
-    let matchWon = false;
+    let legWon = false;
 
     if (newScore === 0 && valid) {
       updatedScores[currentPlayer] = 0;
-      setWinner(currentPlayer);
-      matchWon = true;
+      legWon = true;
     } else if (valid) {
       updatedScores[currentPlayer] = newScore;
     }
@@ -135,13 +153,18 @@ export default function X01MatchPage() {
     setCurrentTurnDarts([0, 0, 0]);
     setCurrentDartIndex(0);
 
-    if (!matchWon) {
-      const nextIndex = (activePlayerIndex + 1) % matchData.players.length;
-      setActivePlayerIndex(nextIndex);
-
-      if (matchData.players[nextIndex].includes("Bot")) {
-        setTimeout(() => simulateBot(nextIndex, updatedScores[matchData.players[nextIndex]]), 800);
+    if (legWon) {
+      if (!matchData.manualFinish) {
+        saveMatchComplete(currentPlayer);
+        return;
       }
+    }
+
+    const nextIndex = (activePlayerIndex + 1) % matchData.players.length;
+    setActivePlayerIndex(nextIndex);
+
+    if (matchData.players[nextIndex].includes("Bot")) {
+      setTimeout(() => simulateBot(nextIndex, updatedScores[matchData.players[nextIndex]]), 800);
     }
   };
 
@@ -156,12 +179,11 @@ export default function X01MatchPage() {
     const newScore = botScore - points;
     
     let updatedScores = { ...scores };
-    let matchWon = false;
+    let legWon = false;
 
     if (newScore === 0) {
       updatedScores[botName] = 0;
-      setWinner(botName);
-      matchWon = true;
+      legWon = true;
     } else if (newScore > 1) {
       updatedScores[botName] = newScore;
     }
@@ -170,9 +192,12 @@ export default function X01MatchPage() {
     setTotalDartsMatch(prev => ({ ...prev, [botName]: prev[botName] + 3 }));
     setTotalPointsMatch(prev => ({ ...prev, [botName]: prev[botName] + points }));
 
-    if (!matchWon) {
-      setActivePlayerIndex((prev) => (prev + 1) % matchData.players.length);
+    if (legWon && !matchData.manualFinish) {
+      saveMatchComplete(botName);
+      return;
     }
+
+    setActivePlayerIndex((prev) => (prev + 1) % matchData.players.length);
   };
 
   const getLegAvg = (player: string) => {
@@ -197,7 +222,6 @@ export default function X01MatchPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950/40 to-slate-900 text-slate-100 font-sans pb-32">
-      {/* Glassmorphism Header */}
       <header className="px-6 py-4 flex items-center justify-between border-b border-white/10 bg-slate-950/60 sticky top-0 z-40 backdrop-blur-xl">
         <div className="flex items-center cursor-pointer py-1" onClick={() => router.push("/dashboard")}>
           <img src="/logo.png" alt="AeroDart Logo" className="h-10 md:h-12 w-auto object-contain drop-shadow-[0_0_10px_rgba(168,85,247,0.4)]" />
@@ -209,11 +233,10 @@ export default function X01MatchPage() {
 
       <main className="max-w-6xl mx-auto px-4 py-6 space-y-6">
         
-        {/* Status Top-Banner mit Glass Glow */}
         <div className="bg-white/[0.04] backdrop-blur-xl border border-white/10 rounded-3xl p-5 flex flex-col md:flex-row items-center justify-between gap-4 shadow-2xl">
           <div>
             <div className="flex items-center gap-2">
-              <span className="bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 text-[10px] font-mono font-bold px-3 py-1 rounded-full uppercase tracking-wider shadow-inner">
+              <span className="bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 text-[10px] font-mono font-bold px-3 py-1 rounded-full uppercase tracking-wider">
                 X01 ({matchData.startScore}) • {matchData.checkoutMode}
               </span>
               <span className="text-xs font-mono text-slate-400">Lobby: {matchId.substring(0, 6)}</span>
@@ -223,14 +246,25 @@ export default function X01MatchPage() {
             </h2>
           </div>
 
-          {checkoutText && (
-            <div className="bg-amber-500/10 border border-amber-500/30 px-6 py-3 rounded-2xl text-center backdrop-blur-md shadow-lg">
-              <p className="text-[10px] font-mono uppercase text-amber-400 font-bold">Checkout Empfehlung</p>
-              <p className="text-base font-black font-mono text-amber-300 tracking-wider drop-shadow">
-                {checkoutText}
-              </p>
-            </div>
-          )}
+          <div className="flex items-center gap-3">
+            {checkoutText && (
+              <div className="bg-amber-500/10 border border-amber-500/30 px-5 py-2.5 rounded-2xl text-center backdrop-blur-md">
+                <p className="text-[9px] font-mono uppercase text-amber-400 font-bold">Checkout</p>
+                <p className="text-sm font-black font-mono text-amber-300 tracking-wider">
+                  {checkoutText}
+                </p>
+              </div>
+            )}
+
+            {matchData.manualFinish && !winner && (
+              <button
+                onClick={() => saveMatchComplete(currentPlayer)}
+                className="bg-emerald-500/20 border border-emerald-500/50 hover:bg-emerald-500/30 text-emerald-300 font-mono font-bold text-xs px-4 py-3 rounded-2xl transition-all shadow-lg"
+              >
+                🏁 Match beenden ({currentPlayer})
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Spieler Karten mit riesigen Scores */}
@@ -257,7 +291,6 @@ export default function X01MatchPage() {
                   </div>
                 </div>
 
-                {/* Riesiger Score */}
                 <div className="my-6 text-center">
                   <span className="text-7xl font-black font-mono tracking-tighter text-white drop-shadow-[0_0_25px_rgba(255,255,255,0.15)]">
                     {scores[player] !== undefined ? scores[player] : matchData.startScore}
@@ -278,10 +311,9 @@ export default function X01MatchPage() {
           })}
         </div>
 
-        {/* Modernes Keypad mit Glass-Look */}
+        {/* Keypad */}
         {!winner && !currentPlayer.includes("Bot") ? (
           <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/10 rounded-3xl p-6 max-w-lg mx-auto space-y-6 shadow-2xl">
-            
             <div className="space-y-2 text-center">
               <p className="text-xs text-cyan-300 uppercase font-mono font-bold tracking-wider">Aktueller Wurf</p>
               <div className="grid grid-cols-3 gap-3">
@@ -333,7 +365,6 @@ export default function X01MatchPage() {
                 </button>
               ))}
             </div>
-
           </div>
         ) : currentPlayer.includes("Bot") && !winner ? (
           <div className="bg-white/[0.04] backdrop-blur-xl border border-white/10 rounded-3xl p-8 text-center space-y-3 max-w-md mx-auto shadow-2xl">
