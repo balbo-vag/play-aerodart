@@ -42,16 +42,16 @@ export default function Sidebar() {
 
   return (
     <>
-      {/* Burger Button - Immer erreichbar oben links */}
+      {/* Burger-Menü-Button (Deutlich getrennt vom Logo links platziert) */}
       <button
         onClick={() => setIsOpen(true)}
-        className="fixed top-3 left-3 z-50 p-2.5 bg-slate-900/90 border border-white/10 backdrop-blur-md rounded-2xl text-white shadow-xl hover:bg-slate-800 transition-all flex items-center justify-center"
         aria-label="Menü öffnen"
+        className="fixed top-3.5 left-3 z-40 p-2 bg-slate-900/80 border border-white/10 backdrop-blur-md rounded-xl text-white shadow-lg hover:bg-slate-800 transition-all flex items-center justify-center"
       >
-        <span className="text-lg">☰</span>
+        <span className="text-base">☰</span>
       </button>
 
-      {/* Dunkler Hintergrund-Overlay wenn Sidebar offen ist */}
+      {/* Backdrop */}
       {isOpen && (
         <div 
           onClick={() => setIsOpen(false)} 
@@ -59,14 +59,16 @@ export default function Sidebar() {
         />
       )}
 
-      {/* Einklappbare Sidebar (Drawer) */}
-      <aside className={`fixed inset-y-0 left-0 z-50 w-72 bg-slate-950 border-r border-white/10 p-6 flex flex-col justify-between shadow-2xl transition-transform duration-300 ease-in-out ${
+      {/* Sidebar Drawer */}
+      <aside className={`fixed inset-y-0 left-0 z-50 w-72 bg-slate-950 border-r border-white/10 flex flex-col justify-between shadow-2xl transition-transform duration-300 ease-in-out ${
         isOpen ? "translate-x-0" : "-translate-x-full"
       }`}>
-        <div className="space-y-6 overflow-y-auto max-h-[calc(100vh-100px)] pr-1">
-          {/* Header mit Logo und Schließen-Kreuz */}
-          <div className="flex items-center justify-between pt-1">
-            <img src="/logo.png" alt="AeroDart" className="h-8 w-auto object-contain" />
+        
+        {/* Oberer Bereich (Scrollbar falls Inhalt lang ist) */}
+        <div className="p-6 space-y-6 overflow-y-auto flex-1">
+          {/* Header mit Logo und Schließen-Button */}
+          <div className="flex items-center justify-between">
+            <img src="/logo.png" alt="AeroDart" className="h-7 w-auto object-contain" />
             <button 
               onClick={() => setIsOpen(false)} 
               className="p-2 text-slate-400 hover:text-white bg-white/5 border border-white/10 rounded-xl transition-all"
@@ -92,7 +94,7 @@ export default function Sidebar() {
             </div>
           </div>
 
-          {/* Navigation */}
+          {/* Navigation Links */}
           <nav className="space-y-1.5">
             {navItems.map((item) => {
               const active = pathname === item.href;
@@ -117,8 +119,8 @@ export default function Sidebar() {
           </nav>
         </div>
 
-        {/* Abmelden-Button (jetzt garantiert sichtbar am unteren Rand) */}
-        <div className="pt-4 border-t border-white/10">
+        {/* Unterer Bereich: Abmelden-Button (Fest verankert, scrollt niemals weg) */}
+        <div className="p-6 border-t border-white/10 bg-slate-950/80">
           <button
             onClick={async () => {
               await supabase.auth.signOut();
@@ -130,6 +132,7 @@ export default function Sidebar() {
             <span>🚪</span> Abmelden
           </button>
         </div>
+
       </aside>
     </>
   );
