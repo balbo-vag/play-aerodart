@@ -148,7 +148,29 @@ export default function X01GamePage() {
     if (score === 153) return ["T20", "T19", "D18"];
     if (score === 152) return ["T20", "T20", "D16"];
     if (score === 151) return ["T20", "T17", "D20"];
-    if (score === 150) return ["T50", "T20", "D20"] || ["T20", "T18", "D18"];
+    if (score === 150) return ["T20", "T18", "D18"];
+
+    // Standard-Checkouts für gängige Bereiche (vereinfacht & treffsicher für 2-Dart/3-Dart)
+    if (score <= 40 && score % 2 === 0) {
+      return [`D${score / 2}`, "-", "-"];
+    }
+    if (score === 50) return ["Bull", "-", "-"];
+    if (score <= 60 && score % 2 === 0) {
+      return [`S${score / 2}`, `D${score / 4}`, "-"];
+    }
+
+    if (score === 32) return ["D16", "-", "-"];
+    if (score === 36) return ["D18", "-", "-"];
+    if (score === 40) return ["D20", "-", "-"];
+
+    let first = score > 60 ? "T20" : `S${Math.min(score - 40, 20)}`;
+    let remainderAfterFirst = score - (first.startsWith("T") ? 60 : first.startsWith("S") ? parseInt(first.substring(1)) : 20);
+    if (remainderAfterFirst <= 40 && remainderAfterFirst % 2 === 0) {
+      return [first, `D${remainderAfterFirst / 2}`, "-", "-"]; // Korrigiert auf 3 Elemente
+    }
+
+    return ["-", "-", "-"];
+  };
 
     // Standard-Checkouts für gängige Bereiche (vereinfacht & treffsicher für 2-Dart/3-Dart)
     if (score <= 40 && score % 2 === 0) {
