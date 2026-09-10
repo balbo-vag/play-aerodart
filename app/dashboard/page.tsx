@@ -7,14 +7,15 @@ import Sidebar from "@/components/Sidebar";
 
 export default function DashboardPage() {
   const router = useRouter();
-  const [userName, setUserName] = useState<string>("Darter");
+  const [userName, setUserName] = useState<string>("tim");
   const [userStats, setUserStats] = useState({ avg: "0.00", matches: 0, s180: 0 });
 
   useEffect(() => {
-    const savedProfile = localStorage.getItem("aerodart_profile");
-    if (savedProfile) {
+    // Echten Usernamen laden
+    const localAuth = localStorage.getItem("aerodart_profile") || localStorage.getItem("aerodart_user");
+    if (localAuth) {
       try {
-        const p = JSON.parse(savedProfile);
+        const p = JSON.parse(localAuth);
         if (p.name) setUserName(p.name);
       } catch (e) {}
     }
@@ -63,8 +64,8 @@ export default function DashboardPage() {
 
         <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/10 rounded-3xl p-6 sm:p-8 shadow-2xl flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-4 w-full md:w-auto">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-2xl font-black text-white shadow-lg">
-              {userName.substring(0, 2).toUpperCase()}
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-2xl font-black text-white shadow-lg uppercase">
+              {userName.substring(0, 2)}
             </div>
             <div>
               <h2 className="text-lg font-bold text-white">{userName}</h2>
