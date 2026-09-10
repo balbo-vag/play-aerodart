@@ -77,13 +77,19 @@ export default function Sidebar() {
             </button>
           </div>
 
-          {/* User Info Box */}
-          <div className="bg-white/[0.03] border border-white/10 rounded-2xl p-4 flex items-center gap-3 shadow-inner">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center font-black text-white text-sm uppercase shadow-md">
+          {/* User Info Box (Klickbar -> Führt zur Profilseite) */}
+          <div 
+            onClick={() => {
+              router.push("/dashboard/profile");
+              setIsOpen(false);
+            }}
+            className="bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 hover:border-cyan-500/40 rounded-2xl p-4 flex items-center gap-3 shadow-inner cursor-pointer transition-all group"
+          >
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center font-black text-white text-sm uppercase shadow-md group-hover:scale-105 transition-transform">
               {userName.substring(0, 2)}
             </div>
-            <div className="overflow-hidden">
-              <h4 className="text-xs font-bold text-white truncate">{userName}</h4>
+            <div className="overflow-hidden flex-1">
+              <h4 className="text-xs font-bold text-white truncate group-hover:text-cyan-300 transition-colors">{userName}</h4>
               <span className={`text-[9px] font-mono uppercase px-2 py-0.5 rounded-full inline-block border mt-0.5 ${
                 userRole === "Manager" 
                   ? "text-amber-300 bg-amber-500/10 border-amber-500/30 shadow-[0_0_10px_rgba(245,158,11,0.2)]" 
@@ -92,6 +98,7 @@ export default function Sidebar() {
                 {userRole}
               </span>
             </div>
+            <span className="text-slate-500 group-hover:text-cyan-400 text-xs font-mono transition-colors">→</span>
           </div>
 
           {/* Navigation Links & Abmelden direkt darunter mit Abstand */}
