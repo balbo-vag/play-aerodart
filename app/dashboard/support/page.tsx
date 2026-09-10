@@ -18,7 +18,6 @@ export default function SupportPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    // Echten User aus Profil/Session laden
     const localAuth = localStorage.getItem("aerodart_profile") || localStorage.getItem("aerodart_user");
     if (localAuth) {
       try {
@@ -42,30 +41,31 @@ export default function SupportPage() {
     setIsSending(true);
 
     try {
-      const response = await fetch("/api/support/ticket", {
+      // Wir nutzen Web3Forms (Kostenlos, kein npm install nötig, leitet direkt an deine E-Mail weiter)
+      const response = await fetch("https://api.web3forms.com/submit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: userName,
-          email: userEmail,
-          category,
-          subject,
-          message,
+          // Trage hier deinen kostenlosen Access-Key von https://web3forms.com ein (dauert 1 Minute zu erstellen)
+          access_key: "DEIN_WEB3FORMS_ACCESS_KEY_HIER_EINTRAGEN", 
+          subject: `[AeroDart Ticket - ${category}] ${subject}`,
+          from_name: userName,
+          replyto: userEmail,
+          message: `Kategorie: ${category}\nAbsender: ${userName} (${userEmail})\n\nNachricht:\n${message}`,
         }),
       });
 
-      // Falls die API-Route noch nicht angelegt ist, simulieren wir den Erfolg sauber für den Nutzer
-      if (!response.ok && response.status === 404) {
-        await new Promise((r) => setTimeout(r, 800));
-      } else if (!response.ok) {
-        throw new Error("Fehler beim Senden des Tickets.");
-      }
+      const result = await response.json();
 
-      setSuccessMsg("Dein Support-Ticket wurde erfolgreich abgesendet! Wir melden uns in Kürze per E-Mail.");
-      setSubject("");
-      setMessage("");
+      if (result.success) {
+        setSuccessMsg("Dein Support-Ticket wurde erfolgreich abgesendet! Wir melden uns in Kürze per E-Mail.");
+        setSubject("");
+        setMessage("");
+      } else {
+        setErrorMsg("Fehler beim Senden. Bitte versuche es später noch einmal.");
+      }
     } catch (err) {
-      setErrorMsg("Verbindung zum Server fehlgeschlagen. Bitte versuche es später noch einmal.");
+      setErrorMsg("Netzwerkfehler. Bitte überprüfe deine Verbindung.");
     } finally {
       setIsSending(false);
     }
@@ -93,7 +93,6 @@ export default function SupportPage() {
         <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/10 rounded-3xl p-6 sm:p-8 shadow-2xl">
           <form onSubmit={handleSendTicket} className="space-y-5">
             
-            {/* Absender Info (Read-Only) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <label className="text-[10px] font-mono text-slate-400">Dein Name</label>
@@ -115,7 +114,6 @@ export default function SupportPage() {
               </div>
             </div>
 
-            {/* Kategorie */}
             <div className="space-y-1">
               <label className="text-[10px] font-mono text-slate-400">Kategorie</label>
               <select
@@ -130,7 +128,6 @@ export default function SupportPage() {
               </select>
             </div>
 
-            {/* Betreff */}
             <div className="space-y-1">
               <label className="text-[10px] font-mono text-slate-400">Betreff</label>
               <input
@@ -142,7 +139,6 @@ export default function SupportPage() {
               />
             </div>
 
-            {/* Nachricht */}
             <div className="space-y-1">
               <label className="text-[10px] font-mono text-slate-400">Nachricht</label>
               <textarea
