@@ -74,6 +74,7 @@ export default function X01GamePage() {
   } | null>(null);
 
   const startTimeRef = useRef<number>(0);
+  const botTurnInProgressRef = useRef<boolean>(false);
 
   const addLocalPlayer = () => {
     if (!newPlayerName.trim()) return;
@@ -119,6 +120,7 @@ export default function X01GamePage() {
     setActivePlayerIndex(0);
     setCurrentRoundDarts([]);
     setSelectedMultiplier(1);
+    botTurnInProgressRef.current = false;
     startTimeRef.current = Date.now();
     setStep("playing");
     setMatchHistory([`🎯 X01 Match gestartet (${matchSubType === "firstTo" ? "First to" : "Best of"} ${targetValue} ${matchModeType}, ${outMode.toUpperCase()} OUT)`]);
@@ -130,10 +132,52 @@ export default function X01GamePage() {
     setTimeout(() => setShow180Animation(false), 3500);
   };
 
+  // --- CHECKOUT FINDER LOGIK ---
+  const getCheckoutRoute = (score: number): string[] => {
+    if (score < 2 || score > 170) return [];
+    if (score === 170) return ["T20", "T20", "Bull"];
+    if (score === 167) return ["T20", "T19", "Bull"];
+    if (score === 164) return ["T20", "T18", "Bull"];
+    if (score === 161) return ["T20", "T17", "Bull"];
+    if (score === 160) return ["T20", "T20", "D20"];
+    if (score === 158) return ["T20", "T20", "D19"];
+    if (score === 157) return ["T20", "T19", "D20"];
+    if (score === 156) return ["T20", "T20", "D18"];
+    if (score === 155) return ["T20", "T19", "D19"];
+    if (score === 154) return ["T20", "T18", "D20"];
+    if (score === 153) return ["T20", "T19", "D18"];
+    if (score === 152) return ["T20", "T20", "D16"];
+    if (score === 151) return ["T20", "T17", "D20"];
+    if (score === 150) return ["T50", "T20", "D20"] || ["T20", "T18", "D18"];
+
+    // Standard-Checkouts für gängige Bereiche (vereinfacht & treffsicher für 2-Dart/3-Dart)
+    if (score <= 40 && score % 2 === 0) {
+      return [`D${score / 2}`, "-", "-"];
+    }
+    if (score === 50) return ["Bull", "-", "-"];
+    if (score <= 60 && score % 2 === 0) {
+      return [`S${score / 2}`, `D${score / 4}`, "-"] // z.B. 40 = S20 D10 etc.
+    }
+
+    // Wenn Rest z.B. 32 ist
+    if (score === 32) return ["D16", "-", "-"];
+    if (score === 36) return ["D18", "-", "-"];
+    if (score === 40) return ["D20", "-", "-"];
+
+    // Fallback für einfache Reste mit Standard-Checkout (z.B. Rest 68 -> T20 D4)
+    let first = score > 60 ? "T20" : `S${Math.min(score - 40, 20)}`;
+    let remainderAfterFirst = score - (first.startsWith("T") ? 60 : first.startsWith("S") ? parseInt(first.substring(1)) : 20);
+    if (remainderAfterFirst <= 40 && remainderAfterFirst % 2 === 0) {
+      return [first, `D${remainderAfterFirst / 2}`, "-"];
+    }
+
+    return ["-", "-", "-"];
+  };
+
   const isValidCheckout = (remainingAfterThrow: number, isDoubleSegment: boolean, isBullseye: boolean): boolean => {
     if (remainingAfterThrow !== 0) return false;
     if (outMode === "single") return true;
-    if (outMode === "double") return isDoubleSegment || isBullseye; // Bullseye (50) ist im Double Out erlaubt
+    if (outMode === "double") return isDoubleSegment || isBullseye; 
     if (outMode === "master") return isDoubleSegment || isBullseye || selectedMultiplier === 3;
     return false;
   };
@@ -150,7 +194,6 @@ export default function X01GamePage() {
       }
     }
 
-    // Highscores prüfen (Auf Basis der gesamten Aufnahme)
     const roundSum = currentRoundDarts.reduce((acc, d) => acc + d.points, 0) + points;
     if (roundSum >= 180) {
       player.scores180 += 1;
@@ -166,16 +209,17 @@ export default function X01GamePage() {
 
   // --- KERN-LOGIK FÜR DIE DART-EINGABE ---
   const handleDartPadInput = (baseValue: number) => {
-    if (step !== "playing") return;
+    if (step !== "playing" || botTurnInProgressRef.current) return;
     const currentPlayer = players[activePlayerIndex];
+    if (currentPlayer.isBot) return;
 
     const isDouble = selectedMultiplier === 2;
     const isTriple = selectedMultiplier === 3;
-    const isBull = baseValue === 25; // 25 = Outer Bull (Single), 50 = Bullseye (Double)
+    const isBull = baseValue === 25;
 
     let actualPoints = baseValue * selectedMultiplier;
     if (baseValue === 25 && selectedMultiplier === 2) {
-      actualPoints = 50; // Bullseye
+      actualPoints = 50; 
     }
 
     let label = "";
@@ -183,7 +227,7 @@ export default function X01GamePage() {
       label = "0 (Miss)";
       actualPoints = 0;
     } else if (isBull) {
-      label = actualPoints === 50 ? "Bullseye (D-Bull)" : "Bull (S-Bull)";
+      label = actualPoints === 50 ? "Bull" : "S-Bull";
     } else if (isTriple) {
       label = `T${baseValue}`;
     } else if (isDouble) {
@@ -194,13 +238,12 @@ export default function X01GamePage() {
 
     const newDartsList = [...currentRoundDarts, { label, points: actualPoints, isDouble: isDouble || (baseValue === 25 && actualPoints === 50), isTriple, isBull }];
     setCurrentRoundDarts(newDartsList);
-    setSelectedMultiplier(1); // Nach jedem Wurf zurück auf Single
+    setSelectedMultiplier(1);
 
     const currentScore = currentPlayer.score;
     const tempScore = currentScore - actualPoints;
     const isCheckoutChance = currentScore <= 170;
 
-    // Überworfen-Prüfung
     const isDoubleSegment = isDouble || (baseValue === 25 && actualPoints === 50);
     if (tempScore < 0 || tempScore === 1 || (tempScore === 0 && !isValidCheckout(tempScore, isDoubleSegment, baseValue === 25 && actualPoints === 50))) {
       setMatchHistory(prev => [`❌ ${currentPlayer.name} hat sich überworfen mit ${label}! (Rest: ${currentScore})`, ...prev]);
@@ -209,14 +252,12 @@ export default function X01GamePage() {
       return;
     }
 
-    // Check Out / Leg gewonnen!
     if (tempScore === 0) {
       recordTurnStats(currentPlayer, actualPoints, newDartsList.length, isCheckoutChance, true);
       checkLegWin(currentPlayer, tempScore);
       return;
     }
 
-    // Wenn 3 Darts geworfen wurden und noch nicht ausgecheckt
     if (newDartsList.length === 3) {
       const roundSum = newDartsList.reduce((acc, d) => acc + d.points, 0);
       recordTurnStats(currentPlayer, roundSum, 3, isCheckoutChance, false);
@@ -282,7 +323,15 @@ export default function X01GamePage() {
       });
       setPlayers([...players]);
       setCurrentRoundDarts([]);
-      setActivePlayerIndex((activePlayerIndex + 1) % players.length);
+      botTurnInProgressRef.current = false;
+      
+      let nextIndex = (activePlayerIndex + 1) % players.length;
+      setActivePlayerIndex(nextIndex);
+
+      const nextPlayer = players[nextIndex];
+      if (nextPlayer.isBot) {
+        setTimeout(() => executeBotLiveTurn(nextPlayer, nextIndex), 800);
+      }
     }
   };
 
@@ -312,7 +361,8 @@ export default function X01GamePage() {
   };
 
   const executeBotLiveTurn = (bot: Player, botIndex: number) => {
-    if (step !== "playing") return;
+    if (step !== "playing" || botTurnInProgressRef.current) return;
+    botTurnInProgressRef.current = true;
 
     let avg = bot.botLevel || 50;
     let singleDartAvg = avg / 3;
@@ -321,7 +371,11 @@ export default function X01GamePage() {
     let dartStep = 0;
 
     const throwNextBotDart = () => {
-      if (step !== "playing") return;
+      if (step !== "playing") {
+        botTurnInProgressRef.current = false;
+        return;
+      }
+
       if (dartStep >= 3 || currentBotScore === 0) {
         setBotLiveThrowText("");
         let updatedPlayers = [...players];
@@ -336,14 +390,17 @@ export default function X01GamePage() {
         setMatchHistory(prev => [`🤖 ${bot.name} wirft ${botRoundPoints} Pkt. Rest: ${currentBotScore}`, ...prev]);
 
         if (currentBotScore === 0) {
+          botTurnInProgressRef.current = false;
           checkLegWin(bot, currentBotScore);
           return;
         }
 
+        botTurnInProgressRef.current = false;
         let nextIndex = (botIndex + 1) % players.length;
         setActivePlayerIndex(nextIndex);
+        
         if (players[nextIndex].isBot && step === "playing") {
-          setTimeout(() => executeBotLiveTurn(players[nextIndex], nextIndex), 1000);
+          setTimeout(() => executeBotLiveTurn(players[nextIndex], nextIndex), 800);
         }
         return;
       }
@@ -358,30 +415,33 @@ export default function X01GamePage() {
         setTimeout(() => {
           setBotLiveThrowText("");
           recordTurnStats(bot, 0, dartStep + 1, false, false);
+          botTurnInProgressRef.current = false;
+          
           let nextIndex = (botIndex + 1) % players.length;
           setActivePlayerIndex(nextIndex);
           if (players[nextIndex].isBot && step === "playing") {
-            setTimeout(() => executeBotLiveTurn(players[nextIndex], nextIndex), 1000);
+            setTimeout(() => executeBotLiveTurn(players[nextIndex], nextIndex), 800);
           }
-        }, 1200);
+        }, 1000);
         return;
       }
 
       currentBotScore = tempScore;
       botRoundPoints += randomVal;
-      setBotLiveThrowText(`🎯 ${bot.name} wirft Dart ${dartStep + 1}: ${randomVal} (Rest: ${currentBotScore})`);
+      setBotLiveThrowText(`🤖 ${bot.name} wirft Dart ${dartStep + 1}: ${randomVal} (Rest: ${currentBotScore})`);
 
       players[botIndex].score = currentBotScore;
       setPlayers([...players]);
 
       dartStep++;
-      setTimeout(throwNextBotDart, 900);
+      setTimeout(throwNextBotDart, 800);
     };
 
-    setTimeout(throwNextBotDart, 600);
+    setTimeout(throwNextBotDart, 500);
   };
 
   const finalizeMatch = (winnerName: string) => {
+    botTurnInProgressRef.current = false;
     const durationMin = Math.max(1, Math.round((Date.now() - startTimeRef.current) / 60000));
     
     const resultData = {
@@ -433,6 +493,12 @@ export default function X01GamePage() {
     if (p.checkoutAttempts === 0) return "0.0%";
     return `${Math.round((p.checkoutSuccesses / p.checkoutAttempts) * 100)}%`;
   };
+
+  useEffect(() => {
+    if (step === "playing" && players[activePlayerIndex].isBot && !botTurnInProgressRef.current) {
+      executeBotLiveTurn(players[activePlayerIndex], activePlayerIndex);
+    }
+  }, [step, activePlayerIndex]);
 
   return (
     <div className="min-h-screen bg-[#0a0708] text-slate-100 font-sans pb-28 relative overflow-hidden">
@@ -606,6 +672,9 @@ export default function X01GamePage() {
             <div className={`grid gap-4 ${players.length === 2 ? "grid-cols-1 md:grid-cols-2" : "grid-cols-2 sm:grid-cols-3"}`}>
               {players.map((p, idx) => {
                 const isActive = idx === activePlayerIndex;
+                const isCheckoutReady = isActive && p.score <= 170 && currentRoundDarts.length === 0;
+                const checkoutRoute = isCheckoutReady ? getCheckoutRoute(p.score) : [];
+
                 return (
                   <div
                     key={p.id}
@@ -634,7 +703,7 @@ export default function X01GamePage() {
                       </div>
                     </div>
 
-                    <div className="my-6 text-center">
+                    <div className="my-5 text-center">
                       <p className={`font-mono font-black tracking-tighter text-white ${players.length === 2 ? "text-7xl md:text-8xl" : "text-5xl"}`}>
                         {p.score}
                       </p>
@@ -643,6 +712,42 @@ export default function X01GamePage() {
                           Am Zug...
                         </span>
                       )}
+                    </div>
+
+                    {/* DREI KACHELN UNTER DEM PUNKTE KASTEN (Live Wurf oder Checkout-Weg in Gelb) */}
+                    <div className="grid grid-cols-3 gap-2 mb-4">
+                      {[0, 1, 2].map((dartIdx) => {
+                        let tileText = "-";
+                        let isYellowCheckout = false;
+
+                        if (isActive) {
+                          if (currentRoundDarts.length > dartIdx) {
+                            tileText = currentRoundDarts[dartIdx].label;
+                          } else if (isCheckoutReady && checkoutRoute[dartIdx]) {
+                            tileText = checkoutRoute[dartIdx];
+                            isYellowCheckout = true;
+                          }
+                        } else {
+                          // Falls nicht am Zug, leer oder Strich
+                          tileText = "-";
+                        }
+
+                        return (
+                          <div
+                            key={dartIdx}
+                            className={`bg-black/60 border rounded-xl py-2.5 text-center font-mono font-bold text-xs transition-all shadow-inner ${
+                              isYellowCheckout
+                                ? "border-amber-400/80 text-amber-300 bg-amber-950/20 animate-pulse"
+                                : tileText !== "-"
+                                ? "border-rose-500/50 text-white bg-rose-950/20"
+                                : "border-slate-800/80 text-slate-600"
+                            }`}
+                          >
+                            <span className="text-[9px] block text-slate-500 uppercase tracking-tighter">Dart {dartIdx + 1}</span>
+                            <span className="text-sm font-black">{tileText}</span>
+                          </div>
+                        );
+                      })}
                     </div>
 
                     <div className="bg-black/50 border border-slate-800/80 rounded-2xl p-3 grid grid-cols-4 gap-2 text-center font-mono">
@@ -673,15 +778,8 @@ export default function X01GamePage() {
               <div className="bg-[#120a0e] border border-rose-950/80 rounded-3xl p-6 space-y-5 shadow-xl">
                 <div className="flex justify-between items-center">
                   <p className="text-xs font-mono text-rose-400 font-bold uppercase">
-                    {players[activePlayerIndex].name} • Dart {currentRoundDarts.length + 1}/3
+                    {players[activePlayerIndex].name} • Dart {currentRoundDarts.length + 1}/3 einwerfen
                   </p>
-                  <div className="flex gap-2 text-xs font-mono">
-                    {currentRoundDarts.length > 0 && (
-                      <span className="text-slate-300">
-                        Aufnahme: <strong className="text-white">{currentRoundDarts.map(d => d.label).join(", ")}</strong>
-                      </span>
-                    )}
-                  </div>
                 </div>
 
                 {/* Multiplikator-Auswahl (Single, Double, Triple) */}
@@ -735,7 +833,6 @@ export default function X01GamePage() {
                   <button
                     onClick={() => {
                       if (currentRoundDarts.length > 0) {
-                        // Letzten Dart rückgängig machen
                         const last = currentRoundDarts[currentRoundDarts.length - 1];
                         setCurrentRoundDarts(currentRoundDarts.slice(0, -1));
                         players[activePlayerIndex].score += last.points;
