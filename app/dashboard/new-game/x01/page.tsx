@@ -212,21 +212,44 @@ export default function X01GamePage() {
 
     const newThrow: DartThrow = { multiplier, segment, points, label };
     const updatedDarts = [...currentRoundDarts, newThrow];
-    setCurrentRoundDarts(updatedDarts);
     setSelectedMultiplier(1);
 
     const activePlayer = players[activePlayerIndex];
-    const newScore = activePlayer.score - points;
+    
+    // Checkout-Versuch zählen, wenn der Spieler im Checkout-Bereich war
+    if (activePlayer.score <= 170) {
+      activePlayer.checkoutAttempts += 1;
+    }
 
-    if (newScore === 0) {
+    const tempScore = activePlayer.score - points;
+
+    if (tempScore === 0) {
+      // Prüfen ob Out-Bedingung erfüllt ist
       if (outMode === "double" && multiplier !== 2 && segment !== 25) {
-        handleBust("Bust (Kein Double Out)");
+        handleBust("Bust (Kein Double Out)", updatedDarts);
         return;
       }
+      // Sieg!
+      activePlayer.score = 0;
+      activePlayer.totalDartsThrown += updatedDarts.length;
+      activePlayer.totalScoreSum += updatedDarts.reduce((acc, d) => acc + d.points, 0);
+      activePlayer.checkoutSuccesses += 1;
+      setPlayers([...players]);
       handleLegWin(updatedDarts.length);
-    } else if (newScore < 0 || newScore === 1) {
-      handleBust("Bust (Überworfen)");
-    } else if (updatedDarts.length === 3) {
+      return;
+    } else if (tempScore < 0 || tempScore === 1) {
+      handleBust("Bust (Überworfen)", updatedDarts);
+      return;
+    }
+
+    // Wenn noch Darts übrig sind, Punktestand direkt anpassen und fortfahren
+    activePlayer.score = tempScore;
+    activePlayer.totalDartsThrown += 1;
+    activePlayer.totalScoreSum += points;
+    setPlayers([...players]);
+    setCurrentRoundDarts(updatedDarts);
+
+    if (updatedDarts.length === 3) {
       finishRound(updatedDarts);
     }
   };
@@ -237,14 +260,22 @@ export default function X01GamePage() {
     setCurrentRoundDarts(updatedDarts);
     setSelectedMultiplier(1);
 
+    const activePlayer = players[activePlayerIndex];
+    activePlayer.totalDartsThrown += 1;
+    setPlayers([...players]);
+
     if (updatedDarts.length === 3) {
       finishRound(updatedDarts);
     }
   };
 
-  const handleBust = (reason: string) => {
+  const handleBust = (reason: string, darts: DartThrow[]) => {
     const activePlayer = players[activePlayerIndex];
+    // Punkte für diese Aufnahme nicht abziehen (Bust setzt Stand vor der Aufnahme zurück oder lässt ihn unverändert)
+    // Wir müssen die bereits in dieser Runde abgezogenen Punkte ggf. nicht rückgängig machen, da wir sie bei tempScore erst ganz abziehen.
+    activePlayer.totalDartsThrown += darts.length;
     setMatchHistory([`${activePlayer.name}: ${reason}`, ...matchHistory]);
+    setPlayers([...players]);
     setCurrentRoundDarts([]);
     nextPlayer();
   };
@@ -252,10 +283,6 @@ export default function X01GamePage() {
   const finishRound = (darts: DartThrow[]) => {
     const activePlayer = players[activePlayerIndex];
     const totalPoints = darts.reduce((acc, d) => acc + d.points, 0);
-
-    activePlayer.score -= totalPoints;
-    activePlayer.totalDartsThrown += darts.length;
-    activePlayer.totalScoreSum += totalPoints;
 
     if (totalPoints >= 180) {
       activePlayer.scores180 += 1;
@@ -320,16 +347,26 @@ export default function X01GamePage() {
       const timer = setTimeout(() => {
         const bot = players[activePlayerIndex];
         const botPoints = bot.botLevel ? Math.floor(Math.random() * (bot.botLevel * 0.8) + 20) : 45;
-        bot.score = Math.max(0, bot.score - botPoints);
+        
+        const tempScore = bot.score - botPoints;
         bot.totalDartsThrown += 3;
         bot.totalScoreSum += botPoints;
 
-        setMatchHistory([`🤖 ${bot.name} wirft ${botPoints} Punkte.`, ...matchHistory]);
-        setPlayers([...players]);
-
-        if (bot.score === 0) {
+        if (tempScore === 0) {
+          bot.score = 0;
+          bot.checkoutAttempts += 1;
+          bot.checkoutSuccesses += 1;
+          setMatchHistory([`🤖 ${bot.name} wirft ${botPoints} Punkte und checkt aus!`, ...matchHistory]);
+          setPlayers([...players]);
           handleLegWin(3);
+        } else if (tempScore < 0 || tempScore === 1) {
+          setMatchHistory([`🤖 ${bot.name} wirft ${botPoints} Punkte (Bust).`, ...matchHistory]);
+          setPlayers([...players]);
+          nextPlayer();
         } else {
+          bot.score = tempScore;
+          setMatchHistory([`🤖 ${bot.name} wirft ${botPoints} Punkte.`, ...matchHistory]);
+          setPlayers([...players]);
           nextPlayer();
         }
       }, 1500);
