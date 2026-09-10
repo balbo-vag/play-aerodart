@@ -13,7 +13,7 @@ export default function DashboardPage() {
   const [userStats, setUserStats] = useState({ avg: "0.00", matches: 0, s180: 0 });
 
   useEffect(() => {
-    async function loadUserData() {
+    async function loadUserDataAndMatches() {
       const { data: { session } } = await supabase.auth.getSession();
 
       if (!session || !session.user) {
@@ -34,30 +34,40 @@ export default function DashboardPage() {
         setUserName(derivedName.charAt(0).toUpperCase() + derivedName.slice(1));
         setUserRole("Darter");
       }
+
+      // Matches direkt aus der Supabase-Datenbank laden (statt localStorage)
+      const { data: matchesFromDb, error } = await supabase
+        .from("matches")
+        .select("match_data")
+        .eq("user_id", user.id);
+
+      if (error) {
+        console.error("Fehler beim Laden der Matches:", error.message);
+        return;
+      }
+
+      const history = matchesFromDb ? matchesFromDb.map((m: any) => m.match_data) : [];
+      let matchesCount = 0, dSum = 0, pSum = 0, c180 = 0;
+
+      history.forEach((m: any) => {
+        if (m.status === "completed" && m.startScore === 501 && m.totalDartsMatch) {
+          matchesCount++;
+          Object.keys(m.totalDartsMatch).forEach((p) => {
+            dSum += m.totalDartsMatch[p] || 0;
+            pSum += m.totalPointsMatch[p] || 0;
+            if (m.statsHigh && m.statsHigh[p]) c180 += m.statsHigh[p].s180 || 0;
+          });
+        }
+      });
+
+      setUserStats({
+        avg: dSum > 0 ? ((pSum / dSum) * 3).toFixed(2) : "0.00",
+        matches: matchesCount,
+        s180: c180,
+      });
     }
 
-    loadUserData();
-
-    // Match-History für Statistiken auslesen
-    const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
-    let matchesCount = 0, dSum = 0, pSum = 0, c180 = 0;
-
-    history.forEach((m: any) => {
-      if (m.status === "completed" && m.startScore === 501 && m.totalDartsMatch) {
-        matchesCount++;
-        Object.keys(m.totalDartsMatch).forEach((p) => {
-          dSum += m.totalDartsMatch[p] || 0;
-          pSum += m.totalPointsMatch[p] || 0;
-          if (m.statsHigh && m.statsHigh[p]) c180 += m.statsHigh[p].s180 || 0;
-        });
-      }
-    });
-
-    setUserStats({
-      avg: dSum > 0 ? ((pSum / dSum) * 3).toFixed(2) : "0.00",
-      matches: matchesCount,
-      s180: c180,
-    });
+    loadUserDataAndMatches();
   }, [router]);
 
   return (
