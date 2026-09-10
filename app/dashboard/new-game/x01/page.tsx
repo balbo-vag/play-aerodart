@@ -53,36 +53,36 @@ export default function X01ConfigPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 font-sans pb-32">
-      <header className="px-6 py-4 flex items-center justify-between border-b border-slate-800 bg-slate-900/90 sticky top-0 z-40 backdrop-blur-md">
+    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950/40 to-slate-900 text-slate-100 font-sans pb-32">
+      <header className="px-6 py-4 flex items-center justify-between border-b border-white/10 bg-slate-950/60 sticky top-0 z-40 backdrop-blur-xl">
         <div className="flex items-center cursor-pointer" onClick={() => router.push("/dashboard")}>
-          <img src="/logo.png" alt="AeroDart Logo" className="h-10 w-auto object-contain" />
+          <img src="/logo.png" alt="AeroDart Logo" className="h-10 w-auto object-contain drop-shadow-[0_0_10px_rgba(168,85,247,0.4)]" />
         </div>
-        <button onClick={() => router.push("/dashboard/matches")} className="text-xs font-mono font-bold text-rose-400 bg-rose-500/10 border border-rose-500/20 px-3 py-2 rounded-xl">
+        <button onClick={() => router.push("/dashboard/matches")} className="text-xs font-mono font-bold text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 px-3.5 py-2 rounded-2xl hover:bg-cyan-500/20 transition-all shadow-lg">
           📜 Matches
         </button>
       </header>
 
       <main className="max-w-2xl mx-auto px-4 py-6 space-y-6">
-        <div className="bg-slate-800/90 border border-slate-700/80 rounded-3xl p-6 shadow-xl space-y-6">
+        <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/10 rounded-3xl p-6 shadow-2xl space-y-6">
           
           <div>
-            <h1 className="text-2xl font-black text-white">X01 Match Konfigurator</h1>
-            <p className="text-xs text-slate-400 mt-1">Stelle dein Leg individuell zusammen.</p>
+            <h1 className="text-2xl font-black text-white tracking-wide">X01 Match Konfigurator</h1>
+            <p className="text-xs text-slate-400 mt-1">Stelle dein Leg im modernen Glass-Style zusammen.</p>
           </div>
 
           {/* Start Score */}
           <div className="space-y-2">
-            <label className="text-xs font-mono uppercase text-slate-400 font-bold block">Start Score</label>
+            <label className="text-xs font-mono uppercase text-cyan-300 font-bold tracking-wider block">Start Score</label>
             <div className="grid grid-cols-4 gap-2">
               {[301, 501, 701, 1001].map((score) => (
                 <button
                   key={score}
                   onClick={() => setStartScore(score)}
-                  className={`py-3 rounded-2xl font-black text-sm transition-all border ${
+                  className={`py-3.5 rounded-2xl font-black text-sm transition-all border ${
                     startScore === score
-                      ? "bg-rose-600 border-rose-500 text-white shadow-lg shadow-rose-950/50"
-                      : "bg-slate-900/60 border-slate-700 text-slate-300 hover:bg-slate-700/50"
+                      ? "bg-gradient-to-r from-cyan-500 to-blue-600 border-cyan-400 text-white shadow-lg shadow-cyan-950/50 ring-2 ring-cyan-400/30"
+                      : "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10"
                   }`}
                 >
                   {score}
@@ -93,16 +93,16 @@ export default function X01ConfigPage() {
 
           {/* Checkout Mode */}
           <div className="space-y-2">
-            <label className="text-xs font-mono uppercase text-slate-400 font-bold block">Checkout Modus</label>
+            <label className="text-xs font-mono uppercase text-cyan-300 font-bold tracking-wider block">Checkout Modus</label>
             <div className="grid grid-cols-3 gap-2">
               {["Straight Out", "Double Out", "Master Out"].map((mode) => (
                 <button
                   key={mode}
                   onClick={() => setCheckoutMode(mode)}
-                  className={`py-3 rounded-2xl font-bold text-xs transition-all border ${
+                  className={`py-3.5 rounded-2xl font-bold text-xs transition-all border ${
                     checkoutMode === mode
-                      ? "bg-rose-600 border-rose-500 text-white shadow-lg shadow-rose-950/50"
-                      : "bg-slate-900/60 border-slate-700 text-slate-300 hover:bg-slate-700/50"
+                      ? "bg-gradient-to-r from-cyan-500 to-blue-600 border-cyan-400 text-white shadow-lg shadow-cyan-950/50 ring-2 ring-cyan-400/30"
+                      : "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10"
                   }`}
                 >
                   {mode}
@@ -112,8 +112,8 @@ export default function X01ConfigPage() {
           </div>
 
           {/* Spieler & Bots */}
-          <div className="space-y-3 pt-2 border-t border-slate-700/60">
-            <label className="text-xs font-mono uppercase text-slate-400 font-bold block">Spieler & Bots hinzufügen</label>
+          <div className="space-y-3 pt-2 border-t border-white/10">
+            <label className="text-xs font-mono uppercase text-cyan-300 font-bold tracking-wider block">Spieler & Bots hinzufügen</label>
             
             <div className="flex gap-2">
               <input
@@ -121,17 +121,17 @@ export default function X01ConfigPage() {
                 placeholder="Spielername eingeben..."
                 value={newPlayerName}
                 onChange={(e) => setNewPlayerName(e.target.value)}
-                className="flex-1 bg-slate-900/80 border border-slate-700 rounded-2xl px-4 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-rose-500"
+                className="flex-1 bg-black/40 border border-white/10 rounded-2xl px-4 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 transition-all"
               />
-              <button onClick={addPlayer} className="bg-slate-700 hover:bg-slate-600 text-white px-5 py-3 rounded-2xl font-bold text-xs transition-all">
+              <button onClick={addPlayer} className="bg-white/10 hover:bg-white/20 text-white px-5 py-3 rounded-2xl font-bold text-xs transition-all border border-white/10">
                 Hinzufügen
               </button>
             </div>
 
-            {/* Bot Add Panel (20 - 120 AVG) */}
-            <div className="bg-slate-900/50 p-4 rounded-2xl border border-slate-700/60 space-y-3">
+            {/* Bot Stärke */}
+            <div className="bg-black/30 p-4 rounded-2xl border border-white/10 space-y-3">
               <div className="flex justify-between items-center text-xs">
-                <span className="font-mono text-slate-300">Bot Stärke (AVG): <strong className="text-rose-400">{botDifficulty}</strong></span>
+                <span className="font-mono text-slate-300">Bot Stärke (AVG): <strong className="text-cyan-400">{botDifficulty}</strong></span>
                 <span className="text-[10px] text-slate-500 font-mono">20 - 120</span>
               </div>
               <input
@@ -141,9 +141,9 @@ export default function X01ConfigPage() {
                 step="1"
                 value={botDifficulty}
                 onChange={(e) => setBotDifficulty(Number(e.target.value))}
-                className="w-full accent-rose-500 cursor-pointer"
+                className="w-full accent-cyan-400 cursor-pointer"
               />
-              <button onClick={addBot} className="w-full py-2.5 bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/30 rounded-xl font-bold text-xs transition-all">
+              <button onClick={addBot} className="w-full py-3 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 rounded-xl font-bold text-xs transition-all shadow-md">
                 🤖 Bot hinzufügen ({botDifficulty} AVG)
               </button>
             </div>
@@ -151,7 +151,7 @@ export default function X01ConfigPage() {
             {/* Spielerliste */}
             <div className="space-y-2 pt-1">
               {players.map((player, index) => (
-                <div key={index} className="flex items-center justify-between bg-slate-900/80 border border-slate-700 px-4 py-3 rounded-2xl">
+                <div key={index} className="flex items-center justify-between bg-black/40 border border-white/10 px-4 py-3 rounded-2xl">
                   <span className="font-bold text-sm text-white">{player}</span>
                   {players.length > 1 && (
                     <button onClick={() => removePlayer(index)} className="text-rose-400 hover:text-rose-300 text-xs font-mono font-bold">
@@ -165,7 +165,7 @@ export default function X01ConfigPage() {
 
           <button
             onClick={startGame}
-            className="w-full py-4 bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 text-white font-black text-sm uppercase tracking-wider rounded-2xl shadow-xl transition-all"
+            className="w-full py-4 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-sm uppercase tracking-widest rounded-2xl shadow-xl shadow-cyan-950/50 transition-all"
           >
             Match starten 🎯
           </button>
