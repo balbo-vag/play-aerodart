@@ -4,28 +4,33 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import BottomNav from "@/components/BottomNav";
 
-export default function StatsPage() {
+export default function DashboardPage() {
   const router = useRouter();
-  const [statsData, setStatsData] = useState({
-    totalMatches: 0,
-    totalDarts: 0,
-    totalPoints: 0,
+  const [userName, setUserName] = useState<string>("Darter");
+  const [userStats, setUserStats] = useState({
+    avg: "0.00",
+    matches: 0,
     s180: 0,
-    s140: 0,
-    s100: 0,
   });
 
   useEffect(() => {
+    // Profilnamen laden (oder Standard)
+    const savedProfile = localStorage.getItem("aerodart_profile");
+    if (savedProfile) {
+      try {
+        const p = JSON.parse(savedProfile);
+        if (p.name) setUserName(p.name);
+      } catch (e) {}
+    }
+
+    // Statistiken für das Profil-Snippet berechnen
     const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
     let matchesCount = 0;
     let dSum = 0;
     let pSum = 0;
     let c180 = 0;
-    let c140 = 0;
-    let c100 = 0;
 
     history.forEach((m: any) => {
-      // Nur abgeschlossene X501 Matches zählen
       if (m.status === "completed" && m.startScore === 501 && m.totalDartsMatch) {
         matchesCount++;
         Object.keys(m.totalDartsMatch).forEach((p) => {
@@ -33,24 +38,18 @@ export default function StatsPage() {
           pSum += m.totalPointsMatch[p] || 0;
           if (m.statsHigh && m.statsHigh[p]) {
             c180 += m.statsHigh[p].s180 || 0;
-            c140 += m.statsHigh[p].s140 || 0;
-            c100 += m.statsHigh[p].s100 || 0;
           }
         });
       }
     });
 
-    setStatsData({
-      totalMatches: matchesCount,
-      totalDarts: dSum,
-      totalPoints: pSum,
+    const overallAvg = dSum > 0 ? ((pSum / dSum) * 3).toFixed(2) : "0.00";
+    setUserStats({
+      avg: overallAvg,
+      matches: matchesCount,
       s180: c180,
-      s140: c140,
-      s100: c100,
     });
   }, []);
-
-  const overallAvg = statsData.totalDarts > 0 ? ((statsData.totalPoints / statsData.totalDarts) * 3).toFixed(2) : "0.00";
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950/40 to-slate-900 text-slate-100 font-sans pb-32">
@@ -58,46 +57,70 @@ export default function StatsPage() {
         <div className="flex items-center cursor-pointer" onClick={() => router.push("/dashboard")}>
           <img src="/logo.png" alt="AeroDart Logo" className="h-10 w-auto object-contain drop-shadow-[0_0_10px_rgba(168,85,247,0.4)]" />
         </div>
-        <button onClick={() => router.push("/dashboard/new-game")} className="text-xs font-mono font-bold text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 px-3.5 py-2 rounded-2xl hover:bg-cyan-500/20 transition-all shadow-lg">
-          + Neues Spiel
+        <button onClick={() => router.push("/dashboard/matches")} className="text-xs font-mono font-bold text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 px-3.5 py-2 rounded-2xl hover:bg-cyan-500/20 transition-all shadow-lg">
+          📜 Matches
         </button>
       </header>
 
-      <main className="max-w-4xl mx-auto px-4 py-6 space-y-6">
-        <h1 className="text-2xl font-black text-white tracking-wide">Statistiken (X501)</h1>
+      <main className="max-w-4xl mx-auto px-4 py-8 space-y-8">
+        
+        {/* Großes Willkommen */}
+        <div className="space-y-2">
+          <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
+            Willkommen zurück, <span className="text-cyan-400 drop-shadow-[0_0_15px_rgba(34,211,238,0.5)]">{userName}</span>! 👋
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-400">Bereit für dein nächstes Leg? Hier ist dein persönlicher Überblick.</p>
+        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/10 p-6 rounded-3xl shadow-xl text-center space-y-2">
-            <span className="text-xs font-mono uppercase text-cyan-300 font-bold">Gesamt Average</span>
-            <p className="text-5xl font-black font-mono text-white tracking-tighter">{overallAvg}</p>
+        {/* Profil-Ausschnitt & Quick Stats */}
+        <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/10 rounded-3xl p-6 sm:p-8 shadow-2xl flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="flex items-center gap-4 w-full md:w-auto">
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-2xl font-black text-white shadow-lg shadow-cyan-950/50">
+              {userName.substring(0, 2).toUpperCase()}
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-white">{userName}</h2>
+              <span className="text-[10px] font-mono text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 px-2.5 py-0.5 rounded-full uppercase">
+                Pro Darter
+              </span>
+            </div>
           </div>
-          <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/10 p-6 rounded-3xl shadow-xl text-center space-y-2">
-            <span className="text-xs font-mono uppercase text-cyan-300 font-bold">Beendete X501 Matches</span>
-            <p className="text-5xl font-black font-mono text-white tracking-tighter">{statsData.totalMatches}</p>
-          </div>
-          <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/10 p-6 rounded-3xl shadow-xl text-center space-y-2">
-            <span className="text-xs font-mono uppercase text-cyan-300 font-bold">Geworfene Darts</span>
-            <p className="text-5xl font-black font-mono text-white tracking-tighter">{statsData.totalDarts}</p>
+
+          <div className="grid grid-cols-3 gap-3 w-full md:w-auto text-center">
+            <div className="bg-black/30 border border-white/5 px-4 py-3 rounded-2xl">
+              <span className="text-[10px] font-mono text-slate-400 block">X501 AVG</span>
+              <strong className="text-lg font-mono font-black text-white">{userStats.avg}</strong>
+            </div>
+            <div className="bg-black/30 border border-white/5 px-4 py-3 rounded-2xl">
+              <span className="text-[10px] font-mono text-slate-400 block">Matches</span>
+              <strong className="text-lg font-mono font-black text-white">{userStats.matches}</strong>
+            </div>
+            <div className="bg-black/30 border border-white/5 px-4 py-3 rounded-2xl">
+              <span className="text-[10px] font-mono text-slate-400 block">180er</span>
+              <strong className="text-lg font-mono font-black text-cyan-300">{userStats.s180}</strong>
+            </div>
           </div>
         </div>
 
-        <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/10 p-6 rounded-3xl shadow-xl space-y-4">
-          <h3 className="text-sm font-bold uppercase tracking-wider text-cyan-300 font-mono">High Scores (X501)</h3>
-          <div className="grid grid-cols-3 gap-3 text-center">
-            <div className="bg-black/30 p-4 rounded-2xl border border-white/5">
-              <span className="text-xs font-mono text-slate-400 block">180er</span>
-              <strong className="text-2xl font-mono text-cyan-300">{statsData.s180}</strong>
-            </div>
-            <div className="bg-black/30 p-4 rounded-2xl border border-white/5">
-              <span className="text-xs font-mono text-slate-400 block">140+</span>
-              <strong className="text-2xl font-mono text-white">{statsData.s140}</strong>
-            </div>
-            <div className="bg-black/30 p-4 rounded-2xl border border-white/5">
-              <span className="text-xs font-mono text-slate-400 block">100+</span>
-              <strong className="text-2xl font-mono text-white">{statsData.s100}</strong>
-            </div>
-          </div>
+        {/* Haupt-Aktionsbuttons */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <button
+            onClick={() => router.push("/dashboard/new-game")}
+            className="py-5 px-6 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-sm uppercase tracking-wider rounded-2xl shadow-xl shadow-cyan-950/50 transition-all flex items-center justify-center gap-3 group"
+          >
+            <span className="text-xl group-hover:scale-110 transition-transform">🎯</span>
+            Spiel starten
+          </button>
+
+          <button
+            onClick={() => router.push("/dashboard/support")}
+            className="py-5 px-6 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-cyan-400/40 text-slate-200 font-bold text-sm uppercase tracking-wider rounded-2xl shadow-xl transition-all flex items-center justify-center gap-3"
+          >
+            <span className="text-xl">🛠️</span>
+            Support
+          </button>
         </div>
+
       </main>
 
       <BottomNav />
