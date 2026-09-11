@@ -29,25 +29,33 @@ export default function FriendsPage() {
     initUser();
   }, [router]);
 
+  // Eingehende Anfragen absolut sicher in zwei Schritten laden
   async function fetchIncomingRequests(userId: string) {
-    // Holt eingehende Anfragen und joint direkt die Profil-Daten des Absenders ab
-    const { data, error } = await supabase
+    // 1. Hole alle pending Anfragen, bei denen ich der Empfänger bin
+    const { data: requests, error } = await supabase
       .from("friendships")
-      .select(`
-        id,
-        sender_id,
-        receiver_id,
-        status,
-        profiles:sender_id (id, username, elo, created_at)
-      `)
+      .select("*")
       .eq("receiver_id", userId)
       .eq("status", "pending");
 
-    if (data) {
-      setIncomingRequests(data);
-    } else if (error) {
-      console.error("Fehler beim Laden der Anfragen:", error.message);
+    if (error || !requests) {
+      console.error("Fehler beim Laden:", error?.message);
+      return;
     }
+
+    // 2. Hole für jede Anfrage manuell das Profil des Absenders
+    const enrichedRequests = await Promise.all(
+      requests.map(async (req) => {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("*")
+          .eq("id", req.sender_id)
+          .single();
+        return { ...req, profiles: profile };
+      })
+    );
+
+    setIncomingRequests(enrichedRequests);
   }
 
   async function handleSearch(e: React.FormEvent) {
@@ -109,26 +117,27 @@ export default function FriendsPage() {
           <p className="text-xs sm:text-sm text-slate-400">Verwalte deine Anfragen und vernetze dich mit anderen Dartern.</p>
         </div>
 
-        {/* EINGEHENDE ANFRAGEN SEKTION */}
-        {incomingRequests.length > 0 && (
-          <div className="bg-cyan-950/20 border border-cyan-500/30 rounded-3xl p-6 shadow-2xl space-y-4 backdrop-blur-xl">
-            <h3 className="text-lg font-black text-cyan-300 tracking-wide flex items-center gap-2">
-              <span>📬</span> Eingehende Freundschaftsanfragen ({incomingRequests.length})
-            </h3>
+        {/* EINGEHENDE ANFRAGEN SEKTION (Erzwungene Anzeige) */}
+        <div className="bg-cyan-950/20 border border-cyan-500/30 rounded-3xl p-6 shadow-2xl space-y-4 backdrop-blur-xl">
+          <h3 className="text-lg font-black text-cyan-300 tracking-wide flex items-center gap-2">
+            <span>📬</span> Eingehende Freundschaftsanfragen ({incomingRequests.length})
+          </h3>
 
+          {incomingRequests.length === 0 ? (
+            <p className="text-xs text-slate-400 font-mono">Keine offenen Anfragen vorhanden.</p>
+          ) : (
             <div className="grid grid-cols-1 gap-3">
               {incomingRequests.map((req) => {
                 const sender = req.profiles;
-                if (!sender) return null;
                 return (
                   <div key={req.id} className="bg-[#1a1d26] border border-white/10 p-4 rounded-2xl flex items-center justify-between">
                     <div className="flex items-center gap-4">
                       <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-cyan-500/25 to-blue-600/25 border border-white/10 flex items-center justify-center font-black text-cyan-300 uppercase">
-                        {sender.username ? sender.username.substring(0, 2) : "DA"}
+                        {sender?.username ? sender.username.substring(0, 2) : "DA"}
                       </div>
                       <div>
-                        <div className="font-bold text-white">{sender.username}</div>
-                        <div className="text-xs font-mono text-slate-400 mt-0.5">ELO: <span className="text-cyan-400 font-bold">{sender.elo ?? 0}</span></div>
+                        <div className="font-bold text-white">{sender?.username || "Unbekannter Nutzer"}</div>
+                        <div className="text-xs font-mono text-slate-400 mt-0.5">ELO: <span className="text-cyan-400 font-bold">{sender?.elo ?? 0}</span></div>
                       </div>
                     </div>
                     <div className="flex gap-2">
@@ -149,8 +158,8 @@ export default function FriendsPage() {
                 );
               })}
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
         {/* Suchfeld Box */}
         <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/10 rounded-3xl p-6 shadow-2xl">
@@ -297,7 +306,7 @@ function UserProfileModal({ user, isOpen, onClose, currentUserId }: { user: any,
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
       <div className="w-full max-w-md bg-[#12141c] border border-white/10 text-white rounded-3xl p-6 shadow-2xl relative space-y-6 animate-in fade-in zoom-in-95 duration-200">
         
-        <button onClick={onClose} className="absolute top-5 right-5 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 p-2 rounded-xl transition-all">
+        <button onClick5={onClose} onClick={onClose} className="absolute top-5 right-5 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 p-2 rounded-xl transition-all">
           ✕
         </button>
 
@@ -322,7 +331,7 @@ function UserProfileModal({ user, isOpen, onClose, currentUserId }: { user: any,
             <span className="text-[10px] font-mono text-slate-400 block mb-1">Matches</span>
             <strong className="text-lg font-mono font-black text-white">{loading ? "..." : stats.totalMatches}</strong>
           </div>
-          <div className="bg-black/30 border border-white/5 p-3 rounded-2xl text-center">
+          <div className="bg-black/30 border border-white/5 p-3 rounded-2xl test-center">
             <span className="text-[10px] font-mono text-slate-400 block mb-1">Siege</span>
             <strong className="text-lg font-mono font-black text-emerald-400">{loading ? "..." : stats.wins}</strong>
           </div>
