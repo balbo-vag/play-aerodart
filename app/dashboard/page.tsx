@@ -12,6 +12,37 @@ export default function DashboardPage() {
   const [userRole, setUserRole] = useState<string>("Manager");
   const [userStats, setUserStats] = useState({ avg: "0.00", matches: 0, s180: 0 });
 
+  // Dummy-Daten für Turniere im passenden Look
+  const tournaments = [
+    {
+      id: "1",
+      title: "Daytime Frenzy",
+      tag: "Avg 0-40",
+      status: "Starting in 38s",
+      players: "8/32",
+      format: "501 • First to 3 Legs",
+      modes: ["Single In", "Double Out", "Bull Off"],
+    },
+    {
+      id: "2",
+      title: "Daytime Frenzy",
+      tag: "Registration opens in",
+      status: "3m 38s",
+      players: "Max 32",
+      format: "501 • First to 3 Legs",
+      modes: ["Single In", "Double Out", "Bull Off"],
+    },
+    {
+      id: "3",
+      title: "Lunchtime Launch",
+      tag: "Registration opens in",
+      status: "9m 38s",
+      players: "Max 32",
+      format: "501 • First to 2 Legs",
+      modes: ["Single In", "Double Out", "Bull Off"],
+    },
+  ];
+
   useEffect(() => {
     async function loadUserDataAndMatches() {
       const { data: { session } } = await supabase.auth.getSession();
@@ -25,7 +56,6 @@ export default function DashboardPage() {
       const uid = user.id;
       const email = user.email || "";
 
-      // Feste Zuweisung für deinen Manager-Account
       if (uid.trim() === "8d61f8c0-5a0c-4558-8c49-4ec0af66aecd" || email.toLowerCase().includes("ptim")) {
         setUserName("Tim");
         setUserRole("Manager");
@@ -35,7 +65,6 @@ export default function DashboardPage() {
         setUserRole("Darter");
       }
 
-      // Matches direkt aus der Supabase-Datenbank laden (statt localStorage)
       const { data: matchesFromDb, error } = await supabase
         .from("matches")
         .select("match_data")
@@ -78,9 +107,6 @@ export default function DashboardPage() {
         <div className="flex items-center cursor-pointer pl-10">
           <img src="/logo.png" alt="AeroDart Logo" className="h-10 w-auto object-contain drop-shadow-[0_0_10px_rgba(168,85,247,0.4)]" />
         </div>
-        <button onClick={() => router.push("/dashboard/matches")} className="text-xs font-mono font-bold text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 px-3.5 py-2 rounded-2xl hover:bg-cyan-500/20 transition-all shadow-lg">
-          📜 Matches
-        </button>
       </header>
 
       <main className="max-w-4xl mx-auto px-4 py-8 space-y-8">
@@ -140,6 +166,54 @@ export default function DashboardPage() {
             <span className="text-xl">🛠️</span>
             Support
           </button>
+        </div>
+
+        {/* TOURNAMENTS SEKTION (Exakt nach Screenshot) */}
+        <div className="bg-[#12141c] border border-white/10 rounded-3xl p-6 shadow-2xl space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-black text-white tracking-wide">TOURNAMENTS</h3>
+            <button 
+              onClick={() => router.push("/dashboard/tournaments")}
+              className="text-xs font-mono text-slate-400 hover:text-cyan-400 transition-colors"
+            >
+              See all
+            </button>
+          </div>
+
+          {/* Turnier-Karten Container im Horizontal-Scroll bzw. Grid Look */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {tournaments.map((t) => (
+              <div key={t.id} className="bg-[#1a1d26] border border-white/5 rounded-2xl p-4 space-y-4 flex flex-col justify-between hover:border-cyan-500/30 transition-all">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="bg-rose-500/10 text-rose-300 border border-rose-500/30 px-2.5 py-1 rounded-full font-mono text-[10px]">
+                    {t.tag}
+                  </span>
+                  <span className="text-slate-400 font-mono text-[10px] bg-black/30 px-2.5 py-1 rounded-full border border-white/5">
+                    {t.status}
+                  </span>
+                  <span className="text-slate-400 font-mono text-[10px]">👤 {t.players}</span>
+                </div>
+
+                <div>
+                  <h4 className="text-sm font-bold text-white">{t.title}</h4>
+                  <p className="text-[11px] text-slate-400 mt-0.5">{t.format}</p>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5 pt-2 border-t border-white/5">
+                  {t.modes.map((m, idx) => (
+                    <span key={idx} className="text-[10px] font-mono bg-black/40 text-slate-300 border border-white/5 px-2.5 py-1 rounded-lg">
+                      {m}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Slider Indikator Strich wie im Screenshot */}
+          <div className="w-full flex justify-center pt-2">
+            <div className="w-20 h-1 bg-white/20 rounded-full"></div>
+          </div>
         </div>
       </main>
 
