@@ -11,42 +11,11 @@ export default function DashboardPage() {
   const [userName, setUserName] = useState<string>("Tim");
   const [userRole, setUserRole] = useState<string>("Manager");
   const [userStats, setUserStats] = useState({ avg: "0.00", matches: 0, s180: 0 });
-
-  // Dummy-Daten für Turniere im passenden Look
-  const tournaments = [
-    {
-      id: "1",
-      title: "Daytime Frenzy",
-      tag: "Avg 0-40",
-      status: "Starting in 38s",
-      players: "8/32",
-      format: "501 • First to 3 Legs",
-      modes: ["Single In", "Double Out", "Bull Off"],
-    },
-    {
-      id: "2",
-      title: "Daytime Frenzy",
-      tag: "Registration opens in",
-      status: "3m 38s",
-      players: "Max 32",
-      format: "501 • First to 3 Legs",
-      modes: ["Single In", "Double Out", "Bull Off"],
-    },
-    {
-      id: "3",
-      title: "Lunchtime Launch",
-      tag: "Registration opens in",
-      status: "9m 38s",
-      players: "Max 32",
-      format: "501 • First to 2 Legs",
-      modes: ["Single In", "Double Out", "Bull Off"],
-    },
-  ];
+  const [dynamicTournaments, setDynamicTournaments] = useState<any[]>([]);
 
   useEffect(() => {
-    async function loadUserDataAndMatches() {
+    async function loadData() {
       const { data: { session } } = await supabase.auth.getSession();
-
       if (!session || !session.user) {
         router.push("/login");
         return;
@@ -65,15 +34,11 @@ export default function DashboardPage() {
         setUserRole("Darter");
       }
 
-      const { data: matchesFromDb, error } = await supabase
+      // Matches laden für Stats
+      const { data: matchesFromDb } = await supabase
         .from("matches")
         .select("match_data")
         .eq("user_id", user.id);
-
-      if (error) {
-        console.error("Fehler beim Laden der Matches:", error.message);
-        return;
-      }
 
       const history = matchesFromDb ? matchesFromDb.map((m: any) => m.match_data) : [];
       let matchesCount = 0, dSum = 0, pSum = 0, c180 = 0;
@@ -94,10 +59,39 @@ export default function DashboardPage() {
         matches: matchesCount,
         s180: c180,
       });
+
+      // Dynamische Turniere im 30-Minuten-Takt generieren
+      generateTournaments();
     }
 
-    loadUserDataAndMatches();
+    loadData();
   }, [router]);
+
+  const generateTournaments = () => {
+    const now = new Date();
+    const tournamentNames = [
+      { name: "FlyHigh Sprint", tag: "Avg 0-50", format: "501 • First to 3 Legs" },
+      { name: "AeroMasters Cup", tag: "Avg 50+", format: "501 • Best of 5 Legs" },
+      { name: "Nightflight Open", tag: "Open Entry", format: "701 • First to 2 Legs" },
+      { name: "Bullseye Blitz", tag: "Fast Play", format: "301 • Double Out" },
+    ];
+
+    const generated = tournamentNames.map((t, idx) => {
+      const tTime = new Date(now.getTime() + (idx + 1) * 25 * 60000);
+      const timeString = tTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return {
+        id: `tourn-${idx + 1}`,
+        title: t.name,
+        tag: t.tag,
+        status: `Start: ${timeString} Uhr`,
+        players: `${Math.floor(Math.random() * 12) + 4}/32`,
+        format: t.format,
+        modes: ["Single In", "Double Out", "Bull Off"],
+      };
+    });
+
+    setDynamicTournaments(generated);
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950/40 to-slate-900 text-slate-100 font-sans pb-32">
@@ -168,27 +162,26 @@ export default function DashboardPage() {
           </button>
         </div>
 
-        {/* TOURNAMENTS SEKTION (Exakt nach Screenshot) */}
+        {/* TOURNAMENTS SEKTION */}
         <div className="bg-[#12141c] border border-white/10 rounded-3xl p-6 shadow-2xl space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-lg font-black text-white tracking-wide">TOURNAMENTS</h3>
             <button 
               onClick={() => router.push("/dashboard/tournaments")}
-              className="text-xs font-mono text-slate-400 hover:text-cyan-400 transition-colors"
+              className="text-xs font-mono text-cyan-400 hover:text-cyan-300 transition-colors font-bold"
             >
-              See all
+              Alle anzeigen →
             </button>
           </div>
 
-          {/* Turnier-Karten Container im Horizontal-Scroll bzw. Grid Look */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {tournaments.map((t) => (
+            {dynamicTournaments.slice(0, 3).map((t) => (
               <div key={t.id} className="bg-[#1a1d26] border border-white/5 rounded-2xl p-4 space-y-4 flex flex-col justify-between hover:border-cyan-500/30 transition-all">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="bg-rose-500/10 text-rose-300 border border-rose-500/30 px-2.5 py-1 rounded-full font-mono text-[10px]">
+                  <span className="bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 px-2.5 py-1 rounded-full font-mono text-[10px]">
                     {t.tag}
                   </span>
-                  <span className="text-slate-400 font-mono text-[10px] bg-black/30 px-2.5 py-1 rounded-full border border-white/5">
+                  <span className="text-emerald-400 font-mono text-[10px] bg-black/30 px-2.5 py-1 rounded-full border border-white/5">
                     {t.status}
                   </span>
                   <span className="text-slate-400 font-mono text-[10px]">👤 {t.players}</span>
@@ -200,17 +193,23 @@ export default function DashboardPage() {
                 </div>
 
                 <div className="flex flex-wrap gap-1.5 pt-2 border-t border-white/5">
-                  {t.modes.map((m, idx) => (
-                    <span key={idx} className="text-[10px] font-mono bg-black/40 text-slate-300 border border-white/5 px-2.5 py-1 rounded-lg">
+                  {t.modes.map((m: string, idx: number) => (
+                    <span key={idx} className="text-[10px] font-mono bg-black/40 text-slate-300 border border-white/5 px-2 py-0.5 rounded-lg">
                       {m}
                     </span>
                   ))}
                 </div>
+
+                <button 
+                  onClick={() => router.push("/dashboard/tournaments")}
+                  className="w-full py-2.5 bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 font-bold text-xs rounded-xl transition-all"
+                >
+                  Details & Anmeldung
+                </button>
               </div>
             ))}
           </div>
 
-          {/* Slider Indikator Strich wie im Screenshot */}
           <div className="w-full flex justify-center pt-2">
             <div className="w-20 h-1 bg-white/20 rounded-full"></div>
           </div>
