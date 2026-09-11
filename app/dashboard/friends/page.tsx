@@ -54,7 +54,6 @@ export default function FriendsPage() {
     setIncomingRequests(enrichedRequests);
   }
 
-  // Bereits akzeptierte Freunde laden
   async function fetchFriends(userId: string) {
     const { data: friendships, error } = await supabase
       .from("friendships")
@@ -66,7 +65,6 @@ export default function FriendsPage() {
 
     const enrichedFriends = await Promise.all(
       friendships.map(async (fr) => {
-        // Finde heraus, wer der *andere* Nutzer ist
         const friendId = fr.sender_id === userId ? fr.receiver_id : fr.sender_id;
         const { data: profile } = await supabase
           .from("profiles")
@@ -138,6 +136,30 @@ export default function FriendsPage() {
     }
   }
 
+  // Hilfsfunktion für Rollen-Badges & Farben
+  function renderRoleBadge(role: string) {
+    const r = (role || "darter").toLowerCase();
+    let label = "Darter";
+    let bg = "bg-cyan-500/10 border-cyan-500/30 text-cyan-300";
+
+    if (r === "manager") {
+      label = "Manager";
+      bg = "bg-purple-500/10 border-purple-500/30 text-purple-300";
+    } else if (r === "influencer") {
+      label = "Influencer";
+      bg = "bg-pink-500/10 border-pink-500/30 text-pink-300";
+    } else if (r === "entwickler" || r === "developer") {
+      label = "Entwickler";
+      bg = "bg-amber-500/10 border-amber-500/30 text-amber-300";
+    }
+
+    return (
+      <span className={`text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full border ${bg}`}>
+        {label}
+      </span>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950/40 to-slate-900 text-slate-100 font-sans pb-32">
       <Sidebar />
@@ -175,9 +197,12 @@ export default function FriendsPage() {
                       <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-cyan-500/25 to-blue-600/25 border border-white/10 flex items-center justify-center font-black text-cyan-300 uppercase">
                         {sender?.username ? sender.username.substring(0, 2) : "DA"}
                       </div>
-                      <div>
-                        <div className="font-bold text-white">{sender?.username || "Unbekannter Nutzer"}</div>
-                        <div className="text-xs font-mono text-slate-400 mt-0.5">ELO: <span className="text-cyan-400 font-bold">{sender?.elo ?? 0}</span></div>
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-white">{sender?.username || "Unbekannter Nutzer"}</span>
+                          {renderRoleBadge(sender?.role)}
+                        </div>
+                        <div className="text-xs font-mono text-slate-400">ELO: <span className="text-cyan-400 font-bold">{sender?.elo ?? 1000}</span></div>
                       </div>
                     </div>
                     <div className="flex gap-2">
@@ -222,9 +247,12 @@ export default function FriendsPage() {
                       <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-indigo-500/25 to-purple-600/25 border border-white/10 flex items-center justify-center font-black text-indigo-300 uppercase">
                         {friend?.username ? friend.username.substring(0, 2) : "DA"}
                       </div>
-                      <div>
-                        <div className="font-bold text-white hover:text-indigo-300 transition-colors">{friend?.username || "Unbekannter Nutzer"}</div>
-                        <div className="text-xs font-mono text-slate-400 mt-0.5">ELO: <span className="text-indigo-400 font-bold">{friend?.elo ?? 0}</span></div>
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-white hover:text-indigo-300 transition-colors">{friend?.username || "Unbekannter Nutzer"}</span>
+                          {renderRoleBadge(friend?.role)}
+                        </div>
+                        <div className="text-xs font-mono text-slate-400">ELO: <span className="text-indigo-400 font-bold">{friend?.elo ?? 1000}</span></div>
                       </div>
                     </div>
                     <div className="flex gap-2">
@@ -287,9 +315,12 @@ export default function FriendsPage() {
                     <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-cyan-500/20 to-blue-600/20 border border-white/10 flex items-center justify-center font-black text-cyan-300 uppercase shadow-inner">
                       {user.username ? user.username.substring(0, 2) : "DA"}
                     </div>
-                    <div>
-                      <div className="font-bold text-white group-hover:text-cyan-300 transition-colors">{user.username}</div>
-                      <div className="text-xs font-mono text-slate-400 mt-0.5">ELO: <span className="text-white font-bold">{user.elo ?? 0}</span></div>
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-white group-hover:text-cyan-300 transition-colors">{user.username}</span>
+                        {renderRoleBadge(user.role)}
+                      </div>
+                      <div className="text-xs font-mono text-slate-400">ELO: <span className="text-white font-bold">{user.elo ?? 1000}</span></div>
                     </div>
                   </div>
                   <span className="text-xs font-mono text-cyan-400 font-bold bg-cyan-500/10 border border-cyan-500/20 px-3 py-1.5 rounded-xl">
@@ -310,6 +341,7 @@ export default function FriendsPage() {
           isOpen={isModalOpen}
           onClose={() => setIsModalOpen(false)}
           currentUserId={currentUserId}
+          renderRoleBadge={renderRoleBadge}
         />
       )}
 
@@ -318,9 +350,9 @@ export default function FriendsPage() {
   );
 }
 
-function UserProfileModal({ user, isOpen, onClose, currentUserId }: { user: any, isOpen: boolean, onClose: () => void, currentUserId: string | null }) {
+function UserProfileModal({ user, isOpen, onClose, currentUserId, renderRoleBadge }: { user: any, isOpen: boolean, onClose: () => void, currentUserId: string | null, renderRoleBadge: (role: string) => React.ReactNode }) {
   const [stats, setStats] = useState({ totalMatches: 0, wins: 0, losses: 0 });
-  const [realElo, setRealElo] = useState<number>(user.elo ?? 0);
+  const [realElo, setRealElo] = useState<number>(user.elo ?? 1000);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -333,12 +365,12 @@ function UserProfileModal({ user, isOpen, onClose, currentUserId }: { user: any,
   async function fetchFreshUserData(userId: string) {
     const { data } = await supabase
       .from("profiles")
-      .select("elo")
+      .select("elo, role")
       .eq("id", userId)
       .single();
 
     if (data) {
-      setRealElo(data.elo ?? 0);
+      setRealElo(data.elo ?? 1000);
     }
   }
 
@@ -401,9 +433,12 @@ function UserProfileModal({ user, isOpen, onClose, currentUserId }: { user: any,
           <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-2xl font-black text-white shadow-lg uppercase">
             {user.username ? user.username.substring(0, 2) : "DA"}
           </div>
-          <div>
-            <h2 className="text-xl font-bold text-white">{user.username}</h2>
-            <p className="text-xs font-mono text-slate-400 mt-1">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <h2 className="text-xl font-bold text-white">{user.username}</h2>
+              {renderRoleBadge(user.role)}
+            </div>
+            <p className="text-xs font-mono text-slate-400">
               Member seit: {user.created_at ? new Date(user.created_at).toLocaleDateString("de-DE") : "Unbekannt"}
             </p>
           </div>
