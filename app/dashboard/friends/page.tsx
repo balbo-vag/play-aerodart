@@ -31,7 +31,7 @@ export default function FriendsPage() {
     e.preventDefault();
     if (!searchTerm.trim()) return;
 
-    const { data, error } = await supabase
+    const { data } = await supabase
       .from("profiles")
       .select("*")
       .ilike("username", `%${searchTerm}%`)
@@ -102,7 +102,7 @@ export default function FriendsPage() {
                     </div>
                     <div>
                       <div className="font-bold text-white group-hover:text-cyan-300 transition-colors">{user.username}</div>
-                      <div className="text-xs font-mono text-slate-400 mt-0.5">ELO: <span className="text-white font-bold">{user.elo}</span></div>
+                      <div className="text-xs font-mono text-slate-400 mt-0.5">ELO: <span className="text-white font-bold">{user.elo ?? 1000}</span></div>
                     </div>
                   </div>
                   <span className="text-xs font-mono text-cyan-400 font-bold bg-cyan-500/10 border border-cyan-500/20 px-3 py-1.5 rounded-xl">
@@ -116,7 +116,7 @@ export default function FriendsPage() {
 
       </main>
 
-      {/* Profil Pop-up Modal im gleichen Dark-Design */}
+      {/* Profil Pop-up Modal */}
       {isModalOpen && selectedUser && (
         <UserProfileModal 
           user={selectedUser}
@@ -131,7 +131,7 @@ export default function FriendsPage() {
   );
 }
 
-// Interne Pop-up Komponente im Dashboard-Stil
+// Vollständiges Pop-up mit korrigierten sender_id / receiver_id Spalten
 function UserProfileModal({ user, isOpen, onClose, currentUserId }: { user: any, isOpen: boolean, onClose: () => void, currentUserId: string | null }) {
   const [stats, setStats] = useState({ totalMatches: 0, wins: 0, losses: 0 });
   const [loading, setLoading] = useState(true);
@@ -144,7 +144,6 @@ function UserProfileModal({ user, isOpen, onClose, currentUserId }: { user: any,
 
   async function fetchUserStats(userId: string) {
     setLoading(true);
-    // Lädt Matches aus der DB, bei denen der User beteiligt war
     const { data } = await supabase
       .from("matches")
       .select("*")
@@ -160,12 +159,34 @@ function UserProfileModal({ user, isOpen, onClose, currentUserId }: { user: any,
 
   async function sendFriendRequest(targetId: string) {
     if (!currentUserId) return;
+    if (currentUserId === targetId) {
+      alert("Du kannst dir nicht selbst eine Freundschaftsanfrage senden!");
+      return;
+    }
+
+    // Prüfen, ob bereits eine Anfrage zwischen sender_id und receiver_id existiert (beide Richtungen)
+    const { data: existing } = await supabase
+      .from("friendships")
+      .select("*")
+      .or(`and(sender_id.eq.${currentUserId},receiver_id.eq.${targetId}),and(sender_id.eq.${targetId},receiver_id.eq.${currentUserId})`)
+      .maybeSingle();
+
+    if (existing) {
+      alert(`Es existiert bereits eine Verbindung (Status: ${existing.status})`);
+      return;
+    }
+
+    // Korrektes Einfügen mit sender_id und receiver_id
     const { error } = await supabase
       .from("friendships")
-      .insert([{ user_id: currentUserId, friend_id: targetId, status: "pending" }]);
+      .insert([{ sender_id: currentUserId, receiver_id: targetId, status: "pending" }]);
     
-    if (error) alert("Fehler oder Anfrage existiert bereits.");
-    else alert("Freundschaftsanfrage erfolgreich gesendet!");
+    if (error) {
+      alert("Fehler beim Senden: " + error.message);
+    } else {
+      alert("Freundschaftsanfrage erfolgreich gesendet!");
+      onClose();
+    }
   }
 
   if (!isOpen || !user) return null;
@@ -174,12 +195,10 @@ function UserProfileModal({ user, isOpen, onClose, currentUserId }: { user: any,
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
       <div className="w-full max-w-md bg-[#12141c] border border-white/10 text-white rounded-3xl p-6 shadow-2xl relative space-y-6 animate-in fade-in zoom-in-95 duration-200">
         
-        {/* Schließen Button */}
         <button onClick={onClose} className="absolute top-5 right-5 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 p-2 rounded-xl transition-all">
           ✕
         </button>
 
-        {/* Profil Header */}
         <div className="flex items-center gap-4">
           <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-2xl font-black text-white shadow-lg uppercase">
             {user.username ? user.username.substring(0, 2) : "DA"}
@@ -187,16 +206,15 @@ function UserProfileModal({ user, isOpen, onClose, currentUserId }: { user: any,
           <div>
             <h2 className="text-xl font-bold text-white">{user.username}</h2>
             <p className="text-xs font-mono text-slate-400 mt-1">
-              Member seit: {new Date(user.created_at).toLocaleDateString("de-DE")}
+              Member seit: {user.created_at ? new Date(user.created_at).toLocaleDateString("de-DE") : "Unbekannt"}
             </p>
           </div>
         </div>
 
-        {/* Stats Grid */}
         <div className="grid grid-cols-3 gap-3">
           <div className="bg-black/30 border border-white/5 p-3 rounded-2xl text-center">
             <span className="text-[10px] font-mono text-slate-400 block mb-1">ELO</span>
-            <strong className="text-lg font-mono font-black text-cyan-400">{user.elo}</strong>
+            <strong className="text-lg font-mono font-black text-cyan-400">{user.elo ?? 1000}</strong>
           </div>
           <div className="bg-black/30 border border-white/5 p-3 rounded-2xl text-center">
             <span className="text-[10px] font-mono text-slate-400 block mb-1">Matches</span>
@@ -208,7 +226,6 @@ function UserProfileModal({ user, isOpen, onClose, currentUserId }: { user: any,
           </div>
         </div>
 
-        {/* Action Buttons */}
         <div className="flex gap-3 pt-2">
           <button 
             onClick={() => sendFriendRequest(user.id)}
