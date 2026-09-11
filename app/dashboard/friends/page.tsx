@@ -9,9 +9,6 @@ import { supabase } from "@/lib/supabase";
 // 1. ZENTRALES ROLLEN-MAPPING NACH UIDs
 const ROLE_MAPPING: Record<string, string> = {
   "8d61f8c0-5a0c-4558-bc89-4ce0af66aecd": "manager",
-  // Hier kannst du weitere UIDs eintragen:
-  // "weitere-uuid-hier": "developer",
-  // "weitere-uuid-hier": "influencer",
 };
 
 export default function FriendsPage() {
@@ -39,7 +36,6 @@ export default function FriendsPage() {
     initUser();
   }, [router]);
 
-  // Hilfsfunktion, um die Rolle zu bestimmen
   function getUserRole(user: any) {
     if (!user) return "darter";
     if (user.id && ROLE_MAPPING[user.id]) {
@@ -51,7 +47,6 @@ export default function FriendsPage() {
     return "darter";
   }
 
-  // Prüft, ob ein User mit dem aktuellen Nutzer befreundet ist (oder ob es der User selbst ist)
   function isFriend(userId: string) {
     if (!userId || !currentUserId) return false;
     if (userId === currentUserId) return true;
@@ -127,7 +122,6 @@ export default function FriendsPage() {
     if (error) {
       alert("Fehler beim Annehmen: " + error.message);
     } else {
-      alert("Freundschaftsanfrage angenommen!");
       if (currentUserId) {
         fetchIncomingRequests(currentUserId);
         fetchFriends(currentUserId);
@@ -163,12 +157,10 @@ export default function FriendsPage() {
     }
   }
 
-  // UI-Renderer für die Rollen-Badges (Wird nur angezeigt, wenn man befreundet ist)
   function renderRoleBadge(user: any) {
     if (!user || !isFriend(user.id)) return null;
 
     const role = getUserRole(user);
-    // Wenn Standard-Darter, zeigen wir kein extra Badge, um es übersichtlich zu halten (oder nach Wunsch anpassbar)
     if (role === "darter") return null;
     
     let label = "Darter";
@@ -240,13 +232,13 @@ export default function FriendsPage() {
                     <div className="flex gap-2">
                       <button 
                         onClick={() => acceptRequest(req.id)}
-                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl transition-all shadow-lg"
+                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl transition-all shadow-lg cursor-pointer"
                       >
                         Annehmen
                       </button>
                       <button 
                         onClick={() => declineRequest(req.id)}
-                        className="px-4 py-2 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 font-bold text-xs rounded-xl transition-all"
+                        className="px-4 py-2 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 font-bold text-xs rounded-xl transition-all cursor-pointer"
                       >
                         Ablehnen
                       </button>
@@ -290,13 +282,13 @@ export default function FriendsPage() {
                     <div className="flex gap-2">
                       <button 
                         onClick={() => { setSelectedUser(friend); setIsModalOpen(true); }}
-                        className="px-3.5 py-2 bg-white/5 hover:bg-white/10 border border-white/10 text-white font-bold text-xs rounded-xl transition-all"
+                        className="px-3.5 py-2 bg-white/5 hover:bg-white/10 border border-white/10 text-white font-bold text-xs rounded-xl transition-all cursor-pointer"
                       >
                         Profil
                       </button>
                       <button 
                         onClick={() => removeFriend(item.friendshipId)}
-                        className="px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 font-bold text-xs rounded-xl transition-all"
+                        className="px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 font-bold text-xs rounded-xl transition-all cursor-pointer"
                       >
                         Entfernen
                       </button>
@@ -320,7 +312,7 @@ export default function FriendsPage() {
             />
             <button 
               type="submit" 
-              className="py-3.5 px-8 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs uppercase tracking-wider rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2"
+              className="py-3.5 px-8 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs uppercase tracking-wider rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
               <span>🔍</span> Suchen
             </button>
@@ -429,7 +421,10 @@ function UserProfileModal({ user, isOpen, onClose, currentUserId, renderRoleBadg
   }
 
   async function sendFriendRequest(targetId: string) {
-    if (!currentUserId) return;
+    if (!currentUserId) {
+      alert("Du musst eingeloggt sein!");
+      return;
+    }
     if (currentUserId === targetId) {
       alert("Du kannst dir nicht selbst eine Freundschaftsanfrage senden!");
       return;
@@ -462,13 +457,13 @@ function UserProfileModal({ user, isOpen, onClose, currentUserId, renderRoleBadg
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
-      <div className="w-full max-w-md bg-[#12141c] border border-white/10 text-white rounded-3xl p-6 shadow-2xl relative space-y-6 animate-in fade-in zoom-in-95 duration-200">
+      <div className="w-full max-w-md bg-[#12141c] border border-white/10 text-white rounded-3xl p-6 shadow-2xl relative space-y-6">
         
-        {/* Schließen-Button korrigiert */}
+        {/* Sauberer Schließen-Button */}
         <button 
           type="button"
           onClick={onClose} 
-          className="absolute top-5 right-5 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 p-2 rounded-xl transition-all cursor-pointer z-10"
+          className="absolute top-5 right-5 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 p-2 rounded-xl transition-all cursor-pointer z-20"
         >
           ✕
         </button>
@@ -505,14 +500,16 @@ function UserProfileModal({ user, isOpen, onClose, currentUserId, renderRoleBadg
 
         <div className="flex gap-3 pt-2">
           <button 
+            type="button"
             onClick={() => sendFriendRequest(user.id)}
-            className="flex-1 py-3.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs uppercase tracking-wider rounded-2xl shadow-lg transition-all"
+            className="flex-1 py-3.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs uppercase tracking-wider rounded-2xl shadow-lg transition-all cursor-pointer"
           >
             Anfrage senden
           </button>
           <button 
+            type="button"
             onClick={() => alert("Blockieren-Funktion folgt")}
-            className="px-5 py-3.5 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 font-bold text-xs uppercase tracking-wider rounded-2xl transition-all"
+            className="px-5 py-3.5 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 font-bold text-xs uppercase tracking-wider rounded-2xl transition-all cursor-pointer"
           >
             Blockieren
           </button>
