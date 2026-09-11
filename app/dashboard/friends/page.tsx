@@ -8,9 +8,8 @@ import { supabase } from "@/lib/supabase";
 
 // 1. ZENTRALES ROLLEN-MAPPING NACH UIDs
 const ROLE_MAPPING: Record<string, string> = {
-  // Manager-Zuweisung
   "8d61f8c0-5a0c-4558-bc89-4ce0af66aecd": "manager",
-  // Hier kannst du bei Bedarf weitere UIDs eintragen:
+  // Hier kannst du weitere UIDs eintragen:
   // "weitere-uuid-hier": "developer",
   // "weitere-uuid-hier": "influencer",
 };
@@ -40,7 +39,7 @@ export default function FriendsPage() {
     initUser();
   }, [router]);
 
-  // Hilfsfunktion, um die Rolle zu bestimmen (Prüft erst das Mapping über UID, dann die DB-Spalte, sonst "darter")
+  // Hilfsfunktion, um die Rolle zu bestimmen
   function getUserRole(user: any) {
     if (!user) return "darter";
     if (user.id && ROLE_MAPPING[user.id]) {
@@ -50,6 +49,13 @@ export default function FriendsPage() {
       return user.role.toLowerCase();
     }
     return "darter";
+  }
+
+  // Prüft, ob ein User mit dem aktuellen Nutzer befreundet ist (oder ob es der User selbst ist)
+  function isFriend(userId: string) {
+    if (!userId || !currentUserId) return false;
+    if (userId === currentUserId) return true;
+    return friendsList.some((f) => f.profiles?.id === userId);
   }
 
   async function fetchIncomingRequests(userId: string) {
@@ -157,9 +163,13 @@ export default function FriendsPage() {
     }
   }
 
-  // UI-Renderer für die Rollen-Badges mit passenden Farben
+  // UI-Renderer für die Rollen-Badges (Wird nur angezeigt, wenn man befreundet ist)
   function renderRoleBadge(user: any) {
+    if (!user || !isFriend(user.id)) return null;
+
     const role = getUserRole(user);
+    // Wenn Standard-Darter, zeigen wir kein extra Badge, um es übersichtlich zu halten (oder nach Wunsch anpassbar)
+    if (role === "darter") return null;
     
     let label = "Darter";
     let badgeStyle = "bg-cyan-500/10 border-cyan-500/30 text-cyan-300";
@@ -361,7 +371,10 @@ export default function FriendsPage() {
         <UserProfileModal 
           user={selectedUser}
           isOpen={isModalOpen}
-          onClose={() => setIsModalOpen(false)}
+          onClose={() => {
+            setIsModalOpen(false);
+            setSelectedUser(null);
+          }}
           currentUserId={currentUserId}
           renderRoleBadge={renderRoleBadge}
         />
@@ -375,6 +388,7 @@ export default function FriendsPage() {
 function UserProfileModal({ user, isOpen, onClose, currentUserId, renderRoleBadge }: { user: any, isOpen: boolean, onClose: () => void, currentUserId: string | null, renderRoleBadge: (user: any) => React.ReactNode }) {
   const [stats, setStats] = useState({ totalMatches: 0, wins: 0, losses: 0 });
   const [realElo, setRealElo] = useState<number>(user.elo ?? 1000);
+  const [memberSince, setMemberSince] = useState<string>(user.created_at || "");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -387,12 +401,15 @@ function UserProfileModal({ user, isOpen, onClose, currentUserId, renderRoleBadg
   async function fetchFreshUserData(userId: string) {
     const { data } = await supabase
       .from("profiles")
-      .select("elo, role")
+      .select("elo, role, created_at")
       .eq("id", userId)
       .single();
 
     if (data) {
       setRealElo(data.elo ?? 1000);
+      if (data.created_at) {
+        setMemberSince(data.created_at);
+      }
     }
   }
 
@@ -447,7 +464,12 @@ function UserProfileModal({ user, isOpen, onClose, currentUserId, renderRoleBadg
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
       <div className="w-full max-w-md bg-[#12141c] border border-white/10 text-white rounded-3xl p-6 shadow-2xl relative space-y-6 animate-in fade-in zoom-in-95 duration-200">
         
-        <button onClick={onClose} className="absolute top-5 right-5 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 p-2 rounded-xl transition-all">
+        {/* Schließen-Button korrigiert */}
+        <button 
+          type="button"
+          onClick={onClose} 
+          className="absolute top-5 right-5 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 p-2 rounded-xl transition-all cursor-pointer z-10"
+        >
           ✕
         </button>
 
@@ -461,7 +483,7 @@ function UserProfileModal({ user, isOpen, onClose, currentUserId, renderRoleBadg
               {renderRoleBadge(user)}
             </div>
             <p className="text-xs font-mono text-slate-400">
-              Member seit: {user.created_at ? new Date(user.created_at).toLocaleDateString("de-DE") : "Unbekannt"}
+              Member seit: {memberSince ? new Date(memberSince).toLocaleDateString("de-DE", { day: '2-digit', month: '2-digit', year: 'numeric' }) : "Unbekannt"}
             </p>
           </div>
         </div>
