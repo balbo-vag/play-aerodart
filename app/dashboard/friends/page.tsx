@@ -10,22 +10,42 @@ export default function FriendsPage() {
   const router = useRouter();
   const [searchTerm, setSearchTerm] = useState("");
   const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [incomingRequests, setIncomingRequests] = useState<any[]>([]);
   const [selectedUser, setSelectedUser] = useState<any>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
-  // Aktuellen User beim Laden ermitteln
   useEffect(() => {
-    async function getUser() {
+    async function initUser() {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
         router.push("/login");
         return;
       }
-      setCurrentUserId(session.user.id);
+      const uid = session.user.id;
+      setCurrentUserId(uid);
+      fetchIncomingRequests(uid);
     }
-    getUser();
+    initUser();
   }, [router]);
+
+  // Eingehende Anfragen laden (wo ich der receiver_id bin und Status pending ist)
+  async function fetchIncomingRequests(userId: string) {
+    const { data, error } = await supabase
+      .from("friendships")
+      .select(`
+        id,
+        sender_id,
+        status,
+        profiles:sender_id (id, username, elo, created_at)
+      `)
+      .eq("receiver_id", userId)
+      .eq("status", "pending");
+
+    if (data) {
+      setIncomingRequests(data);
+    }
+  }
 
   async function handleSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -40,11 +60,39 @@ export default function FriendsPage() {
     if (data) setSearchResults(data);
   }
 
+  // Anfrage annehmen
+  async function acceptRequest(friendshipId: string) {
+    const { error } = await supabase
+      .from("friendships")
+      .update({ status: "accepted" })
+      .eq("id", friendshipId);
+
+    if (error) {
+      alert("Fehler beim Annehmen: " + error.message);
+    } else {
+      alert("Freundschaftsanfrage angenommen!");
+      if (currentUserId) fetchIncomingRequests(currentUserId);
+    }
+  }
+
+  // Anfrage ablehnen / löschen
+  async function declineRequest(friendshipId: string) {
+    const { error } = await supabase
+      .from("friendships")
+      .delete()
+      .eq("id", friendshipId);
+
+    if (error) {
+      alert("Fehler beim Ablehnen: " + error.message);
+    } else {
+      if (currentUserId) fetchIncomingRequests(currentUserId);
+    }
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950/40 to-slate-900 text-slate-100 font-sans pb-32">
       <Sidebar />
 
-      {/* Header im Dashboard-Look */}
       <header className="px-6 py-4 flex items-center justify-between border-b border-white/10 bg-slate-950/60 sticky top-0 z-30 backdrop-blur-xl">
         <div className="flex items-center cursor-pointer pl-10" onClick={() => router.push("/dashboard")}>
           <img src="/logo.png" alt="AeroDart Logo" className="h-10 w-auto object-contain drop-shadow-[0_0_10px_rgba(168,85,247,0.4)]" />
@@ -53,13 +101,55 @@ export default function FriendsPage() {
 
       <main className="max-w-4xl mx-auto px-4 py-8 space-y-8">
         
-        {/* Titel-Sektion */}
         <div className="space-y-2">
           <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
             Spieler finden & <span className="text-cyan-400 drop-shadow-[0_0_15px_rgba(34,211,238,0.5)]">Freunde</span> 👥
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400">Suche nach anderen Dartern, checke ihre Stats und vernetze dich.</p>
+          <p className="text-xs sm:text-sm text-slate-400">Verwalte deine Anfragen und vernetze dich mit anderen Dartern.</p>
         </div>
+
+        {/* EINGEHENDE ANFRAGEN SEKTION */}
+        {incomingRequests.length > 0 && (
+          <div className="bg-cyan-950/20 border border-cyan-500/30 rounded-3xl p-6 shadow-2xl space-y-4 backdrop-blur-xl">
+            <h3 className="text-lg font-black text-cyan-300 tracking-wide flex items-center gap-2">
+              <span>📬</span> Eingehende Freundschaftsanfragen ({incomingRequests.length})
+            </h3>
+
+            <div className="grid grid-cols-1 gap-3">
+              {incomingRequests.map((req) => {
+                const sender = req.profiles;
+                if (!sender) return null;
+                return (
+                  <div key={req.id} className="bg-[#1a1d26] border border-white/10 p-4 rounded-2xl flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-cyan-500/25 to-blue-600/25 border border-white/10 flex items-center justify-center font-black text-cyan-300 uppercase">
+                        {sender.username ? sender.username.substring(0, 2) : "DA"}
+                      </div>
+                      <div>
+                        <div className="font-bold text-white">{sender.username}</div>
+                        <div className="text-xs font-mono text-slate-400 mt-0.5">ELO: <span className="text-cyan-400 font-bold">{sender.elo}</span></div>
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <button 
+                        onClick={() => acceptRequest(req.id)}
+                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl transition-all shadow-lg"
+                      >
+                        Annehmen
+                      </button>
+                      <button 
+                        onClick={() => declineRequest(req.id)}
+                        className="px-4 py-2 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 font-bold text-xs rounded-xl transition-all"
+                      >
+                        Ablehnen
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Suchfeld Box */}
         <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/10 rounded-3xl p-6 shadow-2xl">
@@ -102,7 +192,7 @@ export default function FriendsPage() {
                     </div>
                     <div>
                       <div className="font-bold text-white group-hover:text-cyan-300 transition-colors">{user.username}</div>
-                      <div className="text-xs font-mono text-slate-400 mt-0.5">ELO: <span className="text-white font-bold">{user.elo ?? 1000}</span></div>
+                      <div className="text-xs font-mono text-slate-400 mt-0.5">ELO: <span className="text-white font-bold">{user.elo ?? 0}</span></div>
                     </div>
                   </div>
                   <span className="text-xs font-mono text-cyan-400 font-bold bg-cyan-500/10 border border-cyan-500/20 px-3 py-1.5 rounded-xl">
@@ -131,16 +221,31 @@ export default function FriendsPage() {
   );
 }
 
-// Vollständiges Pop-up mit korrigierten sender_id / receiver_id Spalten
+// Pop-up Modal (Lädt echten ELO-Wert direkt aus der Datenbank)
 function UserProfileModal({ user, isOpen, onClose, currentUserId }: { user: any, isOpen: boolean, onClose: () => void, currentUserId: string | null }) {
   const [stats, setStats] = useState({ totalMatches: 0, wins: 0, losses: 0 });
+  const [realElo, setRealElo] = useState<number>(user.elo ?? 0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (user && isOpen) {
+      fetchFreshUserData(user.id);
       fetchUserStats(user.id);
     }
   }, [user, isOpen]);
+
+  // Lädt immer den absolut aktuellen ELO-Wert direkt aus der profiles-Tabelle
+  async function fetchFreshUserData(userId: string) {
+    const { data } = await supabase
+      .from("profiles")
+      .select("elo")
+      .eq("id", userId)
+      .single();
+
+    if (data) {
+      setRealElo(data.elo);
+    }
+  }
 
   async function fetchUserStats(userId: string) {
     setLoading(true);
@@ -164,7 +269,6 @@ function UserProfileModal({ user, isOpen, onClose, currentUserId }: { user: any,
       return;
     }
 
-    // Prüfen, ob bereits eine Anfrage zwischen sender_id und receiver_id existiert (beide Richtungen)
     const { data: existing } = await supabase
       .from("friendships")
       .select("*")
@@ -176,7 +280,6 @@ function UserProfileModal({ user, isOpen, onClose, currentUserId }: { user: any,
       return;
     }
 
-    // Korrektes Einfügen mit sender_id und receiver_id
     const { error } = await supabase
       .from("friendships")
       .insert([{ sender_id: currentUserId, receiver_id: targetId, status: "pending" }]);
@@ -214,7 +317,7 @@ function UserProfileModal({ user, isOpen, onClose, currentUserId }: { user: any,
         <div className="grid grid-cols-3 gap-3">
           <div className="bg-black/30 border border-white/5 p-3 rounded-2xl text-center">
             <span className="text-[10px] font-mono text-slate-400 block mb-1">ELO</span>
-            <strong className="text-lg font-mono font-black text-cyan-400">{user.elo ?? 1000}</strong>
+            <strong className="text-lg font-mono font-black text-cyan-400">{realElo}</strong>
           </div>
           <div className="bg-black/30 border border-white/5 p-3 rounded-2xl text-center">
             <span className="text-[10px] font-mono text-slate-400 block mb-1">Matches</span>
