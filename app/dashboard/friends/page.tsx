@@ -11,6 +11,7 @@ export default function FriendsPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [searchResults, setSearchResults] = useState<any[]>([]);
   const [incomingRequests, setIncomingRequests] = useState<any[]>([]);
+  const [friendsList, setFriendsList] = useState<any[]>([]);
   const [selectedUser, setSelectedUser] = useState<any>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
@@ -25,6 +26,7 @@ export default function FriendsPage() {
       const uid = session.user.id;
       setCurrentUserId(uid);
       fetchIncomingRequests(uid);
+      fetchFriends(uid);
     }
     initUser();
   }, [router]);
@@ -36,10 +38,7 @@ export default function FriendsPage() {
       .eq("receiver_id", userId)
       .eq("status", "pending");
 
-    if (error || !requests) {
-      console.error("Fehler beim Laden:", error?.message);
-      return;
-    }
+    if (error || !requests) return;
 
     const enrichedRequests = await Promise.all(
       requests.map(async (req) => {
@@ -53,6 +52,32 @@ export default function FriendsPage() {
     );
 
     setIncomingRequests(enrichedRequests);
+  }
+
+  // Bereits akzeptierte Freunde laden
+  async function fetchFriends(userId: string) {
+    const { data: friendships, error } = await supabase
+      .from("friendships")
+      .select("*")
+      .or(`sender_id.eq.${userId},receiver_id.eq.${userId}`)
+      .eq("status", "accepted");
+
+    if (error || !friendships) return;
+
+    const enrichedFriends = await Promise.all(
+      friendships.map(async (fr) => {
+        // Finde heraus, wer der *andere* Nutzer ist
+        const friendId = fr.sender_id === userId ? fr.receiver_id : fr.sender_id;
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("*")
+          .eq("id", friendId)
+          .single();
+        return { friendshipId: fr.id, profiles: profile };
+      })
+    );
+
+    setFriendsList(enrichedFriends.filter(f => f.profiles !== null));
   }
 
   async function handleSearch(e: React.FormEvent) {
@@ -78,7 +103,10 @@ export default function FriendsPage() {
       alert("Fehler beim Annehmen: " + error.message);
     } else {
       alert("Freundschaftsanfrage angenommen!");
-      if (currentUserId) fetchIncomingRequests(currentUserId);
+      if (currentUserId) {
+        fetchIncomingRequests(currentUserId);
+        fetchFriends(currentUserId);
+      }
     }
   }
 
@@ -92,6 +120,21 @@ export default function FriendsPage() {
       alert("Fehler beim Ablehnen: " + error.message);
     } else {
       if (currentUserId) fetchIncomingRequests(currentUserId);
+    }
+  }
+
+  async function removeFriend(friendshipId: string) {
+    if (!confirm("Möchtest du diesen Freund wirklich entfernen?")) return;
+
+    const { error } = await supabase
+      .from("friendships")
+      .delete()
+      .eq("id", friendshipId);
+
+    if (error) {
+      alert("Fehler beim Entfernen: " + error.message);
+    } else {
+      if (currentUserId) fetchFriends(currentUserId);
     }
   }
 
@@ -149,6 +192,53 @@ export default function FriendsPage() {
                         className="px-4 py-2 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 font-bold text-xs rounded-xl transition-all"
                       >
                         Ablehnen
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* FREUNDESLISTE SEKTION */}
+        <div className="bg-indigo-950/20 border border-indigo-500/30 rounded-3xl p-6 shadow-2xl space-y-4 backdrop-blur-xl">
+          <h3 className="text-lg font-black text-indigo-300 tracking-wide flex items-center gap-2">
+            <span>🛡️</span> Deine Freundesliste ({friendsList.length})
+          </h3>
+
+          {friendsList.length === 0 ? (
+            <p className="text-xs text-slate-400 font-mono">Noch keine Freunde hinzugefügt. Suche unten nach Spielern!</p>
+          ) : (
+            <div className="grid grid-cols-1 gap-3">
+              {friendsList.map((item) => {
+                const friend = item.profiles;
+                return (
+                  <div key={item.friendshipId} className="bg-[#1a1d26] border border-white/10 p-4 rounded-2xl flex items-center justify-between">
+                    <div 
+                      className="flex items-center gap-4 cursor-pointer flex-1"
+                      onClick={() => { setSelectedUser(friend); setIsModalOpen(true); }}
+                    >
+                      <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-indigo-500/25 to-purple-600/25 border border-white/10 flex items-center justify-center font-black text-indigo-300 uppercase">
+                        {friend?.username ? friend.username.substring(0, 2) : "DA"}
+                      </div>
+                      <div>
+                        <div className="font-bold text-white hover:text-indigo-300 transition-colors">{friend?.username || "Unbekannter Nutzer"}</div>
+                        <div className="text-xs font-mono text-slate-400 mt-0.5">ELO: <span className="text-indigo-400 font-bold">{friend?.elo ?? 0}</span></div>
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <button 
+                        onClick={() => { setSelectedUser(friend); setIsModalOpen(true); }}
+                        className="px-3.5 py-2 bg-white/5 hover:bg-white/10 border border-white/10 text-white font-bold text-xs rounded-xl transition-all"
+                      >
+                        Profil
+                      </button>
+                      <button 
+                        onClick={() => removeFriend(item.friendshipId)}
+                        className="px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 font-bold text-xs rounded-xl transition-all"
+                      >
+                        Entfernen
                       </button>
                     </div>
                   </div>
@@ -303,7 +393,6 @@ function UserProfileModal({ user, isOpen, onClose, currentUserId }: { user: any,
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
       <div className="w-full max-w-md bg-[#12141c] border border-white/10 text-white rounded-3xl p-6 shadow-2xl relative space-y-6 animate-in fade-in zoom-in-95 duration-200">
         
-        {/* Korrigierter Schließen-Button ohne Tippfehler */}
         <button onClick={onClose} className="absolute top-5 right-5 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 p-2 rounded-xl transition-all">
           ✕
         </button>
