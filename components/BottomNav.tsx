@@ -11,7 +11,8 @@ export default function BottomNav() {
     { label: "Dashboard", icon: "🏠", path: "/dashboard" },
     { label: "Spielen", icon: "🎯", path: "/dashboard/new-game" },
     { label: "Matches", icon: "📜", path: "/dashboard/matches" },
-    { label: "Stats", icon: "📊", path: "/dashboard/stats" }, // Hier ist der Stats-Punkt wieder da!
+    { label: "Freunde", icon: "👥", path: "/dashboard/friends" }, // Neuer Menüpunkt für die Freundesliste
+    { label: "Stats", icon: "📊", path: "/dashboard/stats" },
   ];
 
   return (
