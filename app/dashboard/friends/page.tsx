@@ -29,13 +29,14 @@ export default function FriendsPage() {
     initUser();
   }, [router]);
 
-  // Eingehende Anfragen laden (wo ich der receiver_id bin und Status pending ist)
   async function fetchIncomingRequests(userId: string) {
+    // Holt eingehende Anfragen und joint direkt die Profil-Daten des Absenders ab
     const { data, error } = await supabase
       .from("friendships")
       .select(`
         id,
         sender_id,
+        receiver_id,
         status,
         profiles:sender_id (id, username, elo, created_at)
       `)
@@ -44,6 +45,8 @@ export default function FriendsPage() {
 
     if (data) {
       setIncomingRequests(data);
+    } else if (error) {
+      console.error("Fehler beim Laden der Anfragen:", error.message);
     }
   }
 
@@ -60,7 +63,6 @@ export default function FriendsPage() {
     if (data) setSearchResults(data);
   }
 
-  // Anfrage annehmen
   async function acceptRequest(friendshipId: string) {
     const { error } = await supabase
       .from("friendships")
@@ -75,7 +77,6 @@ export default function FriendsPage() {
     }
   }
 
-  // Anfrage ablehnen / löschen
   async function declineRequest(friendshipId: string) {
     const { error } = await supabase
       .from("friendships")
@@ -127,7 +128,7 @@ export default function FriendsPage() {
                       </div>
                       <div>
                         <div className="font-bold text-white">{sender.username}</div>
-                        <div className="text-xs font-mono text-slate-400 mt-0.5">ELO: <span className="text-cyan-400 font-bold">{sender.elo}</span></div>
+                        <div className="text-xs font-mono text-slate-400 mt-0.5">ELO: <span className="text-cyan-400 font-bold">{sender.elo ?? 0}</span></div>
                       </div>
                     </div>
                     <div className="flex gap-2">
@@ -221,7 +222,6 @@ export default function FriendsPage() {
   );
 }
 
-// Pop-up Modal (Lädt echten ELO-Wert direkt aus der Datenbank)
 function UserProfileModal({ user, isOpen, onClose, currentUserId }: { user: any, isOpen: boolean, onClose: () => void, currentUserId: string | null }) {
   const [stats, setStats] = useState({ totalMatches: 0, wins: 0, losses: 0 });
   const [realElo, setRealElo] = useState<number>(user.elo ?? 0);
@@ -234,7 +234,6 @@ function UserProfileModal({ user, isOpen, onClose, currentUserId }: { user: any,
     }
   }, [user, isOpen]);
 
-  // Lädt immer den absolut aktuellen ELO-Wert direkt aus der profiles-Tabelle
   async function fetchFreshUserData(userId: string) {
     const { data } = await supabase
       .from("profiles")
@@ -243,7 +242,7 @@ function UserProfileModal({ user, isOpen, onClose, currentUserId }: { user: any,
       .single();
 
     if (data) {
-      setRealElo(data.elo);
+      setRealElo(data.elo ?? 0);
     }
   }
 
