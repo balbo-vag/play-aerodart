@@ -6,6 +6,15 @@ import BottomNav from "@/components/BottomNav";
 import Sidebar from "@/components/Sidebar";
 import { supabase } from "@/lib/supabase";
 
+// 1. ZENTRALES ROLLEN-MAPPING NACH UIDs
+const ROLE_MAPPING: Record<string, string> = {
+  // Manager-Zuweisung
+  "8d61f8c0-5a0c-4558-bc89-4ce0af66aecd": "manager",
+  // Hier kannst du bei Bedarf weitere UIDs eintragen:
+  // "weitere-uuid-hier": "developer",
+  // "weitere-uuid-hier": "influencer",
+};
+
 export default function FriendsPage() {
   const router = useRouter();
   const [searchTerm, setSearchTerm] = useState("");
@@ -30,6 +39,18 @@ export default function FriendsPage() {
     }
     initUser();
   }, [router]);
+
+  // Hilfsfunktion, um die Rolle zu bestimmen (Prüft erst das Mapping über UID, dann die DB-Spalte, sonst "darter")
+  function getUserRole(user: any) {
+    if (!user) return "darter";
+    if (user.id && ROLE_MAPPING[user.id]) {
+      return ROLE_MAPPING[user.id];
+    }
+    if (user.role) {
+      return user.role.toLowerCase();
+    }
+    return "darter";
+  }
 
   async function fetchIncomingRequests(userId: string) {
     const { data: requests, error } = await supabase
@@ -136,25 +157,26 @@ export default function FriendsPage() {
     }
   }
 
-  // Hilfsfunktion für Rollen-Badges & Farben
-  function renderRoleBadge(role: string) {
-    const r = (role || "darter").toLowerCase();
+  // UI-Renderer für die Rollen-Badges mit passenden Farben
+  function renderRoleBadge(user: any) {
+    const role = getUserRole(user);
+    
     let label = "Darter";
-    let bg = "bg-cyan-500/10 border-cyan-500/30 text-cyan-300";
+    let badgeStyle = "bg-cyan-500/10 border-cyan-500/30 text-cyan-300";
 
-    if (r === "manager") {
+    if (role === "manager") {
       label = "Manager";
-      bg = "bg-purple-500/10 border-purple-500/30 text-purple-300";
-    } else if (r === "influencer") {
+      badgeStyle = "bg-purple-500/10 border-purple-500/30 text-purple-300";
+    } else if (role === "influencer") {
       label = "Influencer";
-      bg = "bg-pink-500/10 border-pink-500/30 text-pink-300";
-    } else if (r === "entwickler" || r === "developer") {
+      badgeStyle = "bg-pink-500/10 border-pink-500/30 text-pink-300";
+    } else if (role === "entwickler" || role === "developer") {
       label = "Entwickler";
-      bg = "bg-amber-500/10 border-amber-500/30 text-amber-300";
+      badgeStyle = "bg-amber-500/10 border-amber-500/30 text-amber-300";
     }
 
     return (
-      <span className={`text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full border ${bg}`}>
+      <span className={`text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full border ${badgeStyle}`}>
         {label}
       </span>
     );
@@ -200,7 +222,7 @@ export default function FriendsPage() {
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-white">{sender?.username || "Unbekannter Nutzer"}</span>
-                          {renderRoleBadge(sender?.role)}
+                          {renderRoleBadge(sender)}
                         </div>
                         <div className="text-xs font-mono text-slate-400">ELO: <span className="text-cyan-400 font-bold">{sender?.elo ?? 1000}</span></div>
                       </div>
@@ -250,7 +272,7 @@ export default function FriendsPage() {
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-white hover:text-indigo-300 transition-colors">{friend?.username || "Unbekannter Nutzer"}</span>
-                          {renderRoleBadge(friend?.role)}
+                          {renderRoleBadge(friend)}
                         </div>
                         <div className="text-xs font-mono text-slate-400">ELO: <span className="text-indigo-400 font-bold">{friend?.elo ?? 1000}</span></div>
                       </div>
@@ -318,7 +340,7 @@ export default function FriendsPage() {
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-white group-hover:text-cyan-300 transition-colors">{user.username}</span>
-                        {renderRoleBadge(user.role)}
+                        {renderRoleBadge(user)}
                       </div>
                       <div className="text-xs font-mono text-slate-400">ELO: <span className="text-white font-bold">{user.elo ?? 1000}</span></div>
                     </div>
@@ -350,7 +372,7 @@ export default function FriendsPage() {
   );
 }
 
-function UserProfileModal({ user, isOpen, onClose, currentUserId, renderRoleBadge }: { user: any, isOpen: boolean, onClose: () => void, currentUserId: string | null, renderRoleBadge: (role: string) => React.ReactNode }) {
+function UserProfileModal({ user, isOpen, onClose, currentUserId, renderRoleBadge }: { user: any, isOpen: boolean, onClose: () => void, currentUserId: string | null, renderRoleBadge: (user: any) => React.ReactNode }) {
   const [stats, setStats] = useState({ totalMatches: 0, wins: 0, losses: 0 });
   const [realElo, setRealElo] = useState<number>(user.elo ?? 1000);
   const [loading, setLoading] = useState(true);
@@ -436,7 +458,7 @@ function UserProfileModal({ user, isOpen, onClose, currentUserId, renderRoleBadg
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <h2 className="text-xl font-bold text-white">{user.username}</h2>
-              {renderRoleBadge(user.role)}
+              {renderRoleBadge(user)}
             </div>
             <p className="text-xs font-mono text-slate-400">
               Member seit: {user.created_at ? new Date(user.created_at).toLocaleDateString("de-DE") : "Unbekannt"}
