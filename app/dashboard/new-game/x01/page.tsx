@@ -10,13 +10,13 @@ export default function X01ConfigPage() {
   const [startScore, setStartScore] = useState<number>(501);
   const [checkoutMode, setCheckoutMode] = useState<string>("Double Out");
   
-  // Neue Konfigurationsoptionen
-  const [matchModeType, setMatchModeType] = useState<string>("First to"); // "First to" oder "Best of"
+  // Konfigurationsoptionen
+  const [matchModeType, setMatchModeType] = useState<string>("First to");
   const [targetLegs, setTargetLegs] = useState<number>(3);
   const [targetSets, setTargetSets] = useState<number>(1);
   const [manualFinish, setManualFinish] = useState<boolean>(false);
 
-  // FIX: Startet standardmäßig leer, keine voreingestellten Spieler 1 & 2 mehr!
+  // Startet leer, damit man Spieler selbst hinzufügen muss
   const [players, setPlayers] = useState<string[]>([]);
   const [newPlayerName, setNewPlayerName] = useState<string>("");
   const [botDifficulty, setBotDifficulty] = useState<number>(60);
@@ -44,10 +44,7 @@ export default function X01ConfigPage() {
     }
 
     const { data: { session } } = await supabase.auth.getSession();
-    if (!session || !session.user) {
-      router.push("/login");
-      return;
-    }
+    const userId = session?.user?.id || null;
 
     const matchId = Math.random().toString(36).substring(2, 9);
     const matchData = {
@@ -69,18 +66,21 @@ export default function X01ConfigPage() {
       createdAt: new Date().toISOString(),
     };
 
-    // In Supabase speichern (user_id wird automatisch zugeordnet)
-    const { error } = await supabase.from("matches").insert([
-      {
-        id: matchId,
-        user_id: session.user.id,
-        match_data: matchData,
-      },
-    ]);
+    // Speichern in der Supabase Datenbank für Statistiken
+    const insertPayload: any = {
+      id: matchId,
+      match_data: matchData,
+    };
+
+    if (userId) {
+      insertPayload.user_id = userId;
+    }
+
+    const { error } = await supabase.from("matches").insert([insertPayload]);
 
     if (error) {
-      console.error("Fehler beim Erstellen des Matches in Supabase:", error.message);
-      alert("Fehler beim Starten des Matches. Bitte versuche es erneut.");
+      console.error("Fehler beim Speichern in Supabase:", error.message);
+      alert("Fehler beim Starten des Matches in der Datenbank: " + error.message);
       return;
     }
 
@@ -103,48 +103,26 @@ export default function X01ConfigPage() {
           
           <div>
             <h1 className="text-2xl font-black text-white tracking-wide">X01 Match Konfigurator</h1>
-            <p className="text-xs text-slate-400 mt-1">Konfiguriere Legs, Sets und Bot-Stärken im modernen Glass-Look.</p>
+            <p className="text-xs text-slate-400 mt-1">Konfiguriere Legs, Sets und Bot-Stärken für die Datenbank.</p>
           </div>
 
           {/* Start Score */}
           <div className="space-y-2">
             <label className="text-xs font-mono uppercase text-cyan-300 font-bold tracking-wider block">Start Score</label>
             <div className="grid grid-cols-4 gap-2">
-              {[301, 501, 701, 1001].map((score) => {
-                if (score === 501) {
-                  return (
-                    <button
-                      key={score}
-                      onClick={() => setStartScore(score)}
-                      className={`relative py-4 rounded-2xl font-black text-sm transition-all border cursor-pointer ${
-                        startScore === score
-                          ? "bg-gradient-to-r from-cyan-500 to-blue-600 border-cyan-400 text-white shadow-lg shadow-cyan-950/50 ring-2 ring-cyan-400/30"
-                          : "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10"
-                      }`}
-                    >
-                      {score}
-                      <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-2 bg-slate-950 border border-dashed border-cyan-400/80 rounded-md">
-                        <span className="text-[8px] font-mono font-bold text-cyan-300 tracking-tighter uppercase whitespace-nowrap">
-                          STATS AVAILABLE
-                        </span>
-                      </div>
-                    </button>
-                  );
-                }
-                return (
-                  <button
-                    key={score}
-                    onClick={() => setStartScore(score)}
-                    className={`py-3.5 rounded-2xl font-black text-sm transition-all border cursor-pointer ${
-                      startScore === score
-                        ? "bg-gradient-to-r from-cyan-500 to-blue-600 border-cyan-400 text-white shadow-lg shadow-cyan-950/50 ring-2 ring-cyan-400/30"
-                        : "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10"
-                    }`}
-                  >
-                    {score}
-                  </button>
-                );
-              })}
+              {[301, 501, 701, 1001].map((score) => (
+                <button
+                  key={score}
+                  onClick={() => setStartScore(score)}
+                  className={`py-3.5 rounded-2xl font-black text-sm transition-all border cursor-pointer ${
+                    startScore === score
+                      ? "bg-gradient-to-r from-cyan-500 to-blue-600 border-cyan-400 text-white shadow-lg shadow-cyan-950/50 ring-2 ring-cyan-400/30"
+                      : "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10"
+                  }`}
+                >
+                  {score}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -261,7 +239,7 @@ export default function X01ConfigPage() {
               </button>
             </div>
 
-            {/* Spielerliste (jetzt leer zu Beginn) */}
+            {/* Spielerliste */}
             <div className="space-y-2 pt-1">
               {players.length === 0 ? (
                 <div className="text-center py-4 text-xs font-mono text-slate-500 border border-dashed border-white/10 rounded-2xl">
@@ -284,7 +262,7 @@ export default function X01ConfigPage() {
             onClick={startGame}
             className="w-full py-4 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-sm uppercase tracking-widest rounded-2xl shadow-xl shadow-cyan-950/50 transition-all cursor-pointer"
           >
-            Match starten 🎯
+            Match in Datenbank speichern & starten 🎯
           </button>
 
         </div>
