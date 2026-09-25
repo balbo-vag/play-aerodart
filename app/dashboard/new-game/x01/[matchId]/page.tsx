@@ -27,6 +27,10 @@ export default function X01MatchPage() {
   const [multiplier, setMultiplier] = useState<number>(1);
   const [showCheckoutModal, setShowCheckoutModal] = useState<boolean>(false);
 
+  // Eigene Shortcuts (inkl. localStorage Persistenz)
+  const [customShortcuts, setCustomShortcuts] = useState<number[]>([26, 41, 45, 60, 81, 100, 140, 180]);
+  const [newShortcutVal, setNewShortcutVal] = useState<string>("");
+
   useEffect(() => {
     if (matchId) {
       const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
@@ -45,6 +49,15 @@ export default function X01MatchPage() {
         setTotalDartsMatch(initialDarts);
         setTotalPointsMatch(initialDarts);
         setStatsHigh(initialStats);
+      }
+
+      const savedShortcuts = localStorage.getItem("aerodart_custom_shortcuts");
+      if (savedShortcuts) {
+        try {
+          setCustomShortcuts(JSON.parse(savedShortcuts));
+        } catch (e) {
+          console.error(e);
+        }
       }
     }
   }, [matchId]);
@@ -154,7 +167,7 @@ export default function X01MatchPage() {
 
   const submitTurn = (forcedDarts?: number[], customDartCount?: number) => {
     const darts = forcedDarts || currentTurnDarts;
-    const totalPoints = inputMode === "total" ? (forcedDarts ? forcedDarts[0] : Number(totalInputScore)) : darts.reduce((a, b) => a + b, 0);
+    const totalPoints = inputMode === "total" || forcedDarts ? (forcedDarts ? forcedDarts[0] : Number(totalInputScore)) : darts.reduce((a, b) => a + b, 0);
 
     if (totalPoints > 180) {
       alert("Ungültiger Wurf (max 180 Punkte).");
@@ -172,7 +185,7 @@ export default function X01MatchPage() {
     let valid = true;
     if (newScore < 0 || newScore === 1) valid = false;
 
-    if (newScore === 0 && valid && matchData.checkoutMode === "Double Out" && inputMode === "darts") {
+    if (newScore === 0 && valid && matchData.checkoutMode === "Double Out" && inputMode === "darts" && !forcedDarts) {
       const lastDart = darts.filter(d => d > 0).pop() || 0;
       const isDoubleOrBull = (lastDart > 0 && lastDart % 2 === 0) || lastDart === 50;
       if (!isDoubleOrBull) valid = false;
@@ -282,6 +295,25 @@ export default function X01MatchPage() {
     setActivePlayerIndex((prev) => (prev + 1) % matchData.players.length);
   };
 
+  const addCustomShortcut = () => {
+    const val = Number(newShortcutVal);
+    if (!isNaN(val) && val > 0 && val <= 180 && !customShortcuts.includes(val)) {
+      const updated = [...customShortcuts, val].sort((a, b) => a - b);
+      setCustomShortcuts(updated);
+      localStorage.setItem("aerodart_custom_shortcuts", JSON.stringify(updated));
+      setNewShortcutVal("");
+    } else {
+      alert("Bitte einen gültigen Wert zwischen 1 und 180 eingeben.");
+    }
+  };
+
+  const removeCustomShortcut = (val: number, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const updated = customShortcuts.filter(s => s !== val);
+    setCustomShortcuts(updated);
+    localStorage.setItem("aerodart_custom_shortcuts", JSON.stringify(updated));
+  };
+
   const getLegAvg = (player: string) => {
     const darts = dartsThrownLeg[player] || 0;
     if (darts === 0) return "0.0";
@@ -332,7 +364,7 @@ export default function X01MatchPage() {
             {checkoutText && !winner && !currentPlayer.includes("Bot") && (
               <button
                 onClick={() => setShowCheckoutModal(true)}
-                className="bg-emerald-500/20 border border-emerald-500/50 hover:bg-emerald-500/30 text-emerald-300 font-mono font-bold text-xs px-4 py-3 rounded-2xl transition-all shadow-lg flex items-center gap-2 animate-pulse"
+                className="bg-emerald-500/20 border border-emerald-500/50 hover:bg-emerald-500/30 text-emerald-300 font-mono font-bold text-xs px-4 py-3 rounded-2xl transition-all shadow-lg flex items-center gap-2 animate-pulse cursor-pointer"
               >
                 <span>🎯</span> Check-Out ({currentScore})
               </button>
@@ -361,7 +393,7 @@ export default function X01MatchPage() {
                   <button
                     key={dCount}
                     onClick={() => handleQuickCheckout(dCount)}
-                    className="py-4 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-300 font-mono font-black text-lg rounded-2xl transition-all shadow-lg"
+                    className="py-4 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-300 font-mono font-black text-lg rounded-2xl transition-all shadow-lg cursor-pointer"
                   >
                     {dCount} {dCount === 1 ? "Dart" : "Darts"}
                   </button>
@@ -370,7 +402,7 @@ export default function X01MatchPage() {
 
               <button
                 onClick={() => setShowCheckoutModal(false)}
-                className="w-full mt-2 py-2 text-xs font-mono text-slate-400 hover:text-white"
+                className="w-full mt-2 py-2 text-xs font-mono text-slate-400 hover:text-white cursor-pointer"
               >
                 Abbrechen
               </button>
@@ -422,12 +454,12 @@ export default function X01MatchPage() {
         </div>
 
         {!winner && !currentPlayer.includes("Bot") ? (
-          <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/10 rounded-3xl p-6 max-w-lg mx-auto space-y-6 shadow-2xl">
+          <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/10 rounded-3xl p-6 max-w-xl mx-auto space-y-6 shadow-2xl">
             
             <div className="grid grid-cols-2 gap-2 bg-black/40 p-1.5 rounded-2xl border border-white/10">
               <button
                 onClick={() => setInputMode("darts")}
-                className={`py-2.5 rounded-xl font-bold text-xs uppercase transition-all ${
+                className={`py-2.5 rounded-xl font-bold text-xs uppercase transition-all cursor-pointer ${
                   inputMode === "darts"
                     ? "bg-cyan-500/25 border border-cyan-400 text-cyan-200 shadow-md"
                     : "bg-transparent text-slate-400 hover:text-white"
@@ -437,7 +469,7 @@ export default function X01MatchPage() {
               </button>
               <button
                 onClick={() => setInputMode("total")}
-                className={`py-2.5 rounded-xl font-bold text-xs uppercase transition-all ${
+                className={`py-2.5 rounded-xl font-bold text-xs uppercase transition-all cursor-pointer ${
                   inputMode === "total"
                     ? "bg-cyan-500/25 border border-cyan-400 text-cyan-200 shadow-md"
                     : "bg-transparent text-slate-400 hover:text-white"
@@ -475,7 +507,7 @@ export default function X01MatchPage() {
                     <button
                       key={m.val}
                       onClick={() => setMultiplier(m.val)}
-                      className={`py-2 rounded-xl font-bold text-xs uppercase transition-all ${
+                      className={`py-2 rounded-xl font-bold text-xs uppercase transition-all cursor-pointer ${
                         multiplier === m.val
                           ? m.val === 3 
                             ? "bg-amber-500/30 border border-amber-400 text-amber-300 shadow-lg" 
@@ -499,57 +531,104 @@ export default function X01MatchPage() {
               </div>
             )}
 
+            {/* Breiteres Numpad, komplett ohne Scrollen */}
             <div className="space-y-2">
-              <div className="grid grid-cols-5 gap-1.5 max-h-48 overflow-y-auto pr-1">
-                {[20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 25, 50, 0].map((btn) => (
+              <div className="grid grid-cols-5 gap-2">
+                {[20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((btn) => (
                   <button
                     key={btn}
                     onClick={() => handleKeyPad(btn)}
-                    className="py-3 bg-white/5 border border-white/10 hover:border-cyan-400/50 hover:bg-cyan-500/10 rounded-xl font-mono font-bold text-sm text-white transition-all shadow"
+                    className="py-3.5 bg-white/5 border border-white/10 hover:border-cyan-400/50 hover:bg-cyan-500/10 rounded-xl font-mono font-bold text-base text-white transition-all shadow cursor-pointer"
                   >
-                    {inputMode === "darts" && multiplier > 1 && btn !== 0 && btn !== 25 && btn !== 50
+                    {inputMode === "darts" && multiplier > 1
                       ? `${multiplier === 3 ? 'T' : 'D'}${btn}`
-                      : inputMode === "darts" && multiplier > 1 && (btn === 25 || btn === 50)
-                      ? `D${btn}`
-                      : btn === 50 
-                      ? "Bull" 
                       : btn}
                   </button>
                 ))}
+              </div>
+
+              <div className="grid grid-cols-4 gap-2 pt-1">
+                <button
+                  onClick={() => handleKeyPad(25)}
+                  className="py-3.5 bg-white/5 border border-white/10 hover:border-cyan-400/50 hover:bg-cyan-500/10 rounded-xl font-mono font-bold text-sm text-white transition-all shadow cursor-pointer"
+                >
+                  25
+                </button>
+                <button
+                  onClick={() => handleKeyPad(50)}
+                  className="py-3.5 bg-white/5 border border-white/10 hover:border-cyan-400/50 hover:bg-cyan-500/10 rounded-xl font-mono font-bold text-sm text-white transition-all shadow cursor-pointer"
+                >
+                  Bull
+                </button>
+                <button
+                  onClick={() => handleKeyPad(0)}
+                  className="py-3.5 bg-white/5 border border-white/10 hover:border-cyan-400/50 hover:bg-cyan-500/10 rounded-xl font-mono font-bold text-sm text-white transition-all shadow cursor-pointer"
+                >
+                  0
+                </button>
                 <button
                   onClick={() => handleKeyPad("DEL")}
-                  className="py-3 bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 rounded-xl font-mono font-bold text-xs text-rose-300 transition-all shadow col-span-2"
+                  className="py-3.5 bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 rounded-xl font-mono font-bold text-xs text-rose-300 transition-all shadow cursor-pointer"
                 >
                   DEL
                 </button>
+              </div>
+
+              <button
+                onClick={() => handleKeyPad("ENTER")}
+                className="w-full py-3.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 rounded-xl font-mono font-bold text-xs uppercase tracking-wider text-white transition-all shadow-lg cursor-pointer mt-1"
+              >
+                ENTER ↵
+              </button>
+            </div>
+
+            {/* Quick-Score Shortcuts Sektion mit Miniüberschrift und eigener Shortcut-Erstellung */}
+            <div className="pt-4 border-t border-white/10 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-mono uppercase text-cyan-300 font-bold tracking-wider">⚡ Quick-Score Shortcuts (Komplette Aufnahme)</span>
+              </div>
+
+              <div className="grid grid-cols-4 gap-2">
+                {customShortcuts.map((val) => (
+                  <button
+                    key={val}
+                    onClick={() => {
+                      // Klick direkt als komplette Aufnahme werten (3 Darts, Gesamtsumme)
+                      submitTurn([val, 0, 0], 3);
+                    }}
+                    className="relative group py-2.5 bg-white/5 border border-white/10 hover:border-cyan-400/50 rounded-xl text-xs font-mono font-bold text-slate-200 transition-all hover:bg-cyan-500/10 cursor-pointer"
+                  >
+                    {val}
+                    <span
+                      onClick={(e) => removeCustomShortcut(val, e)}
+                      className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-rose-500 text-white rounded-full text-[9px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow"
+                      title="Shortcut löschen"
+                    >
+                      ×
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Eigene Shortcuts hinzufügen */}
+              <div className="flex gap-2 pt-1">
+                <input
+                  type="number"
+                  placeholder="Neuer Shortcut (z.B. 85)..."
+                  value={newShortcutVal}
+                  onChange={(e) => setNewShortcutVal(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') addCustomShortcut(); }}
+                  className="flex-1 bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 transition-all font-mono"
+                />
                 <button
-                  onClick={() => handleKeyPad("ENTER")}
-                  className="py-3 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 rounded-xl font-mono font-bold text-xs text-white transition-all shadow col-span-3"
+                  onClick={addCustomShortcut}
+                  className="bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl font-bold text-xs transition-all border border-white/10 cursor-pointer font-mono"
                 >
-                  ENTER ↵
+                  + Hinzufügen
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-4 gap-2 pt-3 border-t border-white/10">
-              {[26, 41, 45, 60, 81, 100, 140, 180].map((val) => (
-                <button
-                  key={val}
-                  onClick={() => {
-                    if (inputMode === "darts") {
-                      setCurrentTurnDarts([val, 0, 0]);
-                      setCurrentDartIndex(1);
-                      setMultiplier(1);
-                    } else {
-                      setTotalInputScore(String(val));
-                    }
-                  }}
-                  className="py-2.5 bg-white/5 border border-white/10 hover:border-cyan-400/50 rounded-xl text-xs font-mono font-bold text-slate-200 transition-all hover:bg-cyan-500/10"
-                >
-                  {val}
-                </button>
-              ))}
-            </div>
           </div>
         ) : currentPlayer.includes("Bot") && !winner ? (
           <div className="bg-white/[0.04] backdrop-blur-xl border border-white/10 rounded-3xl p-8 text-center space-y-3 max-w-md mx-auto shadow-2xl">
@@ -566,7 +645,7 @@ export default function X01MatchPage() {
             <p className="text-xs text-slate-300">Der Gewinner ist <span className="text-amber-400 font-bold text-base">{winner}</span>.</p>
             <button
               onClick={() => router.push("/dashboard/new-game")}
-              className="w-full py-4 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs uppercase tracking-widest rounded-2xl shadow-xl transition-all"
+              className="w-full py-4 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs uppercase tracking-widest rounded-2xl shadow-xl transition-all cursor-pointer"
             >
               Neues Match starten 🎯
             </button>
