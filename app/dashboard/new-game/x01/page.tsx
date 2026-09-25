@@ -10,13 +10,11 @@ export default function X01ConfigPage() {
   const [startScore, setStartScore] = useState<number>(501);
   const [checkoutMode, setCheckoutMode] = useState<string>("Double Out");
   
-  // Konfigurationsoptionen
   const [matchModeType, setMatchModeType] = useState<string>("First to");
   const [targetLegs, setTargetLegs] = useState<number>(3);
   const [targetSets, setTargetSets] = useState<number>(1);
   const [manualFinish, setManualFinish] = useState<boolean>(false);
 
-  // Startet leer, damit man Spieler selbst hinzufügen muss
   const [players, setPlayers] = useState<string[]>([]);
   const [newPlayerName, setNewPlayerName] = useState<string>("");
   const [botDifficulty, setBotDifficulty] = useState<number>(60);
@@ -46,7 +44,9 @@ export default function X01ConfigPage() {
     const { data: { session } } = await supabase.auth.getSession();
     const userId = session?.user?.id || null;
 
-    const matchId = Math.random().toString(36).substring(2, 9);
+    // Hier wird jetzt sauber eine echte UUID für Supabase generiert
+    const matchId = crypto.randomUUID();[cite: 10]
+    
     const matchData = {
       matchId,
       gameType: "X01",
@@ -66,9 +66,8 @@ export default function X01ConfigPage() {
       createdAt: new Date().toISOString(),
     };
 
-    // Speichern in der Supabase Datenbank für Statistiken
     const insertPayload: any = {
-      id: matchId,
+      id: matchId, // Valide UUID für das Supabase UUID-Feld
       match_data: matchData,
     };
 
@@ -83,6 +82,10 @@ export default function X01ConfigPage() {
       alert("Fehler beim Starten des Matches in der Datenbank: " + error.message);
       return;
     }
+
+    // Zusätzlich im localStorage speichern, damit die Match-Seite darauf zugreifen kann
+    const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
+    localStorage.setItem("aerodart_match_history", JSON.stringify([matchData, ...history]));
 
     router.push(`/dashboard/new-game/x01/${matchId}`);
   };
@@ -106,7 +109,6 @@ export default function X01ConfigPage() {
             <p className="text-xs text-slate-400 mt-1">Konfiguriere Legs, Sets und Bot-Stärken für die Datenbank.</p>
           </div>
 
-          {/* Start Score */}
           <div className="space-y-2">
             <label className="text-xs font-mono uppercase text-cyan-300 font-bold tracking-wider block">Start Score</label>
             <div className="grid grid-cols-4 gap-2">
@@ -126,7 +128,6 @@ export default function X01ConfigPage() {
             </div>
           </div>
 
-          {/* Checkout Mode */}
           <div className="space-y-2">
             <label className="text-xs font-mono uppercase text-cyan-300 font-bold tracking-wider block">Checkout Modus</label>
             <div className="grid grid-cols-3 gap-2">
@@ -146,7 +147,6 @@ export default function X01ConfigPage() {
             </div>
           </div>
 
-          {/* Legs & Sets Einstellungen */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-white/10">
             <div className="space-y-2">
               <label className="text-xs font-mono uppercase text-cyan-300 font-bold tracking-wider block">Modus</label>
@@ -187,7 +187,6 @@ export default function X01ConfigPage() {
             </div>
           </div>
 
-          {/* Manuelles Finish Option */}
           <div className="bg-black/30 p-4 rounded-2xl border border-white/10 flex items-center justify-between">
             <div>
               <span className="text-xs font-bold text-white block">Manuelles Match-Ende per Finish-Button</span>
@@ -201,7 +200,6 @@ export default function X01ConfigPage() {
             />
           </div>
 
-          {/* Spieler & Bots */}
           <div className="space-y-3 pt-2 border-t border-white/10">
             <label className="text-xs font-mono uppercase text-cyan-300 font-bold tracking-wider block">Spieler & Bots hinzufügen</label>
             
@@ -219,7 +217,6 @@ export default function X01ConfigPage() {
               </button>
             </div>
 
-            {/* Bot Stärke */}
             <div className="bg-black/30 p-4 rounded-2xl border border-white/10 space-y-3">
               <div className="flex justify-between items-center text-xs">
                 <span className="font-mono text-slate-300">Bot Stärke (AVG): <strong className="text-cyan-400">{botDifficulty}</strong></span>
@@ -239,7 +236,6 @@ export default function X01ConfigPage() {
               </button>
             </div>
 
-            {/* Spielerliste */}
             <div className="space-y-2 pt-1">
               {players.length === 0 ? (
                 <div className="text-center py-4 text-xs font-mono text-slate-500 border border-dashed border-white/10 rounded-2xl">
