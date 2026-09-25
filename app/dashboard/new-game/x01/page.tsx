@@ -44,8 +44,8 @@ export default function X01ConfigPage() {
     const { data: { session } } = await supabase.auth.getSession();
     const userId = session?.user?.id || null;
 
-    // Hier wird jetzt sauber eine echte UUID für Supabase generiert
-    const matchId = crypto.randomUUID();[cite: 10]
+    // Generiert eine echte, einzigartige UUID für Supabase
+    const matchId = crypto.randomUUID();
     
     const matchData = {
       matchId,
@@ -67,7 +67,7 @@ export default function X01ConfigPage() {
     };
 
     const insertPayload: any = {
-      id: matchId, // Valide UUID für das Supabase UUID-Feld
+      id: matchId,
       match_data: matchData,
     };
 
@@ -83,7 +83,6 @@ export default function X01ConfigPage() {
       return;
     }
 
-    // Zusätzlich im localStorage speichern, damit die Match-Seite darauf zugreifen kann
     const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
     localStorage.setItem("aerodart_match_history", JSON.stringify([matchData, ...history]));
 
