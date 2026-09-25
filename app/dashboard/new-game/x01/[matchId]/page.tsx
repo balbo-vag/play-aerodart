@@ -27,7 +27,6 @@ export default function X01MatchPage() {
   const [multiplier, setMultiplier] = useState<number>(1);
   const [showCheckoutModal, setShowCheckoutModal] = useState<boolean>(false);
 
-  // Eigene Shortcuts (inkl. localStorage Persistenz)
   const [customShortcuts, setCustomShortcuts] = useState<number[]>([26, 41, 45, 60, 81, 100, 140, 180]);
   const [newShortcutVal, setNewShortcutVal] = useState<string>("");
 
@@ -62,7 +61,6 @@ export default function X01MatchPage() {
     }
   }, [matchId]);
 
-  // Automatischer Start, falls der erste Spieler direkt ein Bot ist
   useEffect(() => {
     if (matchData && matchData.players && matchData.players.length > 0) {
       const firstPlayer = matchData.players[activePlayerIndex];
@@ -94,10 +92,9 @@ export default function X01MatchPage() {
     localStorage.setItem("aerodart_match_history", JSON.stringify(updated));
   };
 
-  // Professionelle Checkout-Wege basierend auf dem Restscore (Double Out Logik)
   const getCheckoutWay = (score: number) => {
     if (score > 170 || score === 1 || score === 169 || score === 168 || score === 166 || score === 165 || score === 163 || score === 162 || score === 159) {
-      return null; // Nicht mit 3 Darts auszuchecken bei Double Out
+      return null;
     }
 
     const checkouts: { [key: number]: string } = {
@@ -132,7 +129,7 @@ export default function X01MatchPage() {
       135: "T20 • T15 • D15",
       134: "T20 • T14 • D16",
       133: "T20 • T19 • D8",
-      132: "T20 • T20 • D6", // oder Bull • Bull • D16
+      132: "T20 • T20 • D6",
       131: "T20 • T13 • D16",
       130: "T20 • 20 • Bull",
       129: "T19 • T16 • D12",
@@ -172,26 +169,16 @@ export default function X01MatchPage() {
     if (score === 50) return `Bull`;
     if (score <= 50) return `1 • D${(score - 1) / 2}`;
     
-    // Für alle übrigen zweistelligen/kleineren Restwerte
     const half = Math.floor(score / 2);
     if (half <= 20 && score % 2 === 0) return `${half} • D${half}`;
     
     return `Finish mgl.`;
   };
 
-  // Ermittelt welche Dart-Anzahlen für den jeweiligen Restscore logisch möglich sind
   const getAllowedDartCountsForCheckout = (score: number) => {
     if (score <= 0 || score > 170) return [];
-    
-    // 1-Dart Finishes: Gerade Zahlen 2 bis 40, und 50 (Bull)
     const can1Dart = (score <= 40 && score % 2 === 0) || score === 50;
-    
-    // 2-Dart Finishes: Maximales 2-Dart Finish ist 100 (T20 D20). 
-    // Ungerade Zahlen < 50 brauchen mind. 2 Darts (z.B. 3 = 1 + D1). 
-    // Zahlen wie 51, 53, 55 usw. sowie alle geraden/ungeraden bis 100 (ausser reine 1-Darter wenn man will, aber meistens wählt man 1 oder 2).
     const can2Dart = score <= 100 && score !== 1;
-
-    // 3-Dart Finishes: Ab 2 bis 170 (außer unlösbare Restwerte)
     const invalid3Darts = [1, 159, 162, 163, 165, 166, 168, 169];
     const can3Dart = !invalid3Darts.includes(score) && score <= 170;
 
@@ -200,7 +187,6 @@ export default function X01MatchPage() {
     if (can2Dart) options.push(2);
     if (can3Dart) options.push(3);
 
-    // Fallback falls Score kleiner oder gleich 0
     if (options.length === 0 && score > 0) options.push(3);
     return options;
   };
@@ -301,9 +287,13 @@ export default function X01MatchPage() {
     const newMatchDarts = (totalDartsMatch[currentPlayer] || 0) + dCount;
     const newMatchPoints = (totalPointsMatch[currentPlayer] || 0) + (valid ? totalPoints : 0);
 
-    setDartsThrownLeg({ ...dartsThrownLeg, [currentPlayer]: newLegDarts });
-    setTotalDartsMatch({ ...totalDartsMatch, [currentPlayer]: newMatchDarts });
-    setTotalPointsMatch({ ...totalPointsMatch, [currentPlayer]: newMatchPoints });
+    const updatedLegDarts = { ...dartsThrownLeg, [currentPlayer]: newLegDarts };
+    const updatedMatchDarts = { ...totalDartsMatch, [currentPlayer]: newMatchDarts };
+    const updatedMatchPoints = { ...totalPointsMatch, [currentPlayer]: newMatchPoints };
+
+    setDartsThrownLeg(updatedLegDarts);
+    setTotalDartsMatch(updatedMatchDarts);
+    setTotalPointsMatch(updatedMatchPoints);
     setScores(updatedScores);
 
     if (valid) {
@@ -321,10 +311,8 @@ export default function X01MatchPage() {
     setMultiplier(1);
 
     if (legWon) {
-      if (!matchData.manualFinish) {
-        saveMatchComplete(currentPlayer);
-        return;
-      }
+      saveMatchComplete(currentPlayer);
+      return;
     }
 
     const nextIndex = (activePlayerIndex + 1) % matchData.players.length;
@@ -348,12 +336,8 @@ export default function X01MatchPage() {
     setScores(updatedScores);
     setShowCheckoutModal(false);
 
-    if (!matchData.manualFinish) {
-      saveMatchComplete(currentPlayer);
-    } else {
-      const nextIndex = (activePlayerIndex + 1) % matchData.players.length;
-      setActivePlayerIndex(nextIndex);
-    }
+    // Sofortiges Beenden des Matches/Legs einleiten
+    saveMatchComplete(currentPlayer);
   };
 
   const simulateBot = (botIndex: number, botScore: number) => {
@@ -382,7 +366,7 @@ export default function X01MatchPage() {
     setTotalDartsMatch(prev => ({ ...prev, [botName]: (prev[botName] || 0) + 3 }));
     setTotalPointsMatch(prev => ({ ...prev, [botName]: (prev[botName] || 0) + points }));
 
-    if (legWon && !matchData.manualFinish) {
+    if (legWon) {
       saveMatchComplete(botName);
       return;
     }
@@ -409,11 +393,12 @@ export default function X01MatchPage() {
     localStorage.setItem("aerodart_custom_shortcuts", JSON.stringify(updated));
   };
 
+  // Korrigierte AVG-Berechnung: (Punkte / geworfene Darts) * 3
   const getLegAvg = (player: string) => {
     const darts = dartsThrownLeg[player] || 0;
     if (darts === 0) return "0.0";
     const pts = totalPointsMatch[player] || 0;
-    return ((pts / Math.max(darts, 1)) * 3).toFixed(1);
+    return ((pts / darts) * 3).toFixed(1);
   };
 
   const getMatchAvg = (player: string) => {
