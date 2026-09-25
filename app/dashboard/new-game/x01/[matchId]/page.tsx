@@ -94,20 +94,115 @@ export default function X01MatchPage() {
     localStorage.setItem("aerodart_match_history", JSON.stringify(updated));
   };
 
+  // Professionelle Checkout-Wege basierend auf dem Restscore (Double Out Logik)
   const getCheckoutWay = (score: number) => {
-    if (score > 170 || score === 1) return null;
+    if (score > 170 || score === 1 || score === 169 || score === 168 || score === 166 || score === 165 || score === 163 || score === 162 || score === 159) {
+      return null; // Nicht mit 3 Darts auszuchecken bei Double Out
+    }
+
     const checkouts: { [key: number]: string } = {
       170: "T20 • T20 • Bull",
       167: "T20 • T19 • Bull",
       164: "T20 • T18 • Bull",
       161: "T20 • T17 • Bull",
       160: "T20 • T20 • D20",
+      158: "T20 • T20 • D19",
+      157: "T20 • T19 • D20",
+      156: "T20 • T20 • D18",
+      155: "T20 • T19 • D19",
+      154: "T20 • T18 • D20",
+      153: "T20 • T19 • D18",
+      152: "T20 • T20 • D16",
+      151: "T20 • T17 • D20",
+      150: "T20 • T18 • D18",
+      149: "T20 • T19 • D16",
+      148: "T20 • T16 • D20",
+      147: "T20 • T17 • D18",
+      146: "T20 • T18 • D16",
+      145: "T20 • T15 • D20",
+      144: "T20 • T20 • D12",
+      143: "T20 • T17 • D16",
+      142: "T20 • T14 • D20",
+      141: "T20 • T19 • D12",
+      140: "T20 • T20 • D10",
+      139: "T20 • T13 • D20",
+      138: "T20 • T18 • D12",
+      137: "T20 • T15 • D16",
+      136: "T20 • T20 • D8",
+      135: "T20 • T15 • D15",
+      134: "T20 • T14 • D16",
+      133: "T20 • T19 • D8",
+      132: "T20 • T20 • D6", // oder Bull • Bull • D16
+      131: "T20 • T13 • D16",
+      130: "T20 • 20 • Bull",
+      129: "T19 • T16 • D12",
+      128: "T18 • T14 • D16",
+      127: "T20 • T17 • D8",
+      126: "T19 • T19 • D6",
+      125: "T18 • T17 • D10",
+      124: "T20 • T16 • D8",
+      123: "T19 • T16 • D9",
+      122: "T18 • T18 • D7",
+      121: "T20 • T15 • D8",
+      120: "T20 • 20 • D20",
+      119: "T19 • T10 • D16",
+      118: "T20 • 18 • D20",
+      117: "T20 • 17 • D20",
+      116: "T20 • 16 • D20",
+      115: "T20 • 15 • D20",
+      114: "T20 • 14 • D20",
+      113: "T20 • 13 • D20",
+      112: "T20 • 12 • D20",
+      111: "T20 • 19 • D16",
+      110: "T20 • 10 • D20",
+      109: "T20 • 9 • D20",
+      108: "T20 • 16 • D16",
+      107: "T19 • 10 • D20",
+      106: "T20 • 10 • D18",
+      105: "T20 • 13 • D16",
+      104: "T18 • 10 • D20",
+      103: "T19 • 10 • D18",
+      102: "T20 • 10 • D16",
+      101: "T17 • 10 • D20",
+      100: "T20 • D20",
     };
+
     if (checkouts[score]) return checkouts[score];
     if (score <= 40 && score % 2 === 0) return `D${score / 2}`;
     if (score === 50) return `Bull`;
     if (score <= 50) return `1 • D${(score - 1) / 2}`;
+    
+    // Für alle übrigen zweistelligen/kleineren Restwerte
+    const half = Math.floor(score / 2);
+    if (half <= 20 && score % 2 === 0) return `${half} • D${half}`;
+    
     return `Finish mgl.`;
+  };
+
+  // Ermittelt welche Dart-Anzahlen für den jeweiligen Restscore logisch möglich sind
+  const getAllowedDartCountsForCheckout = (score: number) => {
+    if (score <= 0 || score > 170) return [];
+    
+    // 1-Dart Finishes: Gerade Zahlen 2 bis 40, und 50 (Bull)
+    const can1Dart = (score <= 40 && score % 2 === 0) || score === 50;
+    
+    // 2-Dart Finishes: Maximales 2-Dart Finish ist 100 (T20 D20). 
+    // Ungerade Zahlen < 50 brauchen mind. 2 Darts (z.B. 3 = 1 + D1). 
+    // Zahlen wie 51, 53, 55 usw. sowie alle geraden/ungeraden bis 100 (ausser reine 1-Darter wenn man will, aber meistens wählt man 1 oder 2).
+    const can2Dart = score <= 100 && score !== 1;
+
+    // 3-Dart Finishes: Ab 2 bis 170 (außer unlösbare Restwerte)
+    const invalid3Darts = [1, 159, 162, 163, 165, 166, 168, 169];
+    const can3Dart = !invalid3Darts.includes(score) && score <= 170;
+
+    const options: number[] = [];
+    if (can1Dart) options.push(1);
+    if (can2Dart) options.push(2);
+    if (can3Dart) options.push(3);
+
+    // Fallback falls Score kleiner oder gleich 0
+    if (options.length === 0 && score > 0) options.push(3);
+    return options;
   };
 
   const handleNumberInput = (baseVal: number) => {
@@ -333,6 +428,7 @@ export default function X01MatchPage() {
   const currentPlayer = matchData.players[activePlayerIndex];
   const currentScore = scores[currentPlayer] || matchData.startScore;
   const checkoutText = getCheckoutWay(currentScore);
+  const allowedDartCounts = getAllowedDartCountsForCheckout(currentScore);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950/40 to-slate-900 text-slate-100 font-sans pb-32">
@@ -389,15 +485,23 @@ export default function X01MatchPage() {
               <p className="text-xs text-slate-300">Du hast <strong className="text-emerald-400 font-mono">{currentScore}</strong> Restpunkte ausgecheckt. Wie viele Darts hast du gebraucht?</p>
               
               <div className="grid grid-cols-3 gap-3 pt-2">
-                {[1, 2, 3].map((dCount) => (
-                  <button
-                    key={dCount}
-                    onClick={() => handleQuickCheckout(dCount)}
-                    className="py-4 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/50 text-emerald-300 font-mono font-black text-lg rounded-2xl transition-all shadow-lg cursor-pointer"
-                  >
-                    {dCount} {dCount === 1 ? "Dart" : "Darts"}
-                  </button>
-                ))}
+                {[1, 2, 3].map((dCount) => {
+                  const isPossible = allowedDartCounts.includes(dCount);
+                  return (
+                    <button
+                      key={dCount}
+                      disabled={!isPossible}
+                      onClick={() => handleQuickCheckout(dCount)}
+                      className={`py-4 font-mono font-black text-lg rounded-2xl transition-all shadow-lg ${
+                        isPossible
+                          ? "bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-400 text-emerald-300 cursor-pointer shadow-emerald-950/50"
+                          : "bg-white/5 border border-white/5 text-slate-600 opacity-40 cursor-not-allowed"
+                      }`}
+                    >
+                      {dCount} {dCount === 1 ? "Dart" : "Darts"}
+                    </button>
+                  );
+                })}
               </div>
 
               <button
@@ -531,7 +635,6 @@ export default function X01MatchPage() {
               </div>
             )}
 
-            {/* Breiteres Numpad, komplett ohne Scrollen */}
             <div className="space-y-2">
               <div className="grid grid-cols-5 gap-2">
                 {[20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((btn) => (
@@ -582,7 +685,6 @@ export default function X01MatchPage() {
               </button>
             </div>
 
-            {/* Quick-Score Shortcuts Sektion mit Miniüberschrift und eigener Shortcut-Erstellung */}
             <div className="pt-4 border-t border-white/10 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-mono uppercase text-cyan-300 font-bold tracking-wider">⚡ Quick-Score Shortcuts (Komplette Aufnahme)</span>
@@ -593,7 +695,6 @@ export default function X01MatchPage() {
                   <button
                     key={val}
                     onClick={() => {
-                      // Klick direkt als komplette Aufnahme werten (3 Darts, Gesamtsumme)
                       submitTurn([val, 0, 0], 3);
                     }}
                     className="relative group py-2.5 bg-white/5 border border-white/10 hover:border-cyan-400/50 rounded-xl text-xs font-mono font-bold text-slate-200 transition-all hover:bg-cyan-500/10 cursor-pointer"
@@ -610,7 +711,6 @@ export default function X01MatchPage() {
                 ))}
               </div>
 
-              {/* Eigene Shortcuts hinzufügen */}
               <div className="flex gap-2 pt-1">
                 <input
                   type="number"
