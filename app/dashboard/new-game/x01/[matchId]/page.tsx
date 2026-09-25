@@ -206,8 +206,63 @@ export default function X01MatchPage() {
       const nextIndex = currentDartIndex + 1;
       setCurrentDartIndex(nextIndex);
 
+      // Sofortige Live-Berechnung für jeden einzelnen Dart
+      const currentPlayer = matchData.players[activePlayerIndex];
+      const currentScore = scores[currentPlayer] ?? matchData.startScore;
+      const newScore = currentScore - calculatedVal;
+
+      let valid = true;
+      if (newScore < 0 || newScore === 1) valid = false;
+
+      // Double-Out Prüfung direkt beim letzten Dart oder wenn Score 0
+      if (newScore === 0 && valid && matchData.checkoutMode === "Double Out") {
+        const isDoubleOrBull = (calculatedVal > 0 && calculatedVal % 2 === 0) || calculatedVal === 50;
+        if (!isDoubleOrBull) valid = false;
+      }
+
+      let updatedScores = { ...scores };
+      let legWon = false;
+
+      if (newScore === 0 && valid) {
+        updatedScores[currentPlayer] = 0;
+        legWon = true;
+      } else if (valid) {
+        updatedScores[currentPlayer] = newScore;
+      }
+
+      // Punkte und Darts direkt für diesen einzelnen Dart aktualisieren
+      const newLegDarts = (dartsThrownLeg[currentPlayer] || 0) + 1;
+      const newMatchDarts = (totalDartsMatch[currentPlayer] || 0) + 1;
+      const newMatchPoints = (totalPointsMatch[currentPlayer] || 0) + (valid ? calculatedVal : 0);
+
+      setDartsThrownLeg({ ...dartsThrownLeg, [currentPlayer]: newLegDarts });
+      setTotalDartsMatch({ ...totalDartsMatch, [currentPlayer]: newMatchDarts });
+      setTotalPointsMatch({ ...totalPointsMatch, [currentPlayer]: newMatchPoints });
+      setScores(updatedScores);
+
+      if (legWon) {
+        saveMatchComplete(currentPlayer);
+        return;
+      }
+
       if (nextIndex === 3) {
-        setTimeout(() => submitTurn(newDarts), 200);
+        // Aufnahme ist komplett voll (nach 3 Darts) -> Statistiken prüfen und Spieler wechseln
+        const turnTotal = newDarts.reduce((a, b) => a + b, 0);
+        if (valid || turnTotal <= 180) {
+          let h = { ...statsHigh[currentPlayer] };
+          if (turnTotal >= 180) h.s180++;
+          else if (turnTotal >= 140) h.s140++;
+          else if (turnTotal >= 100) h.s100++;
+          else if (turnTotal >= 60) h.s60++;
+          setStatsHigh({ ...statsHigh, [currentPlayer]: h });
+        }
+
+        setTimeout(() => {
+          setCurrentTurnDarts([0, 0, 0]);
+          setCurrentDartIndex(0);
+          setMultiplier(1);
+          setActivePlayerIndex((activePlayerIndex + 1) % matchData.players.length);
+        }, 200);
       }
     }
   };
@@ -219,11 +274,25 @@ export default function X01MatchPage() {
       if (inputMode === "total") {
         setTotalInputScore(prev => prev.slice(0, -1));
       } else {
+        // Zurücksetzen des letzten Darts im Einzelmodus
         if (currentDartIndex > 0) {
+          const targetIndex = currentDartIndex - 1;
+          const removedVal = currentTurnDarts[targetIndex];
           const newDarts = [...currentTurnDarts];
-          newDarts[currentDartIndex - 1] = 0;
+          newDarts[targetIndex] = 0;
           setCurrentTurnDarts(newDarts);
-          setCurrentDartIndex(currentDartIndex - 1);
+          setCurrentDartIndex(targetIndex);
+
+          const currentPlayer = matchData.players[activePlayerIndex];
+          const currentScore = scores[currentPlayer] ?? matchData.startScore;
+          
+          // Punktestand und Darts wieder rückgängig machen
+          const restoredScore = currentScore + removedVal;
+          setScores({ ...scores, [currentPlayer]: restoredScore });
+          
+          setDartsThrownLeg(prev => ({ ...prev, [currentPlayer]: Math.max(0, (prev[currentPlayer] || 0) - 1) }));
+          setTotalDartsMatch(prev => ({ ...prev, [currentPlayer]: Math.max(0, (prev[currentPlayer] || 0) - 1) }));
+          setTotalPointsMatch(prev => ({ ...prev, [currentPlayer]: Math.max(0, (totalPointsMatch[currentPlayer] || 0) - removedVal) }));
         }
       }
     } else if (val === "ENTER") {
@@ -233,9 +302,25 @@ export default function X01MatchPage() {
           alert("Bitte einen gültigen Wert zwischen 0 und 180 eingeben.");
           return;
         }
-        submitTurn([total, 0, 0], 3);
+        submitTurnTotal(total);
       } else {
-        submitTurn();
+        // Falls man im Einzelmodus vorzeitig ENTER drückt (z.B. nach 1 oder 2 Darts)
+        if (currentDartIndex > 0) {
+          const currentPlayer = matchData.players[activePlayerIndex];
+          const turnTotal = currentTurnDarts.reduce((a, b) => a + b, 0);
+          
+          let h = { ...statsHigh[currentPlayer] };
+          if (turnTotal >= 180) h.s180++;
+          else if (turnTotal >= 140) h.s140++;
+          else if (turnTotal >= 100) h.s100++;
+          else if (turnTotal >= 60) h.s60++;
+          setStatsHigh({ ...statsHigh, [currentPlayer]: h });
+
+          setCurrentTurnDarts([0, 0, 0]);
+          setCurrentDartIndex(0);
+          setMultiplier(1);
+          setActivePlayerIndex((activePlayerIndex + 1) % matchData.players.length);
+        }
       }
     } else if (typeof val === "number") {
       if (inputMode === "total") {
@@ -246,16 +331,10 @@ export default function X01MatchPage() {
     }
   };
 
-  const submitTurn = (forcedDarts?: number[], customDartCount?: number) => {
-    const darts = forcedDarts || currentTurnDarts;
-    const totalPoints = inputMode === "total" || forcedDarts ? (forcedDarts ? forcedDarts[0] : Number(totalInputScore)) : darts.reduce((a, b) => a + b, 0);
-
+  const submitTurnTotal = (totalPoints: number, customDartCount?: number) => {
     if (totalPoints > 180) {
       alert("Ungültiger Wurf (max 180 Punkte).");
-      setCurrentTurnDarts([0, 0, 0]);
-      setCurrentDartIndex(0);
       setTotalInputScore("");
-      setMultiplier(1);
       return;
     }
 
@@ -266,10 +345,8 @@ export default function X01MatchPage() {
     let valid = true;
     if (newScore < 0 || newScore === 1) valid = false;
 
-    if (newScore === 0 && valid && matchData.checkoutMode === "Double Out" && inputMode === "darts" && !forcedDarts) {
-      const lastDart = darts.filter(d => d > 0).pop() || 0;
-      const isDoubleOrBull = (lastDart > 0 && lastDart % 2 === 0) || lastDart === 50;
-      if (!isDoubleOrBull) valid = false;
+    if (newScore === 0 && valid && matchData.checkoutMode === "Double Out") {
+      // Bei kompletter Aufnahme nehmen wir an, es wurde über Double ausgecheckt, wenn es valide ist
     }
 
     let updatedScores = { ...scores };
@@ -282,19 +359,16 @@ export default function X01MatchPage() {
       updatedScores[currentPlayer] = newScore;
     }
 
-    const dCount = customDartCount || (inputMode === "total" ? 3 : (darts.filter(d => d > 0).length || 3));
+    const dCount = customDartCount || 3;
     const newLegDarts = (dartsThrownLeg[currentPlayer] || 0) + dCount;
     const newMatchDarts = (totalDartsMatch[currentPlayer] || 0) + dCount;
     const newMatchPoints = (totalPointsMatch[currentPlayer] || 0) + (valid ? totalPoints : 0);
 
-    const updatedLegDarts = { ...dartsThrownLeg, [currentPlayer]: newLegDarts };
-    const updatedMatchDarts = { ...totalDartsMatch, [currentPlayer]: newMatchDarts };
-    const updatedMatchPoints = { ...totalPointsMatch, [currentPlayer]: newMatchPoints };
-
-    setDartsThrownLeg(updatedLegDarts);
-    setTotalDartsMatch(updatedMatchDarts);
-    setTotalPointsMatch(updatedMatchPoints);
+    setDartsThrownLeg({ ...dartsThrownLeg, [currentPlayer]: newLegDarts });
+    setTotalDartsMatch({ ...totalDartsMatch, [currentPlayer]: newMatchDarts });
+    setTotalPointsMatch({ ...totalPointsMatch, [currentPlayer]: newMatchPoints });
     setScores(updatedScores);
+    setTotalInputScore("");
 
     if (valid) {
       let h = { ...statsHigh[currentPlayer] };
@@ -305,18 +379,12 @@ export default function X01MatchPage() {
       setStatsHigh({ ...statsHigh, [currentPlayer]: h });
     }
 
-    setCurrentTurnDarts([0, 0, 0]);
-    setCurrentDartIndex(0);
-    setTotalInputScore("");
-    setMultiplier(1);
-
     if (legWon) {
       saveMatchComplete(currentPlayer);
       return;
     }
 
-    const nextIndex = (activePlayerIndex + 1) % matchData.players.length;
-    setActivePlayerIndex(nextIndex);
+    setActivePlayerIndex((activePlayerIndex + 1) % matchData.players.length);
   };
 
   const handleQuickCheckout = (dartsNeeded: number) => {
@@ -336,7 +404,6 @@ export default function X01MatchPage() {
     setScores(updatedScores);
     setShowCheckoutModal(false);
 
-    // Sofortiges Beenden des Matches/Legs einleiten
     saveMatchComplete(currentPlayer);
   };
 
@@ -393,7 +460,6 @@ export default function X01MatchPage() {
     localStorage.setItem("aerodart_custom_shortcuts", JSON.stringify(updated));
   };
 
-  // Korrigierte AVG-Berechnung: (Punkte / geworfene Darts) * 3
   const getLegAvg = (player: string) => {
     const darts = dartsThrownLeg[player] || 0;
     if (darts === 0) return "0.0";
@@ -666,7 +732,7 @@ export default function X01MatchPage() {
                 onClick={() => handleKeyPad("ENTER")}
                 className="w-full py-3.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 rounded-xl font-mono font-bold text-xs uppercase tracking-wider text-white transition-all shadow-lg cursor-pointer mt-1"
               >
-                ENTER ↵
+                {inputMode === "darts" ? "NÄCHSTER SPIELER ↵" : "ENTER ↵"}
               </button>
             </div>
 
@@ -680,7 +746,7 @@ export default function X01MatchPage() {
                   <button
                     key={val}
                     onClick={() => {
-                      submitTurn([val, 0, 0], 3);
+                      submitTurnTotal(val, 3);
                     }}
                     className="relative group py-2.5 bg-white/5 border border-white/10 hover:border-cyan-400/50 rounded-xl text-xs font-mono font-bold text-slate-200 transition-all hover:bg-cyan-500/10 cursor-pointer"
                   >
