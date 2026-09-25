@@ -49,6 +49,19 @@ export default function X01MatchPage() {
     }
   }, [matchId]);
 
+  // Automatischer Start, falls der erste Spieler direkt ein Bot ist
+  useEffect(() => {
+    if (matchData && matchData.players && matchData.players.length > 0) {
+      const firstPlayer = matchData.players[activePlayerIndex];
+      if (firstPlayer && firstPlayer.includes("Bot") && !winner) {
+        const timer = setTimeout(() => {
+          simulateBot(activePlayerIndex, scores[firstPlayer] ?? matchData.startScore);
+        }, 1000);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [matchData, activePlayerIndex, winner, scores]);
+
   const saveMatchComplete = (winningPlayer: string) => {
     setWinner(winningPlayer);
     const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
@@ -208,10 +221,6 @@ export default function X01MatchPage() {
 
     const nextIndex = (activePlayerIndex + 1) % matchData.players.length;
     setActivePlayerIndex(nextIndex);
-
-    if (matchData.players[nextIndex].includes("Bot")) {
-      setTimeout(() => simulateBot(nextIndex, updatedScores[matchData.players[nextIndex]]), 800);
-    }
   };
 
   const handleQuickCheckout = (dartsNeeded: number) => {
