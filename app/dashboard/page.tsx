@@ -144,11 +144,11 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Spiel starten Bild-Button und Support nebeneinander */}
+        {/* Spiel starten Bild-Button (abgerundet) und Support nebeneinander */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
           <div 
             onClick={() => router.push("/dashboard/new-game")}
-            className="cursor-pointer transition-transform hover:scale-105 active:scale-95 duration-200 flex justify-center w-full"
+            className="cursor-pointer transition-transform hover:scale-105 active:scale-95 duration-200 flex justify-center w-full rounded-2xl overflow-hidden shadow-xl"
           >
             <img 
               src="/Button_Spiel_Starten.jpg" 
