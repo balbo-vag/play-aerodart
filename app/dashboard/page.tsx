@@ -144,26 +144,29 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Spiel starten Bild-Button (abgerundet) und Support nebeneinander */}
+        {/* Spiel starten und Support als Bild-Buttons mit dynamischem Glow */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
           <div 
             onClick={() => router.push("/dashboard/new-game")}
-            className="cursor-pointer transition-transform hover:scale-105 active:scale-95 duration-200 flex justify-center w-full rounded-2xl overflow-hidden shadow-xl"
+            className="cursor-pointer group flex justify-center w-full"
           >
             <img 
               src="/Button_Spiel_Starten.jpg" 
               alt="Spiel starten" 
-              className="w-full h-auto max-h-[88px] object-contain rounded-2xl drop-shadow-[0_0_20px_rgba(168,85,247,0.4)]"
+              className="w-full h-auto max-h-[88px] object-contain rounded-2xl transition-all duration-300 group-hover:scale-105 group-hover:drop-shadow-[0_0_25px_rgba(168,85,247,0.8)] drop-shadow-[0_0_10px_rgba(168,85,247,0.4)]"
             />
           </div>
 
-          <button
+          <div 
             onClick={() => router.push("/dashboard/support")}
-            className="py-5 px-6 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-cyan-400/40 text-slate-200 font-bold text-sm uppercase tracking-wider rounded-2xl shadow-xl transition-all flex items-center justify-center gap-3 w-full"
+            className="cursor-pointer group flex justify-center w-full"
           >
-            <span className="text-xl">🛠️</span>
-            Support
-          </button>
+            <img 
+              src="/Support.jpg" 
+              alt="Support" 
+              className="w-full h-auto max-h-[88px] object-contain rounded-2xl transition-all duration-300 group-hover:scale-105 group-hover:drop-shadow-[0_0_25px_rgba(168,85,247,0.8)] drop-shadow-[0_0_10px_rgba(168,85,247,0.4)]"
+            />
+          </div>
         </div>
 
         {/* TOURNAMENTS SEKTION */}
