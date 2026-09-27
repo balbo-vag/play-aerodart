@@ -59,17 +59,16 @@ export default function DashboardPage() {
         s180: c180,
       });
 
-      generateScheduledTournaments();
+      await generateAndSyncTournaments();
     }
 
     loadData();
   }, [router]);
 
-  // Automatische Turnier-Generierung nach deinen exakten Zeitregeln
-  const generateScheduledTournaments = () => {
+  // Automatische Berechnung UND sofortige Synchronisation in Supabase im Hintergrund
+  const generateAndSyncTournaments = async () => {
     const now = new Date();
     const currentHour = now.getHours();
-
     const tournamentsList = [];
 
     // 1. FlyHigh Sprint (Jede gerade volle Stunde)
@@ -77,9 +76,10 @@ export default function DashboardPage() {
     if (nextFlyHighHour > 23) nextFlyHighHour = 0;
     const flyHighTime = new Date(now);
     flyHighTime.setHours(nextFlyHighHour, 0, 0, 0);
+    const flyHighId = `flyhigh-${nextFlyHighHour}h`;
 
     tournamentsList.push({
-      id: `flyhigh-${nextFlyHighHour}h`,
+      id: flyHighId,
       title: "FlyHigh Sprint",
       tag: "All Averages",
       format: "501 • First to 3 Legs",
@@ -94,9 +94,10 @@ export default function DashboardPage() {
     if (nextAeroHour > 23) nextAeroHour = 2;
     const aeroTime = new Date(now);
     aeroTime.setHours(nextAeroHour, 0, 0, 0);
+    const aeroId = `aeromasters-${nextAeroHour}h`;
 
     tournamentsList.push({
-      id: `aeromasters-${nextAeroHour}h`,
+      id: aeroId,
       title: "AeroMasters Cup",
       tag: "Avg 40+",
       format: "501 • Best of 5 Legs",
@@ -107,12 +108,13 @@ export default function DashboardPage() {
 
     // 3. Nightflight Open (Abends stündlich von 19 bis 23 Uhr)
     let nextNightHour = currentHour < 19 ? 19 : currentHour + 1;
-    if (nextNightHour > 23) nextNightHour = 19; // Reset auf den nächsten Abend falls nach 23 Uhr
+    if (nextNightHour > 23) nextNightHour = 19;
     const nightTime = new Date(now);
     nightTime.setHours(nextNightHour, 0, 0, 0);
+    const nightId = `nightflight-${nextNightHour}h`;
 
     tournamentsList.push({
-      id: `nightflight-${nextNightHour}h`,
+      id: nightId,
       title: "Nightflight Open",
       tag: "Avg 50+",
       format: "701 • First to 2 Legs",
@@ -122,6 +124,27 @@ export default function DashboardPage() {
     });
 
     setDynamicTournaments(tournamentsList);
+
+    // Im Hintergrund prüfen, ob diese Turniere schon in Supabase existieren – wenn nicht, anlegen!
+    for (const t of tournamentsList) {
+      const { data: existing } = await supabase
+        .from("tournaments")
+        .select("id")
+        .eq("id", t.id)
+        .maybeSingle();
+
+      if (!existing) {
+        await supabase.from("tournaments").insert([{
+          id: t.id,
+          title: t.title,
+          tag: t.tag,
+          format: t.format,
+          status: "open",
+          participants: [],
+          winner_id: null,
+        }]);
+      }
+    }
   };
 
   return (
@@ -236,7 +259,7 @@ export default function DashboardPage() {
                   ))}
                 </div>
 
-                {/* Einzigartige URL Weiterleitung zur Turnier-Detailseite */}
+                {/* Einzigartiger Link zu genau diesem zentralen Turnier */}
                 <button 
                   onClick={() => router.push(`/dashboard/tournaments/${t.id}`)}
                   className="w-full py-2.5 bg-gradient-to-r from-cyan-500/20 to-blue-500/20 hover:from-cyan-500/30 hover:to-blue-500/30 border border-cyan-400/40 text-cyan-200 font-bold text-xs rounded-xl transition-all shadow-[0_0_15px_rgba(34,211,238,0.1)]"

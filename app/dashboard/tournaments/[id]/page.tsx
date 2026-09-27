@@ -1,15 +1,15 @@
 "use client";
 
-import React, { useState, useEffect, use } from "react";
-import { useRouter } from "next/navigation";
+import React, { useState, useEffect } from "react";
+import { useRouter, useParams } from "next/navigation";
 import BottomNav from "@/components/BottomNav";
 import Sidebar from "@/components/Sidebar";
 import { supabase } from "@/lib/supabase";
 
-export default function TournamentDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const resolvedParams = use(params);
-  const tournamentId = resolvedParams.id;
+export default function TournamentDetailPage() {
   const router = useRouter();
+  const params = useParams();
+  const tournamentId = params?.id as string;
 
   const [user, setUser] = useState<any>(null);
   const [tournament, setTournament] = useState<any>(null);
@@ -18,6 +18,8 @@ export default function TournamentDetailPage({ params }: { params: Promise<{ id:
 
   useEffect(() => {
     async function initTournament() {
+      if (!tournamentId) return;
+
       const { data: { session } } = await supabase.auth.getSession();
       if (!session || !session.user) {
         router.push("/login");
@@ -25,25 +27,12 @@ export default function TournamentDetailPage({ params }: { params: Promise<{ id:
       }
       setUser(session.user);
 
-      // 1. Turnier in Supabase suchen oder initialisieren
-      let { data: tournData, error } = await supabase
+      // Lädt das exakte, vom System im Hintergrund erstellte Turnier aus Supabase
+      const { data: tournData } = await supabase
         .from("tournaments")
         .select("*")
         .eq("id", tournamentId)
-        .single();
-
-      if (!tournData) {
-        // Falls das Turnier frisch über die ID aufgerufen wurde, legen wir es dynamisch an
-        const initialData = {
-          id: tournamentId,
-          title: tournamentId.includes("flyhigh") ? "FlyHigh Sprint" : tournamentId.includes("aeromasters") ? "AeroMasters Cup" : "Nightflight Open",
-          status: "open", // open, active, completed, cancelled
-          participants: [session.user.id], // Direkt Ersteller oder leer starten
-          winner_id: null,
-        };
-        const { data: inserted } = await supabase.from("tournaments").insert([initialData]).select().single();
-        tournData = inserted;
-      }
+        .maybeSingle();
 
       if (tournData) {
         setTournament(tournData);
@@ -67,7 +56,11 @@ export default function TournamentDetailPage({ params }: { params: Promise<{ id:
   };
 
   if (loading) {
-    return <div className="min-h-screen bg-[#070913] text-white flex items-center justify-center font-mono">Lade Turnier-Arena...</div>;
+    return (
+      <div className="min-h-screen bg-[#070913] text-white flex items-center justify-center font-mono">
+        Lade Turnier-Arena...
+      </div>
+    );
   }
 
   return (
@@ -94,7 +87,7 @@ export default function TournamentDetailPage({ params }: { params: Promise<{ id:
 
           <div>
             <h1 className="text-3xl font-black text-white">{tournament?.title || "Turnier"}</h1>
-            <p className="text-sm text-slate-400 mt-1">Einzigartiger Turnier-Space. Spieler kämpfen im KO-System um die Krone.</p>
+            <p className="text-sm text-slate-400 mt-1">Einzigartiger Turnier-Space. Alle Spieler nutzen diesen Link, um sich einzutragen.</p>
           </div>
 
           <div className="bg-black/40 border border-white/10 rounded-2xl p-5 space-y-3">
