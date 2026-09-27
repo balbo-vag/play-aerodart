@@ -144,7 +144,7 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Spiel starten und Support als Bild-Buttons mit dynamischem Glow */}
+        {/* Spiel starten und Support perfekt bündige Bild-Buttons */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
           <div 
             onClick={() => router.push("/dashboard/new-game")}
@@ -153,7 +153,7 @@ export default function DashboardPage() {
             <img 
               src="/Button_Spiel_Starten.jpg" 
               alt="Spiel starten" 
-              className="w-full h-auto max-h-[88px] object-contain rounded-2xl transition-all duration-300 group-hover:scale-105 group-hover:drop-shadow-[0_0_25px_rgba(168,85,247,0.8)] drop-shadow-[0_0_10px_rgba(168,85,247,0.4)]"
+              className="w-full h-[88px] object-contain rounded-2xl transition-all duration-300 group-hover:scale-105 group-hover:drop-shadow-[0_0_25px_rgba(168,85,247,0.8)] drop-shadow-[0_0_10px_rgba(168,85,247,0.4)]"
             />
           </div>
 
@@ -164,7 +164,7 @@ export default function DashboardPage() {
             <img 
               src="/Support.jpg" 
               alt="Support" 
-              className="w-full h-auto max-h-[88px] object-contain rounded-2xl transition-all duration-300 group-hover:scale-105 group-hover:drop-shadow-[0_0_25px_rgba(168,85,247,0.8)] drop-shadow-[0_0_10px_rgba(168,85,247,0.4)]"
+              className="w-full h-[88px] object-contain rounded-2xl transition-all duration-300 group-hover:scale-105 group-hover:drop-shadow-[0_0_25px_rgba(168,85,247,0.8)] drop-shadow-[0_0_10px_rgba(168,85,247,0.4)]"
             />
           </div>
         </div>
