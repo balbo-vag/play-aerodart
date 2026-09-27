@@ -27,8 +27,8 @@ export default function TournamentDetailPage() {
       }
       setUser(session.user);
 
-      // Lädt das exakte, vom System im Hintergrund erstellte Turnier aus Supabase
-      const { data: tournData } = await supabase
+      // Turnier über die einzigartige Zufalls-ID aus Supabase laden
+      const { data: tournData, error } = await supabase
         .from("tournaments")
         .select("*")
         .eq("id", tournamentId)
@@ -44,15 +44,23 @@ export default function TournamentDetailPage() {
     initTournament();
   }, [tournamentId, router]);
 
+  // Anmeldung dauerhaft in Supabase speichern
   const handleRegister = async () => {
     if (!user || participants.includes(user.id)) return;
-    const updatedParticipants = [...participants, user.id];
+    
+    // Verhindere Duplikate im Array
+    const updatedParticipants = Array.from(new Set([...participants, user.id]));
 
     setParticipants(updatedParticipants);
-    await supabase
+
+    const { error } = await supabase
       .from("tournaments")
       .update({ participants: updatedParticipants })
       .eq("id", tournamentId);
+
+    if (error) {
+      console.error("Fehler bei der Turnier-Anmeldung:", error.message);
+    }
   };
 
   if (loading) {
@@ -71,7 +79,9 @@ export default function TournamentDetailPage() {
         <button onClick={() => router.push("/dashboard")} className="text-xs font-mono text-cyan-400 hover:underline">
           ← Zurück zum Dashboard
         </button>
-        <span className="text-xs font-mono text-slate-400 uppercase tracking-widest">Turnier ID: {tournamentId}</span>
+        <span className="text-xs font-mono text-slate-400 uppercase tracking-widest truncate max-w-[250px]">
+          ID: {tournamentId}
+        </span>
       </header>
 
       <main className="max-w-3xl mx-auto px-4 py-8 space-y-6">
@@ -87,7 +97,7 @@ export default function TournamentDetailPage() {
 
           <div>
             <h1 className="text-3xl font-black text-white">{tournament?.title || "Turnier"}</h1>
-            <p className="text-sm text-slate-400 mt-1">Einzigartiger Turnier-Space. Alle Spieler nutzen diesen Link, um sich einzutragen.</p>
+            <p className="text-sm text-slate-400 mt-1">Einzigartiger Turnier-Space. Teile diesen Link mit anderen Spielern!</p>
           </div>
 
           <div className="bg-black/40 border border-white/10 rounded-2xl p-5 space-y-3">
@@ -100,8 +110,8 @@ export default function TournamentDetailPage() {
             </p>
           </div>
 
-          {participants.includes(user?.id) ? (
-            <div className="w-full py-3.5 bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 rounded-xl font-bold text-center text-sm">
+          {user && participants.includes(user.id) ? (
+            <div className="w-full py-3.5 bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 rounded-xl font-bold text-center text-sm shadow-[0_0_15px_rgba(16,185,129,0.2)]">
               ✅ Du bist erfolgreich für dieses Turnier angemeldet!
             </div>
           ) : (

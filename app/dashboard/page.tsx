@@ -65,28 +65,17 @@ export default function DashboardPage() {
     loadData();
   }, [router]);
 
-  // Automatische Berechnung UND sofortige Synchronisation in Supabase im Hintergrund
+  // Generiert feste Turniere mit EINZIGARTIGEN, zufälligen URLs pro Event-Slot
   const generateAndSyncTournaments = async () => {
     const now = new Date();
     const currentHour = now.getHours();
-    const tournamentsList = [];
+    const todayStr = now.toISOString().split("T")[0]; // YYYY-MM-DD zur Unterscheidung nach Tagen
 
     // 1. FlyHigh Sprint (Jede gerade volle Stunde)
     let nextFlyHighHour = currentHour % 2 === 0 ? currentHour + 2 : currentHour + 1;
     if (nextFlyHighHour > 23) nextFlyHighHour = 0;
     const flyHighTime = new Date(now);
     flyHighTime.setHours(nextFlyHighHour, 0, 0, 0);
-    const flyHighId = `flyhigh-${nextFlyHighHour}h`;
-
-    tournamentsList.push({
-      id: flyHighId,
-      title: "FlyHigh Sprint",
-      tag: "All Averages",
-      format: "501 • First to 3 Legs",
-      startTime: flyHighTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      timestamp: flyHighTime.getTime(),
-      modes: ["Single In", "Double Out", "Bull Off"],
-    });
 
     // 2. AeroMasters Cup (Alle 2 Stunden)
     let nextAeroHour = Math.ceil(currentHour / 2) * 2;
@@ -94,57 +83,85 @@ export default function DashboardPage() {
     if (nextAeroHour > 23) nextAeroHour = 2;
     const aeroTime = new Date(now);
     aeroTime.setHours(nextAeroHour, 0, 0, 0);
-    const aeroId = `aeromasters-${nextAeroHour}h`;
-
-    tournamentsList.push({
-      id: aeroId,
-      title: "AeroMasters Cup",
-      tag: "Avg 40+",
-      format: "501 • Best of 5 Legs",
-      startTime: aeroTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      timestamp: aeroTime.getTime(),
-      modes: ["Single In", "Double Out", "Bull Off"],
-    });
 
     // 3. Nightflight Open (Abends stündlich von 19 bis 23 Uhr)
     let nextNightHour = currentHour < 19 ? 19 : currentHour + 1;
     if (nextNightHour > 23) nextNightHour = 19;
     const nightTime = new Date(now);
     nightTime.setHours(nextNightHour, 0, 0, 0);
-    const nightId = `nightflight-${nextNightHour}h`;
 
-    tournamentsList.push({
-      id: nightId,
-      title: "Nightflight Open",
-      tag: "Avg 50+",
-      format: "701 • First to 2 Legs",
-      startTime: nightTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      timestamp: nightTime.getTime(),
-      modes: ["Single In", "Double Out", "Bull Off"],
-    });
+    const baseSlots = [
+      {
+        slotKey: `flyhigh-${todayStr}-${nextFlyHighHour}h`,
+        title: "FlyHigh Sprint",
+        tag: "All Averages",
+        format: "501 • First to 3 Legs",
+        startTime: flyHighTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        modes: ["Single In", "Double Out", "Bull Off"],
+      },
+      {
+        slotKey: `aeromasters-${todayStr}-${nextAeroHour}h`,
+        title: "AeroMasters Cup",
+        tag: "Avg 40+",
+        format: "501 • Best of 5 Legs",
+        startTime: aeroTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        modes: ["Single In", "Double Out", "Bull Off"],
+      },
+      {
+        slotKey: `nightflight-${todayStr}-${nextNightHour}h`,
+        title: "Nightflight Open",
+        tag: "Avg 50+",
+        format: "701 • First to 2 Legs",
+        startTime: nightTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        modes: ["Single In", "Double Out", "Bull Off"],
+      }
+    ];
 
-    setDynamicTournaments(tournamentsList);
+    const finalizedList = [];
 
-    // Im Hintergrund prüfen, ob diese Turniere schon in Supabase existieren – wenn nicht, anlegen!
-    for (const t of tournamentsList) {
-      const { data: existing } = await supabase
+    for (const slot of baseSlots) {
+      // Prüfen, ob für diesen Zeitslot bereits ein Turnier in der DB existiert
+      let { data: existingList } = await supabase
         .from("tournaments")
-        .select("id")
-        .eq("id", t.id)
-        .maybeSingle();
+        .select("*")
+        .eq("slot_key", slot.slotKey);
 
-      if (!existing) {
-        await supabase.from("tournaments").insert([{
-          id: t.id,
-          title: t.title,
-          tag: t.tag,
-          format: t.format,
+      let targetTournament;
+
+      if (existingList && existingList.length > 0) {
+        targetTournament = existingList[0];
+      } else {
+        // Erzeuge eine einzigartige, zufällige URL-ID (z.B. "vmsik5i1-cke91jv-rj4k1n4")
+        const randomId = Math.random().toString(36).substring(2, 10) + "-" + 
+                         Math.random().toString(36).substring(2, 9) + "-" + 
+                         Math.random().toString(36).substring(2, 10);
+
+        const newEntry = {
+          id: randomId,
+          slot_key: slot.slotKey,
+          title: slot.title,
+          tag: slot.tag,
+          format: slot.format,
           status: "open",
           participants: [],
           winner_id: null,
-        }]);
+        };
+
+        const { data: inserted } = await supabase.from("tournaments").insert([newEntry]).select().single();
+        targetTournament = inserted || newEntry;
       }
+
+      finalizedList.push({
+        id: targetTournament.id,
+        title: slot.title,
+        tag: slot.tag,
+        format: slot.format,
+        startTime: slot.startTime,
+        modes: slot.modes,
+      });
     }
+
+    setDynamicTournaments(finalizedList);
   };
 
   return (
@@ -259,7 +276,7 @@ export default function DashboardPage() {
                   ))}
                 </div>
 
-                {/* Einzigartiger Link zu genau diesem zentralen Turnier */}
+                {/* Einzigartige, zufällige Turnier-URL */}
                 <button 
                   onClick={() => router.push(`/dashboard/tournaments/${t.id}`)}
                   className="w-full py-2.5 bg-gradient-to-r from-cyan-500/20 to-blue-500/20 hover:from-cyan-500/30 hover:to-blue-500/30 border border-cyan-400/40 text-cyan-200 font-bold text-xs rounded-xl transition-all shadow-[0_0_15px_rgba(34,211,238,0.1)]"
