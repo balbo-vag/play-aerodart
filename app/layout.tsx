@@ -1,8 +1,8 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "AeroDart",
-  description: "High-Performance Competitive Darts Platform",
+  title: "AeroDart Dashboard",
+  description: "FlyHigh for Everyone - AeroDart is a web application for managing and tracking your flights, providing you with real-time information and insights.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
