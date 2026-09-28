@@ -71,5 +71,3 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
     </aside>
   );
 }
-
-export default Sidebar;
