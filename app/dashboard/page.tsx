@@ -148,7 +148,7 @@ export default function DashboardPage() {
 
         {/* AeroDart FLY Button */}
         <button 
-          onClick={() => router.push("fly")} 
+          onClick={() => router.push("/fly")} 
           className="group relative overflow-hidden bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-amber-500/20 hover:from-amber-500/30 hover:to-orange-500/30 border border-amber-500/40 text-amber-300 font-bold text-xs px-5 py-2.5 rounded-2xl shadow-[0_0_20px_rgba(245,158,11,0.15)] transition-all backdrop-blur-xl"
         >
           <span className="relative z-10 flex items-center gap-1.5">
