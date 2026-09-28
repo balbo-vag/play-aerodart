@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import Sidebar from "@/components/Sidebar";
 import UserProfileModal from "@/components/UserProfileModal";
 import BottomNav from "@/components/BottomNav";
@@ -22,8 +23,15 @@ export default function AeroDartFlyPage() {
       {/* Header */}
       <header className="px-8 py-5 flex items-center justify-between border-b border-white/[0.08] bg-[#030408]/60 sticky top-0 z-40 backdrop-blur-3xl shadow-xl">
         <div className="flex items-center gap-3">
-          <span className="text-2xl">✈️</span>
-          <h1 className="text-lg font-black tracking-tight text-white">AERODART <span className="text-amber-400">FLY</span></h1>
+          <div className="relative w-36 h-9">
+            <Image 
+              src="/AeroFLY.png" 
+              alt="AeroFLY Logo" 
+              fill 
+              className="object-contain object-left" 
+              priority 
+            />
+          </div>
         </div>
         <button 
           onClick={() => router.push("/dashboard")}

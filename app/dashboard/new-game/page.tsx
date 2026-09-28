@@ -1,12 +1,15 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import BottomNav from "@/components/BottomNav";
 import Sidebar from "@/components/Sidebar";
+import UserProfileModal from "@/components/UserProfileModal";
 
 export default function NewGamePage() {
   const router = useRouter();
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   const gameModes = [
     { id: "x01", title: "X01 MATCH", tag: "Klassisch", desc: "Der Standard. Herunterzählen von Startpunkten bis auf Punkt Null mit Checkout.", active: true, path: "/dashboard/new-game/x01" },
@@ -20,50 +23,69 @@ export default function NewGamePage() {
   ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950/40 to-slate-900 text-slate-100 font-sans pb-32">
-      <Sidebar />
+    <div className="min-h-screen bg-[#030408] text-slate-100 font-sans pb-36 lg:pl-64 relative overflow-hidden selection:bg-cyan-500 selection:text-black">
       
-      <header className="px-6 py-4 flex items-center justify-between border-b border-white/10 bg-slate-950/60 sticky top-0 z-40 backdrop-blur-xl">
+      {/* 🌊 Liquid Glass Ambient Background Blobs */}
+      <div className="absolute -top-32 left-1/4 w-[700px] h-[700px] bg-cyan-600/10 rounded-full blur-[180px] pointer-events-none animate-pulse duration-1000" />
+      <div className="absolute top-1/4 right-[-10%] w-[600px] h-[600px] bg-indigo-600/10 rounded-full blur-[180px] pointer-events-none" />
+
+      {/* Seitenleiste */}
+      <Sidebar onOpenProfile={() => setIsProfileOpen(true)} />
+
+      {/* 🌟 Liquid Glass Header */}
+      <header className="px-8 py-5 flex items-center justify-between border-b border-white/[0.08] bg-[#030408]/60 sticky top-0 z-40 backdrop-blur-3xl shadow-[0_4px_30px_rgba(0,0,0,0.3)]">
         <div className="flex items-center cursor-pointer" onClick={() => router.push("/dashboard")}>
-          <img src="/logo.png" alt="AeroDart Logo" className="h-10 w-auto object-contain drop-shadow-[0_0_10px_rgba(168,85,247,0.4)]" />
+          <div className="relative w-36 h-10">
+            <Image 
+              src="/logo.png" 
+              alt="AeroDart Logo" 
+              fill 
+              className="object-contain object-left" 
+              priority 
+            />
+          </div>
         </div>
-        <button onClick={() => router.push("/dashboard")} className="text-xs font-mono font-bold text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 px-3.5 py-2 rounded-2xl hover:bg-cyan-500/20 transition-all shadow-lg">
-          ← Home
+        <button 
+          onClick={() => router.push("/dashboard")} 
+          className="text-xs font-semibold text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 px-4 py-2.5 rounded-2xl hover:bg-cyan-500/20 transition-all shadow-[0_0_20px_rgba(34,211,238,0.15)] backdrop-blur-xl"
+        >
+          ← Dashboard
         </button>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 py-8 space-y-6">
+      {/* 🚀 Main Grid Content */}
+      <main className="max-w-5xl mx-auto px-6 py-10 space-y-8 relative z-10">
         <div>
-          <h1 className="text-3xl font-black text-white tracking-wide">Wähle deinen Spielmodus</h1>
-          <p className="text-xs text-slate-400 mt-1">Klicke auf einen Modus, um ihn im nächsten Schritt anzupassen.</p>
+          <h1 className="text-3xl font-black text-white tracking-tight">Wähle deinen Spielmodus</h1>
+          <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">Klicke auf einen Modus, um ihn im nächsten Schritt anzupassen.</p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {gameModes.map((mode) => (
             <div
               key={mode.id}
               onClick={() => mode.active && mode.path && router.push(mode.path)}
-              className={`bg-white/[0.03] backdrop-blur-2xl border border-white/10 rounded-3xl p-6 transition-all shadow-xl flex flex-col justify-between ${
+              className={`bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-7 transition-all shadow-xl flex flex-col justify-between ${
                 mode.active
-                  ? "hover:border-cyan-400/60 cursor-pointer group hover:bg-white/[0.05]"
+                  ? "hover:border-cyan-400/40 hover:shadow-[0_8px_32px_0_rgba(34,211,238,0.15)] cursor-pointer group hover:bg-white/[0.05]"
                   : "opacity-60 cursor-not-allowed"
               }`}
             >
-              <div className="space-y-3">
+              <div className="space-y-3.5">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-black text-white group-hover:text-cyan-300 transition-colors">
+                  <h3 className="text-base font-bold text-white group-hover:text-cyan-300 transition-colors tracking-tight">
                     {mode.title}
                   </h3>
-                  <span className="text-[10px] font-mono font-bold bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 px-3 py-1 rounded-full uppercase">
+                  <span className="text-[10px] font-semibold bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 px-3 py-1 rounded-xl uppercase tracking-wider">
                     {mode.tag}
                   </span>
                 </div>
                 <p className="text-xs text-slate-400 leading-relaxed">{mode.desc}</p>
               </div>
 
-              <div className="mt-6 pt-4 border-t border-white/5 flex items-center justify-between text-xs font-mono">
+              <div className="mt-6 pt-4 border-t border-white/[0.06] flex items-center justify-between text-xs font-medium">
                 <span className="text-slate-500">{mode.active ? "Verfügbar" : "Demnächst"}</span>
-                <span className={mode.active ? "text-cyan-400 font-bold group-hover:translate-x-1 transition-transform" : "text-slate-600"}>
+                <span className={mode.active ? "text-cyan-400 font-semibold group-hover:translate-x-1.5 transition-transform duration-300" : "text-slate-600"}>
                   {mode.active ? "Konfigurieren →" : "Gesperrt"}
                 </span>
               </div>
@@ -72,7 +94,13 @@ export default function NewGamePage() {
         </div>
       </main>
 
-      <BottomNav />
+      {/* Profil Modal */}
+      <UserProfileModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
+
+      {/* BottomNav nur auf Mobile anzeigen */}
+      <div className="lg:hidden">
+        <BottomNav />
+      </div>
     </div>
   );
 }
