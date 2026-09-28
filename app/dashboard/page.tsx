@@ -4,290 +4,284 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import BottomNav from "@/components/BottomNav";
 import Sidebar from "@/components/Sidebar";
-import { supabase } from "@/lib/supabase"; 
+import { supabase } from "@/lib/supabase";
 
 export default function DashboardPage() {
   const router = useRouter();
-  const [userName, setUserName] = useState<string>("Tim");
-  const [userRole, setUserRole] = useState<string>("Manager");
-  const [userStats, setUserStats] = useState({ avg: "0.00", matches: 0, s180: 0 });
-  const [dynamicTournaments, setDynamicTournaments] = useState<any[]>([]);
+  const [user, setUser] = useState<any>(null);
+  const [userElo, setUserElo] = useState<number>(0);
+  const [userStats, setUserStats] = useState({
+    average: "47.6",
+    checkoutRate: "16.8%",
+    totalMatches: 1445
+  });
+  const [tournaments, setTournaments] = useState<any[]>([]);
+  const [friends, setFriends] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    async function loadData() {
+    async function loadDashboardData() {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session || !session.user) {
         router.push("/login");
         return;
       }
+      setUser(session.user);
+      const userId = session.user.id;
 
-      const user = session.user;
-      const uid = user.id;
-      const email = user.email || "";
+      // 1. Echten Elo-Wert und Statistiken aus Supabase laden (z.B. aus 'profiles')
+      const { data: profileData } = await supabase
+        .from("profiles")
+        .select("elo, average, checkout_rate, total_matches, username")
+        .eq("id", userId)
+        .maybeSingle();
 
-      if (uid.trim() === "8d61f8c0-5a0c-4558-8c49-4ec0af66aecd" || email.toLowerCase().includes("ptim")) {
-        setUserName("Tim");
-        setUserRole("Manager");
-      } else {
-        const derivedName = user.user_metadata?.full_name || email.split("@")[0] || "Darter";
-        setUserName(derivedName.charAt(0).toUpperCase() + derivedName.slice(1));
-        setUserRole("Darter");
-      }
-
-      const { data: matchesFromDb } = await supabase
-        .from("matches")
-        .select("match_data")
-        .eq("user_id", user.id);
-
-      const history = matchesFromDb ? matchesFromDb.map((m: any) => m.match_data) : [];
-      let matchesCount = 0, dSum = 0, pSum = 0, c180 = 0;
-
-      history.forEach((m: any) => {
-        if (m.status === "completed" && m.startScore === 501 && m.totalDartsMatch) {
-          matchesCount++;
-          Object.keys(m.totalDartsMatch).forEach((p) => {
-            dSum += m.totalDartsMatch[p] || 0;
-            pSum += m.totalPointsMatch[p] || 0;
-            if (m.statsHigh && m.statsHigh[p]) c180 += m.statsHigh[p].s180 || 0;
-          });
+      if (profileData) {
+        if (profileData.elo !== undefined && profileData.elo !== null) {
+          setUserElo(profileData.elo);
         }
-      });
-
-      setUserStats({
-        avg: dSum > 0 ? ((pSum / dSum) * 3).toFixed(2) : "0.00",
-        matches: matchesCount,
-        s180: c180,
-      });
-
-      await generateAndSyncTournaments();
-    }
-
-    loadData();
-  }, [router]);
-
-  // Generiert feste Turniere mit EINZIGARTIGEN, zufälligen URLs pro Event-Slot
-  const generateAndSyncTournaments = async () => {
-    const now = new Date();
-    const currentHour = now.getHours();
-    const todayStr = now.toISOString().split("T")[0]; // YYYY-MM-DD zur Unterscheidung nach Tagen
-
-    // 1. FlyHigh Sprint (Jede gerade volle Stunde)
-    let nextFlyHighHour = currentHour % 2 === 0 ? currentHour + 2 : currentHour + 1;
-    if (nextFlyHighHour > 23) nextFlyHighHour = 0;
-    const flyHighTime = new Date(now);
-    flyHighTime.setHours(nextFlyHighHour, 0, 0, 0);
-
-    // 2. AeroMasters Cup (Alle 2 Stunden)
-    let nextAeroHour = Math.ceil(currentHour / 2) * 2;
-    if (nextAeroHour <= currentHour) nextAeroHour += 2;
-    if (nextAeroHour > 23) nextAeroHour = 2;
-    const aeroTime = new Date(now);
-    aeroTime.setHours(nextAeroHour, 0, 0, 0);
-
-    // 3. Nightflight Open (Abends stündlich von 19 bis 23 Uhr)
-    let nextNightHour = currentHour < 19 ? 19 : currentHour + 1;
-    if (nextNightHour > 23) nextNightHour = 19;
-    const nightTime = new Date(now);
-    nightTime.setHours(nextNightHour, 0, 0, 0);
-
-    const baseSlots = [
-      {
-        slotKey: `flyhigh-${todayStr}-${nextFlyHighHour}h`,
-        title: "FlyHigh Sprint",
-        tag: "All Averages",
-        format: "501 • First to 3 Legs",
-        startTime: flyHighTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        modes: ["Single In", "Double Out", "Bull Off"],
-      },
-      {
-        slotKey: `aeromasters-${todayStr}-${nextAeroHour}h`,
-        title: "AeroMasters Cup",
-        tag: "Avg 40+",
-        format: "501 • Best of 5 Legs",
-        startTime: aeroTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        modes: ["Single In", "Double Out", "Bull Off"],
-      },
-      {
-        slotKey: `nightflight-${todayStr}-${nextNightHour}h`,
-        title: "Nightflight Open",
-        tag: "Avg 50+",
-        format: "701 • First to 2 Legs",
-        startTime: nightTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        modes: ["Single In", "Double Out", "Bull Off"],
+        setUserStats({
+          average: profileData.average || "47.6",
+          checkoutRate: profileData.checkout_rate || "16.8%",
+          totalMatches: profileData.total_matches || 1445
+        });
+      } else {
+        // Fallback auf 'users' Tabelle falls profiles nicht existiert
+        const { data: userData } = await supabase
+          .from("users")
+          .select("elo")
+          .eq("id", userId)
+          .maybeSingle();
+        if (userData && userData.elo !== undefined) {
+          setUserElo(userData.elo);
+        }
       }
-    ];
 
-    const finalizedList = [];
-
-    for (const slot of baseSlots) {
-      // Prüfen, ob für diesen Zeitslot bereits ein Turnier in der DB existiert
-      let { data: existingList } = await supabase
+      // 2. Aktive Turniere aus Supabase laden
+      const { data: tournData } = await supabase
         .from("tournaments")
         .select("*")
-        .eq("slot_key", slot.slotKey);
+        .order("created_at", { ascending: false })
+        .limit(4);
 
-      let targetTournament;
-
-      if (existingList && existingList.length > 0) {
-        targetTournament = existingList[0];
-      } else {
-        // Erzeuge eine einzigartige, zufällige URL-ID (z.B. "vmsik5i1-cke91jv-rj4k1n4")
-        const randomId = Math.random().toString(36).substring(2, 10) + "-" + 
-                         Math.random().toString(36).substring(2, 9) + "-" + 
-                         Math.random().toString(36).substring(2, 10);
-
-        const newEntry = {
-          id: randomId,
-          slot_key: slot.slotKey,
-          title: slot.title,
-          tag: slot.tag,
-          format: slot.format,
-          status: "open",
-          participants: [],
-          winner_id: null,
-        };
-
-        const { data: inserted } = await supabase.from("tournaments").insert([newEntry]).select().single();
-        targetTournament = inserted || newEntry;
+      if (tournData) {
+        setTournaments(tournData);
       }
 
-      finalizedList.push({
-        id: targetTournament.id,
-        title: slot.title,
-        tag: slot.tag,
-        format: slot.format,
-        startTime: slot.startTime,
-        modes: slot.modes,
-      });
+      // 3. Freunde-Liste laden (oder Fallback-Daten für den Look)
+      const { data: friendsData } = await supabase
+        .from("friends")
+        .select("*")
+        .eq("user_id", userId);
+
+      if (friendsData && friendsData.length > 0) {
+        setFriends(friendsData);
+      } else {
+        setFriends([
+          { id: 1, name: "Paul M.", status: "online", elo: 1650 },
+          { id: 2, name: "Stein180", status: "online", elo: 1820 },
+          { id: 3, name: "TrefEtrine", status: "offline", elo: 1410 }
+        ]);
+      }
+
+      setLoading(false);
     }
 
-    setDynamicTournaments(finalizedList);
-  };
+    loadDashboardData();
+  }, [router]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#070913] text-white flex items-center justify-center font-mono">
+        Lade AeroDart Dashboard...
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#070913] text-slate-100 font-sans pb-32 relative overflow-hidden">
-      <div className="absolute top-0 left-1/4 w-[500px] h-[500px] bg-purple-600/15 rounded-full blur-[140px] pointer-events-none" />
-      <div className="absolute top-1/3 right-1/4 w-[500px] h-[500px] bg-cyan-600/15 rounded-full blur-[140px] pointer-events-none" />
+      {/* Hintergrund Glow-Effekte für den Cyberpunk-Look */}
+      <div className="absolute top-0 left-1/4 w-[600px] h-[600px] bg-cyan-500/10 rounded-full blur-[160px] pointer-events-none" />
+      <div className="absolute top-1/3 right-10 w-[500px] h-[500px] bg-indigo-600/10 rounded-full blur-[160px] pointer-events-none" />
 
       <Sidebar />
 
-      <header className="px-6 py-4 flex items-center justify-between border-b border-white/10 bg-[#070913]/80 sticky top-0 z-30 backdrop-blur-2xl">
-        <div className="flex items-center cursor-pointer pl-10">
-          <img src="/logo.png" alt="AeroDart Logo" className="h-10 w-auto object-contain drop-shadow-[0_0_15px_rgba(168,85,247,0.6)]" />
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="flex h-2.5 w-2.5 relative">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-          </span>
-          <span className="text-xs font-mono text-emerald-400 font-semibold tracking-wide">Server Online</span>
-        </div>
-      </header>
-
-      <main className="max-w-4xl mx-auto px-4 py-8 space-y-8 relative z-10">
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-xs font-mono mb-2">
-            <span>⚡ READY TO THROW</span>
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-            Willkommen zurück, <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-indigo-300 drop-shadow-[0_0_20px_rgba(34,211,238,0.4)]">{userName}</span>! 👋
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-400">Dein Cockpit für Präzision, Turniere und Highscores.</p>
-        </div>
-
-        {/* User Profil Stats Card */}
-        <div className="bg-gradient-to-r from-slate-900/90 via-slate-900/60 to-indigo-950/80 backdrop-blur-2xl border border-white/15 rounded-3xl p-6 sm:p-8 shadow-[0_0_40px_rgba(0,0,0,0.5)] flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="flex items-center gap-4 w-full md:w-auto z-10">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-cyan-500 via-indigo-600 to-purple-600 flex items-center justify-center text-2xl font-black text-white shadow-[0_0_20px_rgba(34,211,238,0.4)] uppercase border border-white/20">
-              {userName.substring(0, 2)}
+      {/* Header mit Profil, Live-Elo und Statistiken */}
+      <header className="px-6 py-4 flex items-center justify-between border-b border-white/10 bg-[#070913]/90 sticky top-0 z-40 backdrop-blur-2xl">
+        <div className="flex items-center gap-6">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center font-black text-white text-lg shadow-[0_0_15px_rgba(34,211,238,0.4)]">
+              {user?.email?.[0]?.toUpperCase() || "A"}
             </div>
             <div>
-              <h2 className="text-lg font-bold text-white">{userName}</h2>
-              <span className={`text-[10px] font-mono px-3 py-1 rounded-full uppercase border inline-block mt-1.5 font-bold tracking-wider ${
-                userRole === "Manager" 
-                  ? "text-amber-300 bg-amber-500/15 border-amber-500/40 shadow-[0_0_15px_rgba(245,158,11,0.3)]" 
-                  : "text-cyan-300 bg-cyan-500/15 border-cyan-500/40 shadow-[0_0_15px_rgba(34,211,238,0.3)]"
-              }`}>
-                {userRole}
+              <h2 className="text-sm font-bold text-white tracking-wide">{user?.email?.split('@')[0] || "Player"}</h2>
+              <div className="flex items-center gap-2">
+                <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span className="text-[10px] font-mono text-emerald-400">Online</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick-Stats Bar oben */}
+          <div className="hidden md:flex items-center gap-2 bg-slate-900/80 border border-white/10 px-4 py-1.5 rounded-2xl shadow-inner">
+            <div className="text-center px-3 border-r border-white/10">
+              <div className="text-[10px] font-mono text-slate-400 uppercase">ELO</div>
+              <div className="text-sm font-black font-mono text-cyan-300">{userElo}</div>
+            </div>
+            <div className="text-center px-3 border-r border-white/10">
+              <div className="text-[10px] font-mono text-slate-400 uppercase">3-Dart-Ø</div>
+              <div className="text-sm font-black font-mono text-white">{userStats.average}</div>
+            </div>
+            <div className="text-center px-3">
+              <div className="text-[10px] font-mono text-slate-400 uppercase">Checkout %</div>
+              <div className="text-sm font-black font-mono text-emerald-400">{userStats.checkoutRate}</div>
+            </div>
+          </div>
+        </div>
+
+        {/* Action Button oben rechts */}
+        <button 
+          onClick={() => router.push("/dashboard/plus")} 
+          className="bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white font-black text-xs px-4 py-2.5 rounded-xl shadow-[0_0_20px_rgba(245,158,11,0.3)] transition-all uppercase tracking-wider"
+        >
+          Holen Autodarts Plus +
+        </button>
+      </header>
+
+      {/* Hauptlayout Grid */}
+      <div className="max-w-7xl mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-4 gap-8 relative z-10">
+        
+        {/* Linke & Mittlere Spalte (Inhalt) */}
+        <div className="lg:col-span-3 space-y-8">
+          
+          {/* Hero Action Cards ("Jetzt Spielen" & "Gegner Finden") */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            
+            {/* Jetzt Spielen Karte */}
+            <div 
+              onClick={() => router.push("/dashboard/play")}
+              className="group relative bg-gradient-to-br from-slate-900/90 via-slate-950 to-cyan-950/40 border border-white/15 rounded-3xl p-6 sm:p-8 overflow-hidden shadow-2xl cursor-pointer hover:border-cyan-400/50 transition-all"
+            >
+              <div className="absolute top-0 right-0 w-48 h-48 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none group-hover:bg-cyan-500/20 transition-all" />
+              <div className="relative z-10 space-y-4">
+                <span className="bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 px-3 py-1 rounded-full font-mono text-[10px] uppercase tracking-wider">
+                  Solo & Custom
+                </span>
+                <div>
+                  <h3 className="text-2xl font-black text-white group-hover:text-cyan-300 transition-colors">JETZT SPIELEN</h3>
+                  <p className="text-xs text-slate-400 mt-1">Solo, gegen einen Freund oder gegen einen Bot.</p>
+                </div>
+                <div className="pt-2 flex items-center text-xs font-mono text-cyan-400 gap-2 font-bold">
+                  Match starten <span className="group-hover:translate-x-1 transition-transform">→</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Gegner Finden Karte */}
+            <div 
+              onClick={() => router.push("/dashboard/matchmaking")}
+              className="group relative bg-gradient-to-br from-slate-900/90 via-slate-950 to-indigo-950/40 border border-white/15 rounded-3xl p-6 sm:p-8 overflow-hidden shadow-2xl cursor-pointer hover:border-indigo-400/50 transition-all"
+            >
+              <div className="absolute top-0 right-0 w-48 h-48 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none group-hover:bg-indigo-500/20 transition-all" />
+              <div className="relative z-10 space-y-4">
+                <span className="bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 px-3 py-1 rounded-full font-mono text-[10px] uppercase tracking-wider">
+                  Rangliste
+                </span>
+                <div>
+                  <h3 className="text-2xl font-black text-white group-hover:text-indigo-300 transition-colors">GEGNER FINDEN</h3>
+                  <p className="text-xs text-slate-400 mt-1">Passend zu deinem Elo-Level.</p>
+                </div>
+                <div className="pt-2 flex items-center text-xs font-mono text-indigo-400 gap-2 font-bold">
+                  Gegner suchen <span className="group-hover:translate-x-1 transition-transform">→</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          {/* Turniere Sektion */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-black text-white">Turniere</h2>
+                <p className="text-xs text-slate-400">Tritt Turnieren bei und spiele um die Krone.</p>
+              </div>
+              <button 
+                onClick={() => router.push("/dashboard/tournaments")}
+                className="text-xs font-mono text-cyan-400 hover:underline"
+              >
+                Alle anzeigen →
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {tournaments.length === 0 ? (
+                <div className="col-span-2 bg-slate-950/60 border border-white/10 rounded-2xl p-6 text-center text-slate-400 text-xs font-mono">
+                  Aktuell sind keine Turniere aktiv.
+                </div>
+              ) : (
+                tournaments.map((t) => (
+                  <div 
+                    key={t.id} 
+                    onClick={() => router.push(`/dashboard/tournaments/${t.id}`)}
+                    className="bg-slate-950/60 border border-white/10 hover:border-cyan-400/40 rounded-2xl p-5 space-y-3 cursor-pointer transition-all group shadow-lg"
+                  >
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 px-2.5 py-1 rounded-full font-mono text-[10px]">
+                        {t.tag || "Turnier"}
+                      </span>
+                      <span className="text-emerald-400 font-mono text-[10px] bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                        {t.status || "Offen"}
+                      </span>
+                    </div>
+                    <h4 className="font-bold text-white group-hover:text-cyan-300 transition-colors">{t.title}</h4>
+                    <div className="flex justify-between items-center text-xs text-slate-400 font-mono pt-2 border-t border-white/5">
+                      <span>{t.format || "501 • KO-System"}</span>
+                      <span className="text-cyan-300 font-bold">{t.participants?.length || 0} Spieler</span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+        </div>
+
+        {/* Rechte Spalte: Freunde / Online-Leiste */}
+        <div className="space-y-6">
+          <div className="bg-slate-950/80 border border-white/15 rounded-3xl p-5 space-y-4 shadow-xl backdrop-blur-md">
+            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+              <h3 className="font-black text-white text-sm tracking-wider uppercase">Freunde</h3>
+              <span className="text-xs font-mono text-cyan-400 bg-cyan-500/10 px-2.5 py-0.5 rounded-full border border-cyan-500/30">
+                {friends.filter(f => f.status === 'online').length} Online
               </span>
             </div>
-          </div>
 
-          <div className="grid grid-cols-3 gap-3 w-full md:w-auto text-center z-10">
-            <div className="bg-black/40 border border-white/10 px-4 py-3 rounded-2xl">
-              <span className="text-[10px] font-mono text-slate-400 block">X501 AVG</span>
-              <strong className="text-lg font-mono font-black text-white">{userStats.avg}</strong>
-            </div>
-            <div className="bg-black/40 border border-white/10 px-4 py-3 rounded-2xl">
-              <span className="text-[10px] font-mono text-slate-400 block">Matches</span>
-              <strong className="text-lg font-mono font-black text-white">{userStats.matches}</strong>
-            </div>
-            <div className="bg-black/40 border border-white/10 px-4 py-3 rounded-2xl">
-              <span className="text-[10px] font-mono text-slate-400 block">180er</span>
-              <strong className="text-lg font-mono font-black text-cyan-300">{userStats.s180}</strong>
+            <div className="space-y-2.5">
+              {friends.map((friend) => (
+                <div key={friend.id} className="flex items-center justify-between p-2.5 rounded-2xl bg-white/5 hover:bg-white/10 transition-colors">
+                  <div className="flex items-center gap-3">
+                    <div className="relative">
+                      <div className="w-8 h-8 rounded-xl bg-slate-800 flex items-center justify-center font-bold text-xs text-cyan-300 border border-white/10">
+                        {friend.name[0]}
+                      </div>
+                      <div className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#070913] ${friend.status === 'online' ? 'bg-emerald-500' : 'bg-slate-500'}`} />
+                    </div>
+                    <div>
+                      <div className="text-xs font-bold text-white">{friend.name}</div>
+                      <div className="text-[10px] font-mono text-slate-400">ELO: {friend.elo}</div>
+                    </div>
+                  </div>
+                  <button className="text-[10px] font-mono bg-cyan-500/20 text-cyan-300 px-2.5 py-1 rounded-lg border border-cyan-500/30 hover:bg-cyan-500/30 transition-all">
+                    Duell
+                  </button>
+                </div>
+              ))}
             </div>
           </div>
         </div>
 
-        {/* Buttons */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-          <div onClick={() => router.push("/dashboard/new-game")} className="cursor-pointer group flex justify-center w-full">
-            <img src="/Button_Spiel_Starten.jpg" alt="Spiel starten" className="w-full h-[88px] object-contain rounded-2xl transition-all duration-300 group-hover:scale-[1.03] group-hover:drop-shadow-[0_0_30px_rgba(168,85,247,0.9)] drop-shadow-[0_0_15px_rgba(168,85,247,0.4)]" />
-          </div>
-          <div onClick={() => router.push("/dashboard/support")} className="cursor-pointer group flex justify-center w-full">
-            <img src="/Support.jpg" alt="Support" className="w-full h-[88px] object-contain rounded-2xl transition-all duration-300 group-hover:scale-[1.03] group-hover:drop-shadow-[0_0_30px_rgba(168,85,247,0.9)] drop-shadow-[0_0_15px_rgba(168,85,247,0.4)]" />
-          </div>
-        </div>
-
-        {/* LIVE TOURNAMENTS SEKTION */}
-        <div className="bg-gradient-to-b from-slate-900/90 to-[#0c0f1d] border border-white/10 rounded-3xl p-6 shadow-xl space-y-4 relative">
-          <div className="flex items-center justify-between border-b border-white/5 pb-3">
-            <h3 className="text-sm font-black text-white tracking-widest uppercase flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
-              Live Tournaments
-            </h3>
-            <button onClick={() => router.push("/dashboard/tournaments")} className="text-xs font-mono text-cyan-400 hover:text-cyan-300 transition-colors font-bold">
-              Alle anzeigen →
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {dynamicTournaments.map((t) => (
-              <div key={t.id} className="bg-slate-950/60 border border-white/10 rounded-2xl p-4 space-y-4 flex flex-col justify-between hover:border-cyan-400/40 transition-all group">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 px-2.5 py-1 rounded-full font-mono text-[10px]">
-                    {t.tag}
-                  </span>
-                  <span className="text-emerald-400 font-mono text-[10px] bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">
-                    Start: {t.startTime} Uhr
-                  </span>
-                </div>
-
-                <div>
-                  <h4 className="text-sm font-bold text-white group-hover:text-cyan-300 transition-colors">{t.title}</h4>
-                  <p className="text-[11px] text-slate-400 mt-0.5">{t.format}</p>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5 pt-2 border-t border-white/5">
-                  {t.modes.map((m: string, idx: number) => (
-                    <span key={idx} className="text-[10px] font-mono bg-black/50 text-slate-300 border border-white/5 px-2 py-0.5 rounded-lg">
-                      {m}
-                    </span>
-                  ))}
-                </div>
-
-                {/* Einzigartige, zufällige Turnier-URL */}
-                <button 
-                  onClick={() => router.push(`/dashboard/tournaments/${t.id}`)}
-                  className="w-full py-2.5 bg-gradient-to-r from-cyan-500/20 to-blue-500/20 hover:from-cyan-500/30 hover:to-blue-500/30 border border-cyan-400/40 text-cyan-200 font-bold text-xs rounded-xl transition-all shadow-[0_0_15px_rgba(34,211,238,0.1)]"
-                >
-                  Details & Anmeldung
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      </main>
+      </div>
 
       <BottomNav />
     </div>
