@@ -16,7 +16,6 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
     { label: "Neues Spiel", path: "/dashboard/new-game", icon: "🎯" },
     { label: "Turniere", path: "/dashboard/tournaments", icon: "🏆" },
     { label: "Statistiken", path: "/dashboard/stats", icon: "📊" },
-    { label: "AeroDart FLY", path: "/dashboard/fly", icon: "✈️" },
   ];
 
   return (
@@ -72,3 +71,5 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
     </aside>
   );
 }
+
+export default Sidebar;

@@ -31,7 +31,7 @@ export default function DashboardPage() {
       setUser(session.user);
       const userId = session.user.id;
 
-      // Echten Username und Stats nur aus Supabase laden (keine harten Fallbacks mehr)
+      // Echten Username und Stats aus Supabase laden
       const { data: profileData } = await supabase
         .from("profiles")
         .select("username, elo, average, checkout_rate, total_matches")
@@ -39,17 +39,24 @@ export default function DashboardPage() {
         .maybeSingle();
 
       if (profileData) {
-        if (profileData.username) {
+        if (profileData.username && profileData.username.trim() !== "") {
           setUserName(profileData.username);
+        } else if (session.user.email) {
+          // Fallback auf E-Mail-Präfix, falls kein Username gesetzt ist
+          setUserName(session.user.email.split("@")[0]);
         }
+        
         if (profileData.elo !== undefined && profileData.elo !== null) {
           setUserElo(profileData.elo);
         }
+        
         setUserStats({
           average: profileData.average !== null && profileData.average !== undefined ? String(profileData.average) : "-",
           checkoutRate: profileData.checkout_rate !== null && profileData.checkout_rate !== undefined ? `${profileData.checkout_rate}%` : "-",
           totalMatches: profileData.total_matches || 0
         });
+      } else if (session.user.email) {
+        setUserName(session.user.email.split("@")[0]);
       }
 
       // Turniere laden
@@ -140,7 +147,7 @@ export default function DashboardPage() {
         {/* Action Hero Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           
-          {/* Jetzt Spielen -> /dashboard/new-game */}
+          {/* Jetzt Spielen */}
           <div 
             onClick={() => router.push("/dashboard/new-game")}
             className="group relative bg-gradient-to-br from-white/[0.07] via-white/[0.02] to-cyan-500/[0.05] border border-white/[0.12] rounded-3xl p-8 overflow-hidden shadow-[0_8px_32px_0_rgba(0,0,0,0.37)] backdrop-blur-2xl cursor-pointer hover:border-cyan-400/40 hover:shadow-[0_8px_32px_0_rgba(34,211,238,0.15)] transition-all duration-500"
@@ -165,7 +172,7 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* Gegner Finden -> /dashboard/new-game/x01 */}
+          {/* Gegner Finden */}
           <div 
             onClick={() => router.push("/dashboard/new-game/x01")}
             className="group relative bg-gradient-to-br from-white/[0.07] via-white/[0.02] to-indigo-500/[0.05] border border-white/[0.12] rounded-3xl p-8 overflow-hidden shadow-[0_8px_32px_0_rgba(0,0,0,0.37)] backdrop-blur-2xl cursor-pointer hover:border-indigo-400/40 hover:shadow-[0_8px_32px_0_rgba(129,140,248,0.15)] transition-all duration-500"
@@ -243,7 +250,7 @@ export default function DashboardPage() {
       {/* Profil Modal */}
       <UserProfileModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
 
-      {/* BottomNav nur auf Mobile anzeigen, um Überlappungen am Desktop zu verhindern */}
+      {/* BottomNav nur auf Mobile anzeigen */}
       <div className="lg:hidden">
         <BottomNav />
       </div>
