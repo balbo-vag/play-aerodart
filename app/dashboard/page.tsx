@@ -31,14 +31,28 @@ export default function DashboardPage() {
       setUser(session.user);
       const userId = session.user.id;
 
-      // 1. Zuerst das Profil aus der Supabase-Datenbank laden
-      const { data: profileData } = await supabase
+      // 1. Profil aus der Supabase-Datenbank laden (alle relevanten Elo-Spaltenvarianten abfragen)
+      let { data: profileData, error } = await supabase
         .from("profiles")
-        .select("username, elo, average, checkout_rate, total_matches")
+        .select("*")
         .eq("id", userId)
         .maybeSingle();
 
-      // 2. Priorität: 1. Profil-Username, 2. User-Metadata, 3. E-Mail-Prefix
+      // Falls noch kein Profil existiert, legen wir direkt eines an
+      if (!profileData && !error) {
+        const defaultProfile = {
+          id: userId,
+          username: session.user.user_metadata?.username || session.user.email?.split("@")[0] || "Spieler",
+          elo: 1000,
+          average: 0,
+          checkout_rate: 0,
+          total_matches: 0
+        };
+        await supabase.from("profiles").upsert([defaultProfile]);
+        profileData = defaultProfile;
+      }
+
+      // 2. Namen ermitteln
       let resolvedName = "Spieler";
       if (profileData && profileData.username && profileData.username.trim() !== "") {
         resolvedName = profileData.username;
@@ -49,10 +63,11 @@ export default function DashboardPage() {
       }
       setUserName(resolvedName);
 
+      // 3. ELO-Rating auslesen (unterstützt 'elo', 'elo_rating' oder Metadata)
       if (profileData) {
-        if (profileData.elo !== undefined && profileData.elo !== null) {
-          setUserElo(profileData.elo);
-        }
+        const eloVal = profileData.elo ?? profileData.elo_rating ?? session.user.user_metadata?.elo ?? 1000;
+        setUserElo(Number(eloVal));
+
         setUserStats({
           average: profileData.average !== null && profileData.average !== undefined ? String(profileData.average) : "-",
           checkoutRate: profileData.checkout_rate !== null && profileData.checkout_rate !== undefined ? `${profileData.checkout_rate}%` : "-",
