@@ -11,11 +11,11 @@ export default function DashboardPage() {
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
   const [userName, setUserName] = useState<string>("Spieler");
-  const [userElo, setUserElo] = useState<number>(0);
+  const [userElo, setUserElo] = useState<number>(1000);
   const [userStats, setUserStats] = useState({
-    average: "47.6",
-    checkoutRate: "16.8%",
-    totalMatches: 1445
+    average: "-",
+    checkoutRate: "-",
+    totalMatches: 0
   });
   const [tournaments, setTournaments] = useState<any[]>([]);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -31,7 +31,7 @@ export default function DashboardPage() {
       setUser(session.user);
       const userId = session.user.id;
 
-      // 1. Echten Username, Elo und Statistiken aus Supabase laden
+      // Echten Username und Stats nur aus Supabase laden (keine harten Fallbacks mehr)
       const { data: profileData } = await supabase
         .from("profiles")
         .select("username, elo, average, checkout_rate, total_matches")
@@ -46,13 +46,13 @@ export default function DashboardPage() {
           setUserElo(profileData.elo);
         }
         setUserStats({
-          average: profileData.average || "47.6",
-          checkoutRate: profileData.checkout_rate || "16.8%",
-          totalMatches: profileData.total_matches || 1445
+          average: profileData.average !== null && profileData.average !== undefined ? String(profileData.average) : "-",
+          checkoutRate: profileData.checkout_rate !== null && profileData.checkout_rate !== undefined ? `${profileData.checkout_rate}%` : "-",
+          totalMatches: profileData.total_matches || 0
         });
       }
 
-      // 2. Turniere laden
+      // Turniere laden
       const { data: tournData } = await supabase
         .from("tournaments")
         .select("*")
@@ -81,13 +81,13 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#030408] text-slate-100 font-sans pb-36 relative overflow-hidden selection:bg-cyan-500 selection:text-black">
+    <div className="min-h-screen bg-[#030408] text-slate-100 font-sans pb-36 lg:pl-64 relative overflow-hidden selection:bg-cyan-500 selection:text-black">
       
       {/* 🌊 Liquid Glass Ambient Background Blobs */}
       <div className="absolute -top-32 left-1/4 w-[700px] h-[700px] bg-cyan-600/10 rounded-full blur-[180px] pointer-events-none animate-pulse duration-1000" />
       <div className="absolute top-1/4 right-[-10%] w-[600px] h-[600px] bg-indigo-600/10 rounded-full blur-[180px] pointer-events-none" />
 
-      {/* Dynamische Seitenleiste mit Callback zum Öffnen des Profils */}
+      {/* Seitenleiste */}
       <Sidebar onOpenProfile={() => setIsProfileOpen(true)} />
 
       {/* 🌟 Liquid Glass Header */}
@@ -134,7 +134,7 @@ export default function DashboardPage() {
         </button>
       </header>
 
-      {/* 🚀 Main Grid Content (ohne Freunde-Sektion) */}
+      {/* 🚀 Main Grid Content */}
       <main className="max-w-6xl mx-auto px-6 py-10 space-y-8 relative z-10">
         
         {/* Action Hero Cards */}
@@ -240,11 +240,13 @@ export default function DashboardPage() {
 
       </main>
 
-      {/* Profil Modal (wird über Seitenleiste geöffnet) */}
+      {/* Profil Modal */}
       <UserProfileModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} />
 
-      <BottomNav />
+      {/* BottomNav nur auf Mobile anzeigen, um Überlappungen am Desktop zu verhindern */}
+      <div className="lg:hidden">
+        <BottomNav />
+      </div>
     </div>
   );
 }
-  {/* PUSH */}
