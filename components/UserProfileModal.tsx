@@ -9,7 +9,7 @@ interface UserProfileModalProps {
   onClose: () => void;
 }
 
-export default function UserProfileModal({ isOpen, onClose }: UserProfileModalProps) {
+export function UserProfileModal({ isOpen, onClose }: UserProfileModalProps) {
   const router = useRouter();
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -126,3 +126,6 @@ export default function UserProfileModal({ isOpen, onClose }: UserProfileModalPr
     </div>
   );
 }
+
+// Auch als Default exportieren, um Import-Fehler in anderen Dateien zu verhindern
+export default UserProfileModal;
