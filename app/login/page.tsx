@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(
@@ -18,7 +19,7 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // NEU: Funktion für den Google-Login
+  // Funktion für den Google-Login
   const handleGoogleLogin = async () => {
     setError(null);
     try {
@@ -84,25 +85,35 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0708] text-slate-100 font-sans flex flex-col justify-center items-center p-4 selection:bg-rose-600 selection:text-white relative overflow-hidden">
-      {/* BACKGROUND DECORATION */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-rose-600/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-1/4 left-1/2 -translate-x-1/2 translate-y-1/2 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+    <div className="min-h-screen bg-[#030408] text-slate-100 font-sans flex flex-col justify-center items-center p-4 selection:bg-cyan-500 selection:text-black relative overflow-hidden">
+      
+      {/* 🌊 Liquid Glass Ambient Background Blobs */}
+      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-cyan-600/10 rounded-full blur-[180px] pointer-events-none animate-pulse duration-1000" />
+      <div className="absolute bottom-1/4 left-1/2 -translate-x-1/2 translate-y-1/2 w-[500px] h-[500px] bg-indigo-600/10 rounded-full blur-[180px] pointer-events-none" />
 
       <main className="w-full max-w-md relative z-10 space-y-6">
+        
         {/* LOGO HEADER */}
-        <div className="text-center space-y-2">
-          <img src="/logo.png" alt="AeroDart Logo" className="h-12 w-auto mx-auto object-contain" />
+        <div className="text-center flex justify-center">
+          <div className="relative w-44 h-12">
+            <Image 
+              src="/logo.png" 
+              alt="AeroDart Logo" 
+              fill 
+              className="object-contain" 
+              priority 
+            />
+          </div>
         </div>
 
         {/* LOGIN / SIGNUP CARD */}
-        <div className="bg-[#120a0e] border border-rose-900/40 rounded-3xl p-6 md:p-8 shadow-2xl space-y-6 backdrop-blur-xl">
+        <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-6 md:p-8 shadow-2xl space-y-6">
           
-          {/* NEU: Google Login Button */}
+          {/* Google Login Button */}
           <button
             type="button"
             onClick={handleGoogleLogin}
-            className="w-full py-3.5 px-4 rounded-xl text-xs font-bold uppercase tracking-wider transition-all duration-200 bg-white text-slate-900 hover:bg-slate-100 shadow-lg flex items-center justify-center gap-3 active:scale-98"
+            className="w-full py-3.5 px-4 rounded-2xl text-xs font-semibold tracking-wider transition-all duration-200 bg-white text-slate-900 hover:bg-slate-100 shadow-[0_0_20px_rgba(255,255,255,0.1)] flex items-center justify-center gap-3 active:scale-98 cursor-pointer"
           >
             <svg className="w-4 h-4" viewBox="0 0 24 24">
               <path
@@ -126,24 +137,24 @@ export default function LoginPage() {
           </button>
 
           <div className="flex items-center my-4">
-            <div className="flex-grow border-t border-slate-800"></div>
+            <div className="flex-grow border-t border-white/[0.08]"></div>
             <span className="px-3 text-[10px] uppercase font-mono text-slate-500">Oder mit E-Mail</span>
-            <div className="flex-grow border-t border-slate-800"></div>
+            <div className="flex-grow border-t border-white/[0.08]"></div>
           </div>
 
-          <div className="flex gap-2 bg-slate-950 p-1 rounded-2xl border border-slate-800">
+          <div className="flex gap-2 bg-black/40 p-1 rounded-2xl border border-white/[0.08]">
             <button
               onClick={() => { setIsSignUp(false); setError(null); }}
-              className={`flex-1 py-2.5 rounded-xl text-xs font-extrabold uppercase transition-all duration-200 ${
-                !isSignUp ? "bg-rose-600 text-white shadow-lg shadow-rose-600/30" : "text-slate-400 hover:text-white"
+              className={`flex-1 py-2.5 rounded-xl text-xs font-bold uppercase transition-all duration-200 cursor-pointer ${
+                !isSignUp ? "bg-cyan-500 text-slate-950 shadow-lg shadow-cyan-500/20 font-black" : "text-slate-400 hover:text-white"
               }`}
             >
               Anmelden
             </button>
             <button
               onClick={() => { setIsSignUp(true); setError(null); }}
-              className={`flex-1 py-2.5 rounded-xl text-xs font-extrabold uppercase transition-all duration-200 ${
-                isSignUp ? "bg-emerald-500 text-slate-950 shadow-lg shadow-emerald-500/30" : "text-slate-400 hover:text-white"
+              className={`flex-1 py-2.5 rounded-xl text-xs font-bold uppercase transition-all duration-200 cursor-pointer ${
+                isSignUp ? "bg-cyan-500 text-slate-950 shadow-lg shadow-cyan-500/20 font-black" : "text-slate-400 hover:text-white"
               }`}
             >
               Registrieren
@@ -158,7 +169,7 @@ export default function LoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {isSignUp && (
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <label className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">Benutzername</label>
                 <input
                   type="text"
@@ -166,12 +177,12 @@ export default function LoginPage() {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="z.B. DartMaster99"
-                  className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-4 py-3 text-xs text-white focus:outline-none transition-colors font-mono"
+                  className="w-full bg-black/40 border border-white/[0.08] focus:border-cyan-500 rounded-2xl px-4 py-3 text-xs text-white focus:outline-none transition-colors font-mono"
                 />
               </div>
             )}
 
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <label className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">E-Mail Adresse</label>
               <input
                 type="email"
@@ -179,11 +190,11 @@ export default function LoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@beispiel.de"
-                className="w-full bg-slate-950 border border-slate-800 focus:border-rose-500 rounded-xl px-4 py-3 text-xs text-white focus:outline-none transition-colors font-mono"
+                className="w-full bg-black/40 border border-white/[0.08] focus:border-cyan-500 rounded-2xl px-4 py-3 text-xs text-white focus:outline-none transition-colors font-mono"
               />
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <label className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">Passwort</label>
               <input
                 type="password"
@@ -191,18 +202,14 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full bg-slate-950 border border-slate-800 focus:border-rose-500 rounded-xl px-4 py-3 text-xs text-white focus:outline-none transition-colors font-mono"
+                className="w-full bg-black/40 border border-white/[0.08] focus:border-cyan-500 rounded-2xl px-4 py-3 text-xs text-white focus:outline-none transition-colors font-mono"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className={`w-full py-3.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 mt-2 shadow-lg active:scale-98 ${
-                isSignUp
-                  ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-emerald-500/20"
-                  : "bg-rose-600 hover:bg-rose-500 text-white shadow-rose-600/20"
-              }`}
+              className="w-full py-3.5 rounded-2xl text-xs font-black uppercase tracking-wider transition-all duration-200 mt-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.2)] active:scale-98 cursor-pointer disabled:opacity-50"
             >
               {loading ? "Wird geladen..." : isSignUp ? "Konto Erstellen" : "Jetzt Einloggen"}
             </button>
