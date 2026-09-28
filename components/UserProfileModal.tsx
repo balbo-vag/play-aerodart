@@ -7,8 +7,8 @@ import { useRouter } from "next/navigation";
 interface UserProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
-  user?: any;          // Optional gemacht, um Fehler in anderen Seiten zu verhindern
-  currentUserId?: string; // Optional gemacht
+  user?: any;
+  currentUserId?: string;
 }
 
 export function UserProfileModal({ isOpen, onClose, user }: UserProfileModalProps) {
@@ -19,9 +19,9 @@ export function UserProfileModal({ isOpen, onClose, user }: UserProfileModalProp
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (isOpen) {
-      async function fetchProfile() {
-        // Falls ein spezifisches user-Objekt übergeben wurde, nutzen wir dessen ID, sonst die Session
+    // Als Pfeilfunktion definiert, um den ES5/Strict-Mode-Fehler in Blöcken zu verhindern
+    const fetchProfile = async () => {
+      if (isOpen) {
         const targetUserId = user?.id;
         
         if (targetUserId) {
@@ -45,8 +45,9 @@ export function UserProfileModal({ isOpen, onClose, user }: UserProfileModalProp
           }
         }
       }
-      fetchProfile();
-    }
+    };
+
+    fetchProfile();
   }, [isOpen, user]);
 
   async function handleSave(e: React.FormEvent) {
