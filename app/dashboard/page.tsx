@@ -31,32 +31,33 @@ export default function DashboardPage() {
       setUser(session.user);
       const userId = session.user.id;
 
-      // Echten Username und Stats aus Supabase laden
+      // 1. Zuerst das Profil aus der Supabase-Datenbank laden
       const { data: profileData } = await supabase
         .from("profiles")
         .select("username, elo, average, checkout_rate, total_matches")
         .eq("id", userId)
         .maybeSingle();
 
+      // 2. Priorität: 1. Profil-Username, 2. User-Metadata, 3. E-Mail-Prefix
+      let resolvedName = "Spieler";
+      if (profileData && profileData.username && profileData.username.trim() !== "") {
+        resolvedName = profileData.username;
+      } else if (session.user.user_metadata?.username) {
+        resolvedName = session.user.user_metadata.username;
+      } else if (session.user.email) {
+        resolvedName = session.user.email.split("@")[0];
+      }
+      setUserName(resolvedName);
+
       if (profileData) {
-        if (profileData.username && profileData.username.trim() !== "") {
-          setUserName(profileData.username);
-        } else if (session.user.email) {
-          // Fallback auf E-Mail-Präfix, falls kein Username gesetzt ist
-          setUserName(session.user.email.split("@")[0]);
-        }
-        
         if (profileData.elo !== undefined && profileData.elo !== null) {
           setUserElo(profileData.elo);
         }
-        
         setUserStats({
           average: profileData.average !== null && profileData.average !== undefined ? String(profileData.average) : "-",
           checkoutRate: profileData.checkout_rate !== null && profileData.checkout_rate !== undefined ? `${profileData.checkout_rate}%` : "-",
           totalMatches: profileData.total_matches || 0
         });
-      } else if (session.user.email) {
-        setUserName(session.user.email.split("@")[0]);
       }
 
       // Turniere laden
@@ -147,24 +148,20 @@ export default function DashboardPage() {
         {/* Action Hero Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           
-          {/* Jetzt Spielen */}
           <div 
             onClick={() => router.push("/dashboard/new-game")}
             className="group relative bg-gradient-to-br from-white/[0.07] via-white/[0.02] to-cyan-500/[0.05] border border-white/[0.12] rounded-3xl p-8 overflow-hidden shadow-[0_8px_32px_0_rgba(0,0,0,0.37)] backdrop-blur-2xl cursor-pointer hover:border-cyan-400/40 hover:shadow-[0_8px_32px_0_rgba(34,211,238,0.15)] transition-all duration-500"
           >
             <div className="absolute -right-10 -bottom-10 w-44 h-44 bg-cyan-500/10 rounded-full blur-3xl group-hover:bg-cyan-500/20 transition-all duration-500" />
-            
             <div className="relative z-10 space-y-5">
               <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-300 font-medium text-xs tracking-wide">
                 <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
                 Training & Lokaler Modus
               </span>
-              
               <div>
                 <h3 className="text-2xl font-black text-white group-hover:text-cyan-300 transition-colors tracking-tight">JETZT SPIELEN</h3>
                 <p className="text-xs text-slate-300/80 mt-1.5 leading-relaxed">Starte ein Einzelspiel, trainiere gegen intelligente Bots oder spiele lokal mit Freunden.</p>
               </div>
-
               <div className="pt-2 flex items-center text-xs font-semibold text-cyan-400 gap-2">
                 <span>Match konfigurieren</span>
                 <span className="transform group-hover:translate-x-1.5 transition-transform duration-300">→</span>
@@ -172,24 +169,20 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* Gegner Finden */}
           <div 
             onClick={() => router.push("/dashboard/new-game/x01")}
             className="group relative bg-gradient-to-br from-white/[0.07] via-white/[0.02] to-indigo-500/[0.05] border border-white/[0.12] rounded-3xl p-8 overflow-hidden shadow-[0_8px_32px_0_rgba(0,0,0,0.37)] backdrop-blur-2xl cursor-pointer hover:border-indigo-400/40 hover:shadow-[0_8px_32px_0_rgba(129,140,248,0.15)] transition-all duration-500"
           >
             <div className="absolute -right-10 -bottom-10 w-44 h-44 bg-indigo-500/10 rounded-full blur-3xl group-hover:bg-indigo-500/20 transition-all duration-500" />
-            
             <div className="relative z-10 space-y-5">
               <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 font-medium text-xs tracking-wide">
                 <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-pulse" />
                 Online Rangliste
               </span>
-              
               <div>
                 <h3 className="text-2xl font-black text-white group-hover:text-indigo-300 transition-colors tracking-tight">GEGNER FINDEN</h3>
                 <p className="text-xs text-slate-300/80 mt-1.5 leading-relaxed">Finde weltweite Online-Gegner, die perfekt zu deinem aktuellen Elo-Niveau passen.</p>
               </div>
-
               <div className="pt-2 flex items-center text-xs font-semibold text-indigo-400 gap-2">
                 <span>In Queue einreihen</span>
                 <span className="transform group-hover:translate-x-1.5 transition-transform duration-300">→</span>
