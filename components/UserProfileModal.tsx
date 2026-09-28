@@ -7,9 +7,11 @@ import { useRouter } from "next/navigation";
 interface UserProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
+  user?: any;          // Optional gemacht, um Fehler in anderen Seiten zu verhindern
+  currentUserId?: string; // Optional gemacht
 }
 
-export function UserProfileModal({ isOpen, onClose }: UserProfileModalProps) {
+export function UserProfileModal({ isOpen, onClose, user }: UserProfileModalProps) {
   const router = useRouter();
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -19,24 +21,33 @@ export function UserProfileModal({ isOpen, onClose }: UserProfileModalProps) {
   useEffect(() => {
     if (isOpen) {
       async function fetchProfile() {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session && session.user) {
-          setEmail(session.user.email || "");
-          const { data } = await supabase
-            .from("profiles")
-            .select("username, elo")
-            .eq("id", session.user.id)
-            .maybeSingle();
+        // Falls ein spezifisches user-Objekt übergeben wurde, nutzen wir dessen ID, sonst die Session
+        const targetUserId = user?.id;
+        
+        if (targetUserId) {
+          setEmail(user.email || "");
+          setUsername(user.username || "");
+          setElo(user.elo || 0);
+        } else {
+          const { data: { session } } = await supabase.auth.getSession();
+          if (session && session.user) {
+            setEmail(session.user.email || "");
+            const { data } = await supabase
+              .from("profiles")
+              .select("username, elo")
+              .eq("id", session.user.id)
+              .maybeSingle();
 
-          if (data) {
-            setUsername(data.username || "");
-            setElo(data.elo || 0);
+            if (data) {
+              setUsername(data.username || "");
+              setElo(data.elo || 0);
+            }
           }
         }
       }
       fetchProfile();
     }
-  }, [isOpen]);
+  }, [isOpen, user]);
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -127,5 +138,4 @@ export function UserProfileModal({ isOpen, onClose }: UserProfileModalProps) {
   );
 }
 
-// Auch als Default exportieren, um Import-Fehler in anderen Dateien zu verhindern
 export default UserProfileModal;
