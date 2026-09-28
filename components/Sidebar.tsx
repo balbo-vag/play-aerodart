@@ -2,6 +2,7 @@
 
 import React from "react";
 import { useRouter, usePathname } from "next/navigation";
+import Image from "next/image";
 
 interface SidebarProps {
   onOpenProfile?: () => void;
@@ -21,14 +22,17 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
   return (
     <aside className="fixed left-0 top-0 h-full w-64 bg-[#030408]/80 border-r border-white/[0.08] backdrop-blur-3xl z-50 hidden lg:flex flex-col justify-between p-6 shadow-2xl">
       <div className="space-y-8">
-        {/* Logo / Brand */}
-        <div className="flex items-center gap-3 px-2">
-          <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-cyan-500 to-indigo-600 flex items-center justify-center font-black text-white shadow-[0_0_20px_rgba(34,211,238,0.4)]">
-            A
+        {/* Logo / Brand Image */}
+        <div className="flex items-center px-2 py-1">
+          <div className="relative w-36 h-10">
+            <Image 
+              src="/logo.png" 
+              alt="AeroDart Logo" 
+              fill 
+              className="object-contain object-left" 
+              priority 
+            />
           </div>
-          <span className="font-black text-lg tracking-wider bg-gradient-to-r from-white via-slate-200 to-cyan-400 bg-clip-text text-transparent">
-            AERODART
-          </span>
         </div>
 
         {/* Navigation Links */}
