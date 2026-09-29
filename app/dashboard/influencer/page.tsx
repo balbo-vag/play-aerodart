@@ -90,7 +90,7 @@ export default function InfluencerPage() {
                   <strong>Early Access:</strong> Vorab-Zugriff auf neue Spielmodi, Updates und exklusive Beta-Tests.
                 </li>
                 <li>
-                  <strong>Individuelles Namensrecht</strong> Dein Markenzeichen auf Social Media? Wir sichern dir deinen Wunsch-Namen - auch wenn er besetzt ist
+                  <strong>Individuelles Namensrecht</strong> Dein Markenzeichen auf Social Media? Wir sichern dir deinen Wunsch-Namen - auch wenn er besetzt ist.
                 </li>
               </ul>
             </div>
