@@ -16,6 +16,12 @@ export default function X01MatchPage() {
   const [activePlayerIndex, setActivePlayerIndex] = useState<number>(0);
   const [winner, setWinner] = useState<string | null>(null);
 
+  // Legs Tracker
+  const [legWins, setLegWins] = useState<{ [key: string]: number }>({});
+
+  // Checkout PopUp State für manuelles Ende
+  const [pendingCheckoutPlayer, setPendingCheckoutPlayer] = useState<string | null>(null);
+
   const [currentTurnDarts, setCurrentTurnDarts] = useState<number[]>([0, 0, 0]);
   const [currentDartIndex, setCurrentDartIndex] = useState<number>(0);
   const [dartsThrownLeg, setDartsThrownLeg] = useState<{ [key: string]: number }>({});
@@ -40,6 +46,7 @@ export default function X01MatchPage() {
         setMatchData(match);
         setScores(match.scores || {});
         setTurnStartScores(match.scores || {});
+        setLegWins(match.legWins || {});
 
         if (match.winner || match.status === "completed") {
           setWinner(match.winner || match.players[0]);
@@ -51,14 +58,17 @@ export default function X01MatchPage() {
 
         const initialDarts: any = {};
         const initialStats: any = {};
+        const initialWins: any = {};
         match.players.forEach((p: string) => {
           initialDarts[p] = match.totalDartsMatch?.[p] || 0;
           initialStats[p] = match.statsHigh?.[p] || { s60: 0, s100: 0, s140: 0, s180: 0 };
+          initialWins[p] = match.legWins?.[p] || 0;
         });
         setDartsThrownLeg(initialDarts);
         if (!match.totalDartsMatch) setTotalDartsMatch(initialDarts);
         if (!match.totalPointsMatch) setTotalPointsMatch(initialDarts);
         if (!match.statsHigh) setStatsHigh(initialStats);
+        if (!match.legWins) setLegWins(initialWins);
       }
 
       const savedShortcuts = localStorage.getItem("aerodart_custom_shortcuts");
@@ -73,7 +83,7 @@ export default function X01MatchPage() {
   }, [matchId]);
 
   useEffect(() => {
-    if (matchData && matchData.players && matchData.players.length > 0 && !winner) {
+    if (matchData && matchData.players && matchData.players.length > 0 && !winner && !pendingCheckoutPlayer) {
       const currentPlayer = matchData.players[activePlayerIndex];
       if (currentPlayer && turnStartScores[currentPlayer] === undefined) {
         setTurnStartScores((prev) => ({
@@ -89,7 +99,7 @@ export default function X01MatchPage() {
         return () => clearTimeout(timer);
       }
     }
-  }, [matchData, activePlayerIndex, winner, scores]);
+  }, [matchData, activePlayerIndex, winner, scores, pendingCheckoutPlayer]);
 
   const triggerBust = (player: string, reason: string) => {
     const startScore = turnStartScores[player] ?? scores[player];
@@ -117,8 +127,42 @@ export default function X01MatchPage() {
     setActivePlayerIndex(nextIndex);
   };
 
-  const saveMatchComplete = (winningPlayer: string, finalScores?: any) => {
+  // Wird aufgerufen, wenn ein Spieler 0 Punkte erreicht
+  const handleCheckout = (winningPlayer: string, updatedScores: any) => {
+    const newWins = { ...legWins, [winningPlayer]: (legWins[winningPlayer] || 0) + 1 };
+    setLegWins(newWins);
+
+    // Falls manuelles Match-Ende aktiviert ist -> Pop-Up öffnen
+    if (matchData?.isManualEnd) {
+      setPendingCheckoutPlayer(winningPlayer);
+    } else {
+      // Normale Logik (sofort beenden)
+      saveMatchComplete(winningPlayer, updatedScores, newWins);
+    }
+  };
+
+  // Startet das nächste Leg im manuellen Ende Modus
+  const startNextLeg = () => {
+    if (!matchData) return;
+    const resetScores: any = {};
+    matchData.players.forEach((p: string) => {
+      resetScores[p] = matchData.startScore;
+    });
+
+    setScores(resetScores);
+    setTurnStartScores(resetScores);
+    setCurrentTurnDarts([0, 0, 0]);
+    setCurrentDartIndex(0);
+    setMultiplier(1);
+    setPendingCheckoutPlayer(null);
+
+    // Nächsten Spieler anfangen lassen
+    nextTurn();
+  };
+
+  const saveMatchComplete = (winningPlayer: string, finalScores?: any, finalLegWins?: any) => {
     setWinner(winningPlayer);
+    setPendingCheckoutPlayer(null);
     const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
     const updated = history.map((m: any) => {
       if (m.matchId === matchId) {
@@ -127,6 +171,7 @@ export default function X01MatchPage() {
           status: "completed",
           winner: winningPlayer,
           scores: finalScores || scores,
+          legWins: finalLegWins || legWins,
           totalDartsMatch,
           totalPointsMatch,
           statsHigh,
@@ -156,7 +201,7 @@ export default function X01MatchPage() {
   };
 
   const handleNumberInput = (baseVal: number) => {
-    if (winner || !matchData || bustMessage) return;
+    if (winner || pendingCheckoutPlayer || !matchData || bustMessage) return;
 
     let calculatedVal = baseVal * multiplier;
     if ((baseVal === 25 || baseVal === 50) && multiplier === 3) calculatedVal = 50;
@@ -202,7 +247,7 @@ export default function X01MatchPage() {
       setTotalPointsMatch({ ...totalPointsMatch, [currentPlayer]: newMatchPoints });
 
       if (newScore === 0) {
-        saveMatchComplete(currentPlayer, updatedScores);
+        handleCheckout(currentPlayer, updatedScores);
         return;
       }
 
@@ -229,7 +274,7 @@ export default function X01MatchPage() {
   };
 
   const handleKeyPad = (val: string | number) => {
-    if (winner || !matchData || bustMessage || matchData.players[activePlayerIndex]?.includes("Bot")) return;
+    if (winner || pendingCheckoutPlayer || !matchData || bustMessage || matchData.players[activePlayerIndex]?.includes("Bot")) return;
 
     if (val === "DEL") {
       if (inputMode === "total") {
@@ -284,7 +329,7 @@ export default function X01MatchPage() {
   };
 
   const submitTurnTotal = (totalPoints: number) => {
-    if (winner || totalPoints > 180 || matchData.players[activePlayerIndex]?.includes("Bot")) return;
+    if (winner || pendingCheckoutPlayer || totalPoints > 180 || matchData.players[activePlayerIndex]?.includes("Bot")) return;
 
     const currentPlayer = matchData.players[activePlayerIndex];
     const currentScore = scores[currentPlayer];
@@ -315,7 +360,7 @@ export default function X01MatchPage() {
     setStatsHigh({ ...statsHigh, [currentPlayer]: h });
 
     if (newScore === 0) {
-      saveMatchComplete(currentPlayer, updatedScores);
+      handleCheckout(currentPlayer, updatedScores);
       return;
     }
 
@@ -323,7 +368,7 @@ export default function X01MatchPage() {
   };
 
   const simulateBot = (botIndex: number, botScore: number) => {
-    if (winner || !matchData) return;
+    if (winner || pendingCheckoutPlayer || !matchData) return;
     const botName = matchData.players[botIndex];
     let avg = 60;
     const matchAvg = botName.match(/\d+/);
@@ -343,7 +388,7 @@ export default function X01MatchPage() {
     setTotalPointsMatch((prev) => ({ ...prev, [botName]: (prev[botName] || 0) + points }));
 
     if (newScore === 0) {
-      saveMatchComplete(botName, updatedScores);
+      handleCheckout(botName, updatedScores);
       return;
     }
 
@@ -404,7 +449,7 @@ export default function X01MatchPage() {
 
         <div className="flex items-center gap-3">
           <span className="bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 text-[10px] font-mono font-bold px-3 py-1 rounded-full uppercase">
-            X01 ({matchData.startScore}) • {matchData.checkoutMode}
+            X01 ({matchData.startScore}) • {matchData.checkoutMode} {matchData.isManualEnd && "• Endlos"}
           </span>
           {!winner && checkoutText && (
             <div className="bg-amber-500/10 border border-amber-500/30 px-3 py-1 rounded-full text-xs font-mono font-bold text-amber-300">
@@ -433,7 +478,47 @@ export default function X01MatchPage() {
       )}
 
       {/* ========================================================================= */}
-      {/* 🏆 MATCH COMPLETED / ENDSCREEN VIEW (Screenshots-Design) */}
+      {/* 🎯 POPUP MODAL FÜR MANUELLES MATCH-ENDE (NACH EINEM CHECKOUT) */}
+      {/* ========================================================================= */}
+      {pendingCheckoutPlayer && (
+        <div className="absolute inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-[#0b0f19] border border-cyan-500/30 p-8 rounded-3xl max-w-md w-full text-center space-y-6 shadow-2xl relative overflow-hidden">
+            <div className="absolute -top-10 left-1/2 -translate-x-1/2 w-40 h-40 bg-cyan-500/20 rounded-full blur-2xl pointer-events-none" />
+            
+            <div className="space-y-2 relative z-10">
+              <span className="text-5xl">🎯</span>
+              <h2 className="text-2xl font-black text-white font-mono uppercase tracking-wider">
+                Leg-Gewinn!
+              </h2>
+              <p className="text-sm text-cyan-300 font-semibold">
+                <strong className="text-white">{pendingCheckoutPlayer}</strong> hat das Leg gecheckt.
+              </p>
+            </div>
+
+            <p className="text-xs text-slate-400">
+              Wie möchtest du mit der Partie fortfahren?
+            </p>
+
+            <div className="flex flex-col gap-3 relative z-10">
+              <button
+                onClick={startNextLeg}
+                className="w-full py-3.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black rounded-xl text-xs uppercase tracking-wider transition-all shadow-lg hover:shadow-cyan-500/20 cursor-pointer"
+              >
+                ▶️ Nächstes Leg starten
+              </button>
+              <button
+                onClick={() => saveMatchComplete(pendingCheckoutPlayer)}
+                className="w-full py-3.5 bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 font-bold rounded-xl text-xs uppercase tracking-wider transition-all cursor-pointer"
+              >
+                🏁 Match jetzt abschließen
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* 🏆 MATCH COMPLETED / ENDSCREEN VIEW */}
       {/* ========================================================================= */}
       {winner ? (
         <main className="flex-1 max-w-5xl w-full mx-auto px-6 py-4 flex flex-col justify-between min-h-0 overflow-y-auto relative z-10 space-y-4">
@@ -445,7 +530,7 @@ export default function X01MatchPage() {
               <span className="text-xs font-mono uppercase tracking-wider mb-1 flex items-center gap-2">
                 👤 {p1} {winner === p1 && "👑"}
               </span>
-              <span className="text-6xl font-black font-mono">{scores[p1] === 0 ? "1" : "0"}</span>
+              <span className="text-6xl font-black font-mono">{legWins[p1] || (scores[p1] === 0 ? "1" : "0")}</span>
             </div>
 
             {/* Player 2 / Bot */}
@@ -453,7 +538,7 @@ export default function X01MatchPage() {
               <span className="text-xs font-mono uppercase tracking-wider mb-1 flex items-center gap-2">
                 🤖 {p2} {winner === p2 && "👑"}
               </span>
-              <span className="text-6xl font-black font-mono">{scores[p2] === 0 ? "1" : "0"}</span>
+              <span className="text-6xl font-black font-mono">{legWins[p2] || (scores[p2] === 0 ? "1" : "0")}</span>
             </div>
           </div>
 
@@ -464,16 +549,13 @@ export default function X01MatchPage() {
             </h3>
 
             <div className="grid grid-cols-12 gap-6 items-center font-mono">
-              {/* Linke Vergleiche */}
               <div className="col-span-8 space-y-3 border-r border-white/10 pr-6">
-                {/* Average */}
                 <div className="flex items-center justify-between text-xs">
                   <span className="px-2 py-0.5 rounded bg-fuchsia-500/20 text-fuchsia-300 font-bold">{getLegAvg(p1)}</span>
                   <span className="text-slate-400 text-[11px]">3-Dart-Average</span>
                   <span className="px-2 py-0.5 rounded bg-teal-500/20 text-teal-300 font-bold">{getLegAvg(p2)}</span>
                 </div>
 
-                {/* Highest Score */}
                 <div className="flex items-center justify-between text-xs">
                   <span className="px-2 py-0.5 rounded bg-fuchsia-500/20 text-fuchsia-300 font-bold">
                     {statsHigh[p1]?.s180 ? 180 : statsHigh[p1]?.s140 ? 140 : statsHigh[p1]?.s100 ? 100 : statsHigh[p1]?.s60 ? 60 : "-"}
@@ -485,7 +567,6 @@ export default function X01MatchPage() {
                 </div>
               </div>
 
-              {/* Rechte Treffer-Aufschlüsselung */}
               <div className="col-span-4 space-y-2 text-xs">
                 <div className="flex justify-between border-b border-white/5 pb-1">
                   <span>{totalDartsMatch[p1] || 0}</span>
@@ -516,7 +597,6 @@ export default function X01MatchPage() {
             </div>
           </div>
 
-          {/* Breiter Button: Zum Dashboard */}
           <button
             onClick={() => router.push("/dashboard")}
             className="w-full py-4 bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-2xl font-mono font-black text-sm uppercase tracking-widest transition-all shadow-xl hover:shadow-cyan-500/20 cursor-pointer"
@@ -549,7 +629,7 @@ export default function X01MatchPage() {
                         {player} {isActive && <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping" />}
                       </span>
                       <span className="text-xs font-mono text-slate-400">
-                        AVG: <strong className="text-cyan-400">{getLegAvg(player)}</strong> | Darts: {totalDartsMatch[player] || 0}
+                        Legs: <strong className="text-white">{legWins[player] || 0}</strong> | AVG: <strong className="text-cyan-400">{getLegAvg(player)}</strong>
                       </span>
                     </div>
 
