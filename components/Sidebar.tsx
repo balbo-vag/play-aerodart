@@ -115,8 +115,9 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
 
   return (
     <>
-      {/* Sidebar (Sowohl auf Desktop als auch bei Bedarf auf Mobile nutzbar) */}
-      <aside className="fixed left-0 top-0 h-full w-64 bg-[#030408]/90 border-r border-white/[0.08] backdrop-blur-3xl z-50 flex flex-col justify-between p-5 shadow-2xl">
+      {/* Sidebar */}
+      <aside className="fixed left-0 top-0 h-full w-64 bg-[#030408]/90 border-r border-white/[0.08] backdrop-blur-3xl z-50 flex flex-col justify-between p-5 shadow-2xl select-none">
+        {/* Oberer Bereich: Logo, Profil & Navigation */}
         <div className="space-y-5 overflow-y-auto pr-1">
           {/* Logo / Brand Image */}
           <div className="flex items-center px-2 py-1">
@@ -204,56 +205,66 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
                 </button>
               );
             })}
-
-            {/* 👑 MANAGER BUTTON */}
-            {isManager && (
-              <div className="pt-2">
-                <button
-                  onClick={() => router.push("/dashboard/manager")}
-                  className="group relative w-full flex items-center justify-between px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500/20 via-yellow-400/20 to-amber-600/20 border border-amber-400/40 text-amber-300 font-bold text-xs tracking-wider uppercase shadow-[0_0_25px_rgba(251,191,36,0.25)] hover:shadow-[0_0_35px_rgba(251,191,36,0.4)] transition-all duration-500 backdrop-blur-xl overflow-hidden cursor-pointer"
-                >
-                  <span className="absolute inset-0 bg-gradient-to-r from-transparent via-amber-200/20 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000" />
-                  <span className="relative z-10 flex items-center gap-2.5">
-                    <span className="text-base">👑</span>
-                    <span>MANAGER</span>
-                  </span>
-                  <span className="relative z-10 w-2 h-2 rounded-full bg-amber-400 animate-ping" />
-                </button>
-              </div>
-            )}
-
-            {/* 💎 INFLUENCER BUTTON */}
-            {isInfluencer && !isManager && (
-              <div className="pt-2">
-                <button
-                  onClick={() => router.push("/dashboard/influencer")}
-                  className="group relative w-full flex items-center justify-between px-4 py-2.5 rounded-2xl bg-gradient-to-r from-slate-300/20 via-slate-100/20 to-slate-400/20 border border-slate-300/40 text-slate-200 font-bold text-xs tracking-wider uppercase shadow-[0_0_25px_rgba(226,232,240,0.2)] hover:shadow-[0_0_35px_rgba(226,232,240,0.35)] transition-all duration-500 backdrop-blur-xl overflow-hidden cursor-pointer"
-                >
-                  <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000" />
-                  <span className="relative z-10 flex items-center gap-2.5">
-                    <span className="text-base">💎</span>
-                    <span>INFLUENCER</span>
-                  </span>
-                  <span className="relative z-10 w-2 h-2 rounded-full bg-slate-200 animate-pulse" />
-                </button>
-              </div>
-            )}
           </nav>
         </div>
 
-        {/* Footer */}
-        <div className="pt-3 border-t border-white/[0.08] text-center">
-          <span className="text-[10px] font-mono text-slate-600 block">
-            <a 
-              href="https://aerodart.de" 
-              target="_blank" 
-              rel="noopener noreferrer"
-              className="hover:text-cyan-400 hover:underline transition-colors cursor-pointer"
-            >
-              AeroDart
-            </a>{" "}
-            v2.4 • Online
-          </span>
+        {/* Unterer Bereich: Separierter Manager / Influencer Button & Footer */}
+        <div className="mt-auto pt-4 border-t border-white/[0.08] space-y-4">
+          {/* 👑 MANAGER BUTTON */}
+          {isManager && (
+            <div className="relative px-1">
+              {/* Sanfter, realistischer Hintergrund-Glow ohne harter Rand */}
+              <div className="absolute inset-x-2 bottom-1 top-1 bg-amber-500/15 rounded-2xl blur-xl pointer-events-none animate-pulse" />
+
+              <button
+                onClick={() => router.push("/dashboard/manager")}
+                className="group relative w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-500/20 via-yellow-500/15 to-amber-600/20 border border-amber-400/40 text-amber-300 font-bold text-xs tracking-wider uppercase shadow-[0_0_20px_rgba(251,191,36,0.25)] hover:shadow-[0_0_30px_rgba(251,191,36,0.45)] hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 cursor-pointer"
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="text-base leading-none">👑</span>
+                  <span className="font-extrabold text-amber-200 tracking-widest">
+                    MANAGER
+                  </span>
+                </div>
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]" />
+              </button>
+            </div>
+          )}
+
+          {/* 💎 INFLUENCER BUTTON */}
+          {isInfluencer && !isManager && (
+            <div className="relative px-1">
+              <div className="absolute inset-x-2 bottom-1 top-1 bg-slate-300/15 rounded-2xl blur-xl pointer-events-none animate-pulse" />
+
+              <button
+                onClick={() => router.push("/dashboard/influencer")}
+                className="group relative w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-gradient-to-r from-slate-300/20 via-slate-100/15 to-slate-400/20 border border-slate-300/40 text-slate-200 font-bold text-xs tracking-wider uppercase shadow-[0_0_20px_rgba(226,232,240,0.2)] hover:shadow-[0_0_30px_rgba(226,232,240,0.35)] hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 cursor-pointer"
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="text-base leading-none">💎</span>
+                  <span className="font-extrabold text-slate-100 tracking-widest">
+                    INFLUENCER
+                  </span>
+                </div>
+                <span className="w-2.5 h-2.5 rounded-full bg-slate-200 shadow-[0_0_8px_rgba(226,232,240,0.9)]" />
+              </button>
+            </div>
+          )}
+
+          {/* Footer */}
+          <div className="text-center pt-1">
+            <span className="text-[10px] font-mono text-slate-600 block">
+              <a 
+                href="https://aerodart.de" 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="hover:text-cyan-400 hover:underline transition-colors cursor-pointer"
+              >
+                AeroDart
+              </a>{" "}
+              v2.4 • Online
+            </span>
+          </div>
         </div>
       </aside>
 
