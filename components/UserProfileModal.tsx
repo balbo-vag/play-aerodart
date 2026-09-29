@@ -2,18 +2,26 @@
 
 import React from "react";
 
-interface UserProfileModalProps {
+export interface UserProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
   userData?: any;
+  user?: any;
+  currentUserId?: string;
 }
 
-export function UserProfileModal({ isOpen, onClose, userData }: UserProfileModalProps) {
+export function UserProfileModal({
+  isOpen,
+  onClose,
+  userData,
+  user: userProp,
+  currentUserId,
+}: UserProfileModalProps) {
   if (!isOpen) return null;
 
-  const user = userData || {
+  const user = userProp || userData || {
     username: "tim",
-    elo: 180000,
+    elo: 1800,
     avg: "57.8",
     checkout: "35.2%",
   };
@@ -32,12 +40,14 @@ export function UserProfileModal({ isOpen, onClose, userData }: UserProfileModal
             </div>
             <div>
               <h2 className="text-xl font-bold text-white font-mono flex items-center gap-2">
-                {user.username}{" "}
+                {user.username || "Spieler"}{" "}
                 <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                  Online
+                  {user.status || "Online"}
                 </span>
               </h2>
-              <p className="text-xs text-slate-400 font-mono">Mitglied seit Sept. 2026</p>
+              <p className="text-xs text-slate-400 font-mono">
+                {currentUserId ? `ID: ${currentUserId.slice(0, 8)}...` : "Mitglied seit Sept. 2026"}
+              </p>
             </div>
           </div>
           <button
@@ -70,19 +80,19 @@ export function UserProfileModal({ isOpen, onClose, userData }: UserProfileModal
           <div className="grid grid-cols-4 gap-2 text-center text-xs">
             <div className="bg-black/40 border border-white/5 p-2 rounded-xl">
               <span className="text-slate-500 block text-[10px]">60+</span>
-              <span className="font-bold text-white">142</span>
+              <span className="font-bold text-white">{user.stats60 || 142}</span>
             </div>
             <div className="bg-black/40 border border-white/5 p-2 rounded-xl">
               <span className="text-slate-500 block text-[10px]">100+</span>
-              <span className="font-bold text-white">89</span>
+              <span className="font-bold text-white">{user.stats100 || 89}</span>
             </div>
             <div className="bg-black/40 border border-white/5 p-2 rounded-xl">
               <span className="text-slate-500 block text-[10px]">140+</span>
-              <span className="font-bold text-white">31</span>
+              <span className="font-bold text-white">{user.stats140 || 31}</span>
             </div>
             <div className="bg-black/40 border border-white/5 p-2 rounded-xl">
               <span className="text-cyan-400 block text-[10px]">180er</span>
-              <span className="font-bold text-cyan-300">12</span>
+              <span className="font-bold text-cyan-300">{user.stats180 || 12}</span>
             </div>
           </div>
         </div>
