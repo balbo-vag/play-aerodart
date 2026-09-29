@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Image from "next/image";
 import UserProfileModal from "./UserProfileModal";
+import CreateTournamentModal from "./CreateTournamentModal";
 import { supabase } from "@/lib/supabase";
 
 // 🎯 UIDs der berechtigten User
@@ -16,15 +17,17 @@ const INFLUENCER_UIDS = [
 ];
 
 interface SidebarProps {
+  user?: any; // <-- Löst den TypeScript Build-Fehler
   onOpenProfile?: () => void;
 }
 
-export default function Sidebar({ onOpenProfile }: SidebarProps) {
+export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
   const router = useRouter();
   const pathname = usePathname();
 
   const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(user?.id || null);
   const [loading, setLoading] = useState(true);
   
   const [userData, setUserData] = useState<any>({
@@ -38,28 +41,28 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
     async function fetchCurrentUserData() {
       setLoading(true);
 
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
+      let activeUser = user;
+      if (!activeUser) {
+        const { data: { session } } = await supabase.auth.getSession();
+        activeUser = session?.user;
+      }
 
-      const user = session?.user;
-
-      if (user) {
-        setCurrentUserId(user.id);
+      if (activeUser) {
+        setCurrentUserId(activeUser.id);
 
         const { data: profile, error } = await supabase
           .from("profiles")
           .select("*")
-          .eq("id", user.id)
+          .eq("id", activeUser.id)
           .maybeSingle();
 
         if (!error && profile) {
           setUserData({
-            id: user.id,
+            id: activeUser.id,
             username:
               profile.username ||
-              user.user_metadata?.username ||
-              user.email?.split("@")[0] ||
+              activeUser.user_metadata?.username ||
+              activeUser.email?.split("@")[0] ||
               "Spieler",
             elo: profile.elo ?? profile.elo_rating ?? 1000,
             avg:
@@ -73,10 +76,10 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
           });
         } else {
           setUserData({
-            id: user.id,
+            id: activeUser.id,
             username:
-              user.user_metadata?.username ||
-              user.email?.split("@")[0] ||
+              activeUser.user_metadata?.username ||
+              activeUser.email?.split("@")[0] ||
               "Spieler",
             elo: 1000,
             avg: "-",
@@ -89,10 +92,12 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
     }
 
     fetchCurrentUserData();
-  }, []);
+  }, [user]);
 
   const isManager = currentUserId ? MANAGER_UIDS.includes(currentUserId) : false;
   const isInfluencer = currentUserId ? INFLUENCER_UIDS.includes(currentUserId) : false;
+  const canCreate = isManager || isInfluencer;
+  const role = isManager ? "manager" : isInfluencer ? "influencer" : null;
 
   const handleProfileClick = () => {
     if (onOpenProfile) {
@@ -102,7 +107,6 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
     }
   };
 
-  // 🎯 Menüpunkte inklusive "Matches" & "Freunde"
   const menuItems = [
     { label: "Dashboard", path: "/dashboard", icon: "🏠" },
     { label: "Neues Spiel", path: "/dashboard/new-game", icon: "🎯" },
@@ -116,10 +120,10 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
   return (
     <>
       {/* Sidebar */}
-      <aside className="fixed left-0 top-0 h-full w-64 bg-[#030408]/90 border-r border-white/[0.08] backdrop-blur-3xl z-50 flex flex-col justify-between p-5 shadow-2xl select-none">
-        {/* Oberer Bereich: Logo, Profil & Navigation */}
+      <aside className="fixed left-0 top-0 h-full w-64 bg-[#030408]/90 border-r border-white/[0.08] backdrop-blur-3xl z-50 flex flex-col justify-between p-5 shadow-2xl select-none hidden lg:flex">
+        {/* Oberer Bereich */}
         <div className="space-y-5 overflow-y-auto pr-1">
-          {/* Logo / Brand Image */}
+          {/* Logo */}
           <div className="flex items-center px-2 py-1">
             <div
               className="relative w-36 h-10 cursor-pointer"
@@ -135,7 +139,7 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
             </div>
           </div>
 
-          {/* Profil-Card oben */}
+          {/* Profil-Card */}
           <div
             onClick={handleProfileClick}
             className="p-3.5 bg-white/[0.03] hover:bg-cyan-500/10 border border-white/[0.08] hover:border-cyan-500/40 rounded-2xl transition-all cursor-pointer group shadow-lg"
@@ -208,12 +212,23 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
           </nav>
         </div>
 
-        {/* Unterer Bereich: Separierter Manager / Influencer Button & Footer */}
-        <div className="mt-auto pt-4 border-t border-white/[0.08] space-y-4">
+        {/* Unterer Bereich */}
+        <div className="mt-auto pt-4 border-t border-white/[0.08] space-y-3">
+          {/* 🏆 TURNIER ERSTELLEN (Nur für Manager & Influencer) */}
+          {canCreate && (
+            <div className="px-1">
+              <button
+                onClick={() => setIsCreateModalOpen(true)}
+                className="w-full py-2.5 px-3 rounded-2xl bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-amber-500/20 border border-amber-500/40 text-amber-300 font-mono text-xs font-bold flex items-center justify-center gap-2 hover:from-amber-500/30 hover:to-orange-500/30 transition-all shadow-[0_0_15px_rgba(251,191,36,0.15)] cursor-pointer"
+              >
+                🏆 Eigenes Turnier erstellen
+              </button>
+            </div>
+          )}
+
           {/* 👑 MANAGER BUTTON */}
           {isManager && (
             <div className="relative px-1">
-              {/* Sanfter, realistischer Hintergrund-Glow ohne harter Rand */}
               <div className="absolute inset-x-2 bottom-1 top-1 bg-amber-500/15 rounded-2xl blur-xl pointer-events-none animate-pulse" />
 
               <button
@@ -268,12 +283,22 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
         </div>
       </aside>
 
-      {/* Detailliertes UserProfileModal */}
+      {/* UserProfileModal */}
       <UserProfileModal
         isOpen={isProfileOpen}
         onClose={() => setIsProfileOpen(false)}
         userData={userData}
       />
+
+      {/* CreateTournamentModal */}
+      {canCreate && (
+        <CreateTournamentModal
+          isOpen={isCreateModalOpen}
+          onClose={() => setIsCreateModalOpen(false)}
+          userId={currentUserId || undefined}
+          userRole={role}
+        />
+      )}
     </>
   );
 }
