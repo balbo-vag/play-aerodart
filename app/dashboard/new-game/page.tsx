@@ -15,11 +15,17 @@ export default function NewGamePage() {
   const [selectedMode, setSelectedMode] = useState<string | null>(null);
   const [startScore, setStartScore] = useState<number>(501);
   const [checkoutMode, setCheckoutMode] = useState<string>("Double Out");
+  const [legMode, setLegMode] = useState<"First to" | "Best of">("First to");
   const [targetLegs, setTargetLegs] = useState<number>(3);
   const [isManualEnd, setIsManualEnd] = useState<boolean>(false);
 
+  // Spieler & Bots Management States
+  const [players, setPlayers] = useState<string[]>([]);
+  const [playerNameInput, setPlayerNameInput] = useState<string>("");
+  const [botAvg, setBotAvg] = useState<number>(60);
+
   const gameModes = [
-    { id: "x01", title: "X01 MATCH", tag: "Klassisch", desc: "Der Standard. Herunterzählen von Startpunkten bis auf Punkt Null mit Checkout.", active: true, path: "/dashboard/new-game/x01" },
+    { id: "x01", title: "X01 MATCH", tag: "Klassisch", desc: "Der Standard. Herunterzählen von Startpunkten bis auf Punkt Null mit Checkout.", active: true },
     { id: "bob", title: "BOB'S 27", tag: "Training", desc: "Starte mit 27 Punkten. Treffe die geforderten Doppel um Punkte zu sammeln.", active: false },
     { id: "cricket", title: "CRICKET", tag: "Taktik", desc: "Besetze die Felder 15 bis 20 und das Bullseye vor deinem Gegner.", active: false },
     { id: "atc", title: "AROUND THE CLOCK", tag: "Präzision", desc: "Treffe nacheinander alle Segmente von 1 bis 20 und schließe mit Bull ab.", active: false },
@@ -29,17 +35,50 @@ export default function NewGamePage() {
     { id: "170", title: "170 / CHECKOUT TRAINER", tag: "Pro Training", desc: "Trainiere spezifische High-Finish-Wege ab 170 unter Zeitdruck.", active: false },
   ];
 
+  // Menschlichen Spieler hinzufügen
+  const handleAddPlayer = () => {
+    if (playerNameInput.trim() !== "") {
+      setPlayers((prev) => [...prev, playerNameInput.trim()]);
+      setPlayerNameInput("");
+    }
+  };
+
+  // Bot hinzufügen
+  const handleAddBot = () => {
+    const botName = `Bot ${botAvg}`;
+    setPlayers((prev) => [...prev, botName]);
+  };
+
+  // Spieler entfernen
+  const handleRemovePlayer = (index: number) => {
+    setPlayers((prev) => prev.filter((_, i) => i !== index));
+  };
+
   const handleStartMatch = () => {
+    if (players.length === 0) {
+      alert("Bitte füge mindestens einen Spieler oder Bot hinzu!");
+      return;
+    }
+
     const matchId = `match_${Date.now()}`;
+    const initialScores: { [key: string]: number } = {};
+    const initialWins: { [key: string]: number } = {};
+
+    players.forEach((p) => {
+      initialScores[p] = startScore;
+      initialWins[p] = 0;
+    });
+
     const newMatch = {
       matchId,
       startScore,
       checkoutMode,
+      legMode,
       targetLegs: isManualEnd ? null : targetLegs,
-      isManualEnd, // Speichert den Zustand für das InGame checkout modal
-      players: ["Spieler 1", "Bot 60"],
-      scores: { "Spieler 1": startScore, "Bot 60": startScore },
-      legWins: { "Spieler 1": 0, "Bot 60": 0 },
+      isManualEnd,
+      players,
+      scores: initialScores,
+      legWins: initialWins,
       status: "active",
     };
 
@@ -89,76 +128,91 @@ export default function NewGamePage() {
 
         {/* X01 KONFIGURATOR MODAL / INLINE PANEL */}
         {selectedMode === "x01" && (
-          <div className="bg-white/[0.03] backdrop-blur-2xl border border-cyan-500/30 rounded-3xl p-6 space-y-6 shadow-[0_0_30px_rgba(34,211,238,0.1)] transition-all">
+          <div className="bg-[#090d16]/90 backdrop-blur-2xl border border-cyan-500/30 rounded-3xl p-7 space-y-6 shadow-[0_0_40px_rgba(34,211,238,0.12)] transition-all">
             <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
               <div>
-                <h2 className="text-xl font-extrabold text-white">X01 Match Konfiguration</h2>
-                <p className="text-xs text-slate-400">Passe deine Spielregeln an</p>
+                <h2 className="text-xl font-black text-white tracking-tight">X01 Match Konfigurator</h2>
+                <p className="text-xs text-slate-400">Konfiguriere Legs, Sets und Bot-Stärken für die Datenbank.</p>
               </div>
               <button 
                 onClick={() => setSelectedMode(null)}
-                className="text-xs text-slate-400 hover:text-white bg-white/5 px-3 py-1.5 rounded-xl border border-white/10"
+                className="text-xs text-slate-400 hover:text-white bg-white/5 px-3.5 py-1.5 rounded-xl border border-white/10 transition-all"
               >
                 Schließen ✕
               </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {/* Startscore */}
-              <div className="space-y-2">
-                <label className="text-xs font-bold text-cyan-400 uppercase tracking-widest block">Startpunkte</label>
-                <div className="flex gap-2">
-                  {[301, 501, 701].map((score) => (
+            {/* START SCORE */}
+            <div className="space-y-2">
+              <label className="text-xs font-black text-cyan-400 uppercase tracking-widest block">Start Score</label>
+              <div className="grid grid-cols-4 gap-3">
+                {[301, 501, 701, 1001].map((score) => (
+                  <button
+                    key={score}
+                    onClick={() => setStartScore(score)}
+                    className={`py-3 rounded-2xl border text-sm font-extrabold transition-all cursor-pointer ${
+                      startScore === score
+                        ? "bg-cyan-500 border-cyan-400 text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.3)]"
+                        : "bg-black/40 border-white/10 text-slate-300 hover:border-white/20"
+                    }`}
+                  >
+                    {score}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* CHECKOUT MODUS */}
+            <div className="space-y-2">
+              <label className="text-xs font-black text-cyan-400 uppercase tracking-widest block">Checkout Modus</label>
+              <div className="grid grid-cols-3 gap-3">
+                {["Straight Out", "Double Out", "Master Out"].map((mode) => (
+                  <button
+                    key={mode}
+                    onClick={() => setCheckoutMode(mode)}
+                    className={`py-3 rounded-2xl border text-xs font-extrabold transition-all cursor-pointer ${
+                      checkoutMode === mode
+                        ? "bg-cyan-500 border-cyan-400 text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.3)]"
+                        : "bg-black/40 border-white/10 text-slate-300 hover:border-white/20"
+                    }`}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* MODUS & ZIEL-LEGS */}
+            <div className={`space-y-2 transition-all duration-300 ${isManualEnd ? "opacity-30 pointer-events-none grayscale" : "opacity-100"}`}>
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-black text-cyan-400 uppercase tracking-widest">Modus</label>
+                <span className="text-xs font-black text-cyan-400 uppercase tracking-widest">Ziel-Legs: {targetLegs}</span>
+              </div>
+              <div className="grid grid-cols-12 gap-3">
+                <div className="col-span-6 grid grid-cols-2 gap-2">
+                  {(["First to", "Best of"] as const).map((m) => (
                     <button
-                      key={score}
-                      onClick={() => setStartScore(score)}
-                      className={`flex-1 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
-                        startScore === score
-                          ? "bg-cyan-500/20 border-cyan-400 text-cyan-300"
+                      key={m}
+                      onClick={() => setLegMode(m)}
+                      className={`py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                        legMode === m
+                          ? "bg-cyan-950/60 border-cyan-400 text-cyan-300"
                           : "bg-black/40 border-white/10 text-slate-400"
                       }`}
                     >
-                      {score}
+                      {m}
                     </button>
                   ))}
                 </div>
-              </div>
-
-              {/* Checkout Mode */}
-              <div className="space-y-2">
-                <label className="text-xs font-bold text-cyan-400 uppercase tracking-widest block">Checkout Modus</label>
-                <div className="flex gap-2">
-                  {["Straight Out", "Double Out", "Master Out"].map((mode) => (
-                    <button
-                      key={mode}
-                      onClick={() => setCheckoutMode(mode)}
-                      className={`flex-1 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
-                        checkoutMode === mode
-                          ? "bg-cyan-500/20 border-cyan-400 text-cyan-300"
-                          : "bg-black/40 border-white/10 text-slate-400"
-                      }`}
-                    >
-                      {mode}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Ziel-Legs (deaktiviert sich automatisch bei isManualEnd) */}
-              <div className={`space-y-2 transition-all duration-300 ${isManualEnd ? "opacity-30 pointer-events-none grayscale" : "opacity-100"}`}>
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-cyan-400 uppercase tracking-widest">Modus</label>
-                  <span className="text-xs font-bold text-cyan-400 uppercase tracking-widest">Ziel-Legs: {targetLegs}</span>
-                </div>
-                <div className="flex gap-2">
+                <div className="col-span-6 grid grid-cols-4 gap-2">
                   {[1, 3, 5, 7].map((leg) => (
                     <button
                       key={leg}
                       onClick={() => setTargetLegs(leg)}
-                      className={`flex-1 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                      className={`py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
                         targetLegs === leg
-                          ? "bg-cyan-900/40 border-cyan-500 text-cyan-100 shadow-[0_0_15px_rgba(34,211,238,0.15)]"
-                          : "bg-[#11131a] border-white/[0.05] text-slate-400"
+                          ? "bg-cyan-950/60 border-cyan-400 text-cyan-300"
+                          : "bg-black/40 border-white/10 text-slate-400"
                       }`}
                     >
                       {leg}
@@ -166,50 +220,124 @@ export default function NewGamePage() {
                   ))}
                 </div>
               </div>
+            </div>
 
-              {/* Manuelles Match-Ende Button / Checkbox */}
+            {/* MANUELLES MATCH-ENDE */}
+            <div
+              onClick={() => setIsManualEnd(!isManualEnd)}
+              className={`p-4 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${
+                isManualEnd
+                  ? "bg-cyan-500/10 border-cyan-500/40 shadow-[0_0_15px_rgba(34,211,238,0.1)]"
+                  : "bg-black/40 border-white/10 hover:border-white/20"
+              }`}
+            >
+              <div className="pr-4">
+                <h4 className={`text-xs font-bold ${isManualEnd ? "text-cyan-300" : "text-white"}`}>
+                  Manuelles Match-Ende per Finish-Button
+                </h4>
+                <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
+                  Match läuft so lange weiter, bis nach dem letzten Leg manuell gedrückt wird.
+                </p>
+              </div>
+
               <div
-                onClick={() => setIsManualEnd(!isManualEnd)}
-                className={`p-4 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${
-                  isManualEnd
-                    ? "bg-cyan-500/10 border-cyan-500/40 shadow-[0_0_15px_rgba(34,211,238,0.1)]"
-                    : "bg-white/[0.02] border-white/[0.08] hover:border-white/[0.15]"
+                className={`w-5 h-5 shrink-0 rounded flex items-center justify-center transition-all ${
+                  isManualEnd ? "bg-cyan-500 text-black" : "bg-[#030408] border-2 border-slate-600"
                 }`}
               >
-                <div className="pr-4">
-                  <h4 className={`text-xs font-bold ${isManualEnd ? "text-cyan-300" : "text-white"}`}>
-                    Manuelles Match-Ende per Finish-Button
-                  </h4>
-                  <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
-                    {isManualEnd
-                      ? "Ziel-Legs deaktiviert. Nach jedem Checkout wirst du gefragt: 'Match abschließen' oder 'Nächstes Leg?'."
-                      : "Match läuft so lange weiter, bis nach dem letzten Leg manuell gedrückt wird."}
-                  </p>
-                </div>
-
-                <div
-                  className={`w-5 h-5 shrink-0 rounded flex items-center justify-center transition-all ${
-                    isManualEnd ? "bg-cyan-500 text-white" : "bg-[#030408] border-2 border-slate-600"
-                  }`}
-                >
-                  {isManualEnd && (
-                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                    </svg>
-                  )}
-                </div>
+                {isManualEnd && (
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                  </svg>
+                )}
               </div>
             </div>
 
+            <hr className="border-white/[0.08]" />
+
+            {/* SPIELER & BOTS HINZUFÜGEN SECTION */}
+            <div className="space-y-4">
+              <label className="text-xs font-black text-cyan-400 uppercase tracking-widest block">
+                Spieler & Bots hinzufügen
+              </label>
+
+              {/* Spieler Name Input */}
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="Spielername eingeben..."
+                  value={playerNameInput}
+                  onChange={(e) => setPlayerNameInput(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleAddPlayer()}
+                  className="flex-1 bg-black/50 border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-cyan-400 font-medium"
+                />
+                <button
+                  onClick={handleAddPlayer}
+                  className="bg-white/10 hover:bg-white/20 text-white border border-white/10 px-5 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer"
+                >
+                  Hinzufügen
+                </button>
+              </div>
+
+              {/* Bot Konfiguration Slider & Add Button */}
+              <div className="bg-black/30 border border-white/10 rounded-2xl p-4 space-y-3">
+                <div className="flex items-center justify-between text-xs font-bold">
+                  <span className="text-slate-300">Bot Stärke (AVG): <strong className="text-cyan-300">{botAvg}</strong></span>
+                  <span className="text-slate-500 text-[10px]">20 - 120</span>
+                </div>
+
+                <input
+                  type="range"
+                  min="20"
+                  max="120"
+                  step="5"
+                  value={botAvg}
+                  onChange={(e) => setBotAvg(Number(e.target.value))}
+                  className="w-full accent-cyan-400 cursor-pointer"
+                />
+
+                <button
+                  onClick={handleAddBot}
+                  className="w-full py-2.5 bg-cyan-950/60 hover:bg-cyan-900/60 border border-cyan-500/40 text-cyan-300 font-bold text-xs rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2"
+                >
+                  🤖 Bot hinzufügen ({botAvg} AVG)
+                </button>
+              </div>
+
+              {/* Liste der hinzugefügten Spieler */}
+              <div className="bg-black/40 border border-white/10 rounded-2xl p-4 min-h-[70px] flex flex-wrap gap-2 items-center">
+                {players.length === 0 ? (
+                  <p className="text-xs text-slate-500 text-center w-full">Noch keine Spieler hinzugefügt.</p>
+                ) : (
+                  players.map((player, idx) => (
+                    <div
+                      key={idx}
+                      className="bg-cyan-500/10 border border-cyan-500/30 text-cyan-200 text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-2"
+                    >
+                      <span>{player.includes("Bot") ? `🤖 ${player}` : `👤 ${player}`}</span>
+                      <button
+                        onClick={() => handleRemovePlayer(idx)}
+                        className="text-slate-400 hover:text-rose-400 text-sm ml-1 transition-colors cursor-pointer"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            {/* MATCH STARTEN BUTTON */}
             <button
               onClick={handleStartMatch}
-              className="w-full py-3.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black rounded-2xl uppercase tracking-wider transition-all text-xs cursor-pointer"
+              className="w-full py-4 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black rounded-2xl uppercase tracking-wider transition-all text-xs shadow-lg hover:shadow-cyan-500/20 cursor-pointer mt-4"
             >
-              Match starten 🎯
+              Match in Datenbank speichern & Starten 🎯
             </button>
           </div>
         )}
 
+        {/* MODUS LISTE */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {gameModes.map((mode) => (
             <div
@@ -218,8 +346,6 @@ export default function NewGamePage() {
                 if (mode.active) {
                   if (mode.id === "x01") {
                     setSelectedMode(selectedMode === "x01" ? null : "x01");
-                  } else if (mode.path) {
-                    router.push(mode.path);
                   }
                 }
               }}
