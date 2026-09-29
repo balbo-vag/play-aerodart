@@ -6,13 +6,13 @@ import Image from "next/image";
 import UserProfileModal from "./UserProfileModal";
 import { supabase } from "@/lib/supabase";
 
-// 🎯 Hier hinterlegst du die UIDs der berechtigten User:
+// 🎯 UIDs der berechtigten User
 const MANAGER_UIDS = [
-  "8d61f8c0-5a0c-4558-bc89-4ce0af66aecd", // Beispiel Manager UID
+  "8d61f8c0-5a0c-4558-bc89-4ce0af66aecd",
 ];
 
 const INFLUENCER_UIDS = [
-  "46d38136-9bfb-4fd6-b17f-41eeab0294e8",
+  "DEINE-INFLUENCER-USER-UID-1",
 ];
 
 interface SidebarProps {
@@ -25,33 +25,74 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
 
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  
+  // Dynamischer Zustand ohne hartcodierte Platzhalter
   const [userData, setUserData] = useState<any>({
-    username: "tim",
-    elo: 180000,
-    avg: 0,
-    checkout: "0%",
+    username: "Lade...",
+    elo: "-",
+    avg: "-",
+    checkout: "-",
   });
 
   useEffect(() => {
-    const savedUser = localStorage.getItem("aerodart_user_profile");
-    if (savedUser) {
-      try {
-        setUserData(JSON.parse(savedUser));
-      } catch (e) {
-        console.error(e);
-      }
-    }
+    async function fetchCurrentUserData() {
+      setLoading(true);
 
-    // Aktuelle Session / UID abrufen
-    async function checkUserRole() {
+      // 1. Session & Authentifizierten User holen
       const {
         data: { session },
       } = await supabase.auth.getSession();
-      if (session?.user) {
-        setCurrentUserId(session.user.id);
+
+      const user = session?.user;
+
+      if (user) {
+        setCurrentUserId(user.id);
+
+        // 2. Echtes Profil aus der Supabase `profiles` Tabelle auslesen
+        const { data: profile, error } = await supabase
+          .from("profiles")
+          .select("*")
+          .eq("id", user.id)
+          .maybeSingle();
+
+        if (!error && profile) {
+          setUserData({
+            id: user.id,
+            username:
+              profile.username ||
+              user.user_metadata?.username ||
+              user.email?.split("@")[0] ||
+              "Spieler",
+            elo: profile.elo ?? profile.elo_rating ?? 1000,
+            avg:
+              profile.average !== null && profile.average !== undefined
+                ? profile.average
+                : "-",
+            checkout:
+              profile.checkout_rate !== null && profile.checkout_rate !== undefined
+                ? `${profile.checkout_rate}%`
+                : "-",
+          });
+        } else {
+          // Fallback, falls noch kein Profil-Eintrag existiert
+          setUserData({
+            id: user.id,
+            username:
+              user.user_metadata?.username ||
+              user.email?.split("@")[0] ||
+              "Spieler",
+            elo: 1000,
+            avg: "-",
+            checkout: "-",
+          });
+        }
       }
+
+      setLoading(false);
     }
-    checkUserRole();
+
+    fetchCurrentUserData();
   }, []);
 
   const isManager = currentUserId ? MANAGER_UIDS.includes(currentUserId) : false;
@@ -93,7 +134,7 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
             </div>
           </div>
 
-          {/* Profil-Card oben in der Sidebar */}
+          {/* Profil-Card oben in der Sidebar (Liest jetzt echte Supabase-Daten aus) */}
           <div
             onClick={handleProfileClick}
             className="p-3 bg-white/[0.03] hover:bg-cyan-500/10 border border-white/[0.08] hover:border-cyan-500/40 rounded-2xl transition-all cursor-pointer group shadow-lg"
@@ -101,14 +142,14 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
             <div className="flex items-center gap-3">
               <div className="relative">
                 <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-600 to-blue-500 flex items-center justify-center text-white font-extrabold text-sm uppercase shadow-md">
-                  {userData.username?.[0] || "T"}
+                  {loading ? "..." : userData.username?.[0]?.toUpperCase() || "U"}
                 </div>
                 <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-400 border-2 border-[#030408] rounded-full" />
               </div>
               <div className="overflow-hidden flex-1">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-white group-hover:text-cyan-300 transition-colors truncate">
-                    {userData.username}
+                    {loading ? "Lade..." : userData.username}
                   </span>
                   <span className="text-[10px] text-cyan-400 font-mono">View ➔</span>
                 </div>
@@ -120,15 +161,21 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
             <div className="grid grid-cols-3 gap-1 mt-3 pt-2 border-t border-white/[0.06] text-center font-mono">
               <div className="bg-black/30 p-1 rounded-lg">
                 <span className="text-[8px] text-slate-500 uppercase block">ELO</span>
-                <span className="text-[10px] font-bold text-cyan-300">{userData.elo || 1800}</span>
+                <span className="text-[10px] font-bold text-cyan-300">
+                  {loading ? "-" : userData.elo}
+                </span>
               </div>
               <div className="bg-black/30 p-1 rounded-lg">
                 <span className="text-[8px] text-slate-500 uppercase block">3-Dart</span>
-                <span className="text-[10px] font-bold text-white">{userData.avg || "-"}</span>
+                <span className="text-[10px] font-bold text-white">
+                  {loading ? "-" : userData.avg}
+                </span>
               </div>
               <div className="bg-black/30 p-1 rounded-lg">
                 <span className="text-[8px] text-slate-500 uppercase block">Checkout</span>
-                <span className="text-[10px] font-bold text-emerald-400">{userData.checkout || "-"}</span>
+                <span className="text-[10px] font-bold text-emerald-400">
+                  {loading ? "-" : userData.checkout}
+                </span>
               </div>
             </div>
           </div>
@@ -153,8 +200,6 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
               );
             })}
 
-            {/* 🌟 DYNAMISCHE ROLLEN-BUTTONS */}
-            
             {/* 👑 MANAGER BUTTON (Gold glänzend) */}
             {isManager && (
               <div className="pt-3">
