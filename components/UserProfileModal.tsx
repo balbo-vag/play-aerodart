@@ -1,171 +1,178 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState, useEffect } from "react";
+import { supabase } from "@/lib/supabase";
 
-export interface UserProfileModalProps {
+interface UserProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
   userData?: any;
-  user?: any;
-  currentUserId?: string;
 }
 
-export function UserProfileModal({
+export default function UserProfileModal({
   isOpen,
   onClose,
   userData,
-  user: userProp,
-  currentUserId,
 }: UserProfileModalProps) {
-  const [stats, setStats] = useState({
-    elo: "-",
-    avg: "-",
-    checkout: "-",
-    stats60: 0,
-    stats100: 0,
-    stats140: 0,
-    stats180: 0,
-  });
-
-  const rawUser = userProp || userData;
+  const [profile, setProfile] = useState<any>(null);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
 
-    // 1. Wenn exakte Werte im übergebenen Objekt enthalten sind
-    let calculatedStats = {
-      elo: rawUser?.elo ?? rawUser?.rating ?? "-",
-      avg: rawUser?.avg ?? rawUser?.average ?? "-",
-      checkout: rawUser?.checkout ?? rawUser?.checkout_rate ?? "-",
-      stats60: rawUser?.stats60 ?? rawUser?.count_60 ?? 0,
-      stats100: rawUser?.stats100 ?? rawUser?.count_100 ?? 0,
-      stats140: rawUser?.stats140 ?? rawUser?.count_140 ?? 0,
-      stats180: rawUser?.stats180 ?? rawUser?.count_180 ?? 0,
-    };
+    async function fetchProfileData() {
+      setLoading(true);
 
-    // 2. Falls gespielte Matches im LocalStorage abgelegt sind, tatsächliche Stats aggregieren
-    try {
-      const matchHistoryRaw = localStorage.getItem("aerodart_match_history");
-      if (matchHistoryRaw) {
-        const history = JSON.parse(matchHistoryRaw);
-        if (Array.isArray(history) && history.length > 0) {
-          let total60 = 0;
-          let total100 = 0;
-          let total140 = 0;
-          let total180 = 0;
-          let sumAvg = 0;
-          let avgCount = 0;
+      // Falls userData oder session vorhanden
+      const userId = userData?.id;
 
-          history.forEach((m: any) => {
-            if (m.stats60) total60 += Number(m.stats60);
-            if (m.stats100) total100 += Number(m.stats100);
-            if (m.stats140) total140 += Number(m.stats140);
-            if (m.stats180) total180 += Number(m.stats180);
-            if (m.avg) {
-              sumAvg += Number(m.avg);
-              avgCount++;
-            }
-          });
-
-          if (calculatedStats.stats60 === 0) calculatedStats.stats60 = total60;
-          if (calculatedStats.stats100 === 0) calculatedStats.stats100 = total100;
-          if (calculatedStats.stats140 === 0) calculatedStats.stats140 = total140;
-          if (calculatedStats.stats180 === 0) calculatedStats.stats180 = total180;
-          if (calculatedStats.avg === "-" && avgCount > 0) {
-            calculatedStats.avg = (sumAvg / avgCount).toFixed(1);
-          }
+      if (!userId) {
+        // Fallback: Aktuelle Session holen
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session?.user) {
+          setLoading(false);
+          return;
         }
       }
-    } catch (e) {
-      console.error("Fehler beim Berechnen der Match-Statistiken:", e);
+
+      const activeUserId = userId || (await supabase.auth.getUser()).data.user?.id;
+
+      if (activeUserId) {
+        const { data, error } = await supabase
+          .from("profiles")
+          .select("*")
+          .eq("id", activeUserId)
+          .maybeSingle();
+
+        if (!error && data) {
+          setProfile(data);
+        }
+      }
+
+      setLoading(false);
     }
 
-    setStats(calculatedStats);
-  }, [isOpen, rawUser]);
+    fetchProfileData();
+  }, [isOpen, userData]);
 
   if (!isOpen) return null;
 
-  const username = rawUser?.username || rawUser?.name || "Unbekannt";
-  const userStatus = rawUser?.status || "Online";
+  // Werte ermitteln (mit Fallbacks für Name, ELO, Stats)
+  const username =
+    profile?.username ||
+    userData?.user_metadata?.username ||
+    userData?.email?.split("@")[0] ||
+    "Spieler";
+
+  const elo = profile?.elo ?? profile?.elo_rating ?? 1000;
+  const average =
+    profile?.average !== null && profile?.average !== undefined
+      ? profile.average
+      : "-";
+  const checkoutRate =
+    profile?.checkout_rate !== null && profile?.checkout_rate !== undefined
+      ? `${profile.checkout_rate}%`
+      : "-";
+
+  const score60 = profile?.scores_60plus || profile?.stat_60plus || 0;
+  const score100 = profile?.scores_100plus || profile?.stat_100plus || 0;
+  const score140 = profile?.scores_140plus || profile?.stat_140plus || 0;
+  const score180 = profile?.scores_180s || profile?.stat_180s || 0;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
-      <div className="bg-[#0b0f19] border border-white/10 rounded-3xl max-w-2xl w-full p-6 space-y-6 shadow-2xl relative overflow-hidden">
-        {/* Background Glow */}
-        <div className="absolute top-0 right-0 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
-
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/10 pb-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-md p-4">
+      <div className="bg-[#080d16] border border-white/10 rounded-3xl p-6 sm:p-8 max-w-xl w-full shadow-2xl relative text-slate-100 font-sans">
+        {/* Header mit Avatar & Name */}
+        <div className="flex items-center justify-between border-b border-white/10 pb-6">
           <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-white text-2xl font-black uppercase shadow-lg">
-              {username[0]}
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-cyan-500 via-blue-600 to-indigo-600 flex items-center justify-center font-black text-2xl text-white shadow-[0_0_20px_rgba(34,211,238,0.3)] border border-white/20">
+              {username?.[0]?.toUpperCase() || "U"}
             </div>
             <div>
-              <h2 className="text-xl font-bold text-white font-mono flex items-center gap-2">
-                {username}{" "}
-                <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                  {userStatus}
+              <div className="flex items-center gap-3">
+                <h3 className="text-xl font-bold text-white tracking-tight">
+                  {loading ? "Lade..." : username}
+                </h3>
+                <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[11px] px-2.5 py-0.5 rounded-full font-medium">
+                  Online
                 </span>
-              </h2>
-              <p className="text-xs text-slate-400 font-mono">
-                {currentUserId ? `ID: ${currentUserId.slice(0, 8)}...` : "Spieler-Profil"}
-              </p>
+              </div>
+              <p className="text-xs text-slate-400 mt-1">Spieler-Profil</p>
             </div>
           </div>
+
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-all cursor-pointer"
+            className="w-9 h-9 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-colors"
           >
             ✕
           </button>
         </div>
 
-        {/* Haupt-Stats Grid */}
-        <div className="grid grid-cols-3 gap-3 font-mono">
-          <div className="bg-white/[0.02] border border-white/5 p-4 rounded-2xl text-center space-y-1">
-            <span className="text-xs text-slate-400 block">ELO Rating</span>
-            <span className="text-2xl font-black text-cyan-300">{stats.elo}</span>
+        {/* Core Stats Bar */}
+        <div className="grid grid-cols-3 gap-3 my-6">
+          <div className="bg-white/[0.03] border border-white/[0.08] rounded-2xl p-4 text-center">
+            <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block mb-1">
+              ELO Rating
+            </span>
+            <span className="text-lg sm:text-xl font-extrabold text-cyan-400 font-mono">
+              {loading ? "-" : elo}
+            </span>
           </div>
-          <div className="bg-white/[0.02] border border-white/5 p-4 rounded-2xl text-center space-y-1">
-            <span className="text-xs text-slate-400 block">3-Dart Average</span>
-            <span className="text-2xl font-black text-white">{stats.avg}</span>
+
+          <div className="bg-white/[0.03] border border-white/[0.08] rounded-2xl p-4 text-center">
+            <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block mb-1">
+              3-Dart Average
+            </span>
+            <span className="text-lg sm:text-xl font-extrabold text-white font-mono">
+              {loading ? "-" : average}
+            </span>
           </div>
-          <div className="bg-white/[0.02] border border-white/5 p-4 rounded-2xl text-center space-y-1">
-            <span className="text-xs text-slate-400 block">Checkout Rate</span>
-            <span className="text-2xl font-black text-emerald-400">{stats.checkout}</span>
+
+          <div className="bg-white/[0.03] border border-white/[0.08] rounded-2xl p-4 text-center">
+            <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block mb-1">
+              Checkout Rate
+            </span>
+            <span className="text-lg sm:text-xl font-extrabold text-emerald-400 font-mono">
+              {loading ? "-" : checkoutRate}
+            </span>
           </div>
         </div>
 
-        {/* Echte Karriere Highscores (nur aus echten Matches) */}
-        <div className="space-y-3 font-mono">
-          <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+        {/* Karriere Highscores */}
+        <div className="space-y-3">
+          <h4 className="text-[11px] font-mono text-slate-400 uppercase tracking-wider">
             Karriere Highscores (Gespielte Matches)
-          </h3>
-          <div className="grid grid-cols-4 gap-2 text-center text-xs">
-            <div className="bg-black/40 border border-white/5 p-2 rounded-xl">
-              <span className="text-slate-500 block text-[10px]">60+</span>
-              <span className="font-bold text-white">{stats.stats60}</span>
+          </h4>
+
+          <div className="grid grid-cols-4 gap-2">
+            <div className="bg-white/[0.02] border border-white/[0.06] rounded-xl p-3 text-center">
+              <span className="text-[10px] font-mono text-slate-400 block mb-1">60+</span>
+              <span className="text-sm font-bold text-white font-mono">{score60}</span>
             </div>
-            <div className="bg-black/40 border border-white/5 p-2 rounded-xl">
-              <span className="text-slate-500 block text-[10px]">100+</span>
-              <span className="font-bold text-white">{stats.stats100}</span>
+
+            <div className="bg-white/[0.02] border border-white/[0.06] rounded-xl p-3 text-center">
+              <span className="text-[10px] font-mono text-slate-400 block mb-1">100+</span>
+              <span className="text-sm font-bold text-white font-mono">{score100}</span>
             </div>
-            <div className="bg-black/40 border border-white/5 p-2 rounded-xl">
-              <span className="text-slate-500 block text-[10px]">140+</span>
-              <span className="font-bold text-white">{stats.stats140}</span>
+
+            <div className="bg-white/[0.02] border border-white/[0.06] rounded-xl p-3 text-center">
+              <span className="text-[10px] font-mono text-slate-400 block mb-1">140+</span>
+              <span className="text-sm font-bold text-white font-mono">{score140}</span>
             </div>
-            <div className="bg-black/40 border border-white/5 p-2 rounded-xl">
-              <span className="text-cyan-400 block text-[10px]">180er</span>
-              <span className="font-bold text-cyan-300">{stats.stats180}</span>
+
+            <div className="bg-white/[0.02] border border-white/[0.06] rounded-xl p-3 text-center">
+              <span className="text-[10px] font-mono text-cyan-400 font-semibold block mb-1">180er</span>
+              <span className="text-sm font-bold text-cyan-300 font-mono">{score180}</span>
             </div>
           </div>
         </div>
 
-        {/* Footer */}
-        <div className="pt-2 flex justify-end">
+        {/* Schließen Button */}
+        <div className="mt-8 flex justify-end">
           <button
             onClick={onClose}
-            className="px-5 py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold font-mono text-xs uppercase rounded-xl transition-all cursor-pointer"
+            className="bg-cyan-500 hover:bg-cyan-400 text-black font-bold text-xs uppercase tracking-wider px-6 py-2.5 rounded-xl transition-all shadow-[0_0_15px_rgba(34,211,238,0.3)] cursor-pointer"
           >
             Schließen
           </button>
@@ -174,5 +181,3 @@ export function UserProfileModal({
     </div>
   );
 }
-
-export default UserProfileModal;

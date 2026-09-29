@@ -64,7 +64,7 @@ export default function DashboardPage() {
       {/* Seitenleiste */}
       <Sidebar onOpenProfile={() => setIsProfileOpen(true)} />
 
-      {/* 🌟 Liquid Glass Header */}
+{/* 🌟 Liquid Glass Header */}
       <header className="px-8 py-5 flex items-center justify-between border-b border-white/[0.08] bg-[#030408]/60 sticky top-0 z-40 backdrop-blur-3xl shadow-[0_4px_30px_rgba(0,0,0,0.3)]">
         <div>
           <h1 className="text-xl font-black font-mono text-white tracking-tight">
@@ -75,15 +75,34 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        {/* AeroDart FLY Button */}
-        <button
-          onClick={() => router.push("/dashboard/fly")}
-          className="group relative overflow-hidden bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-amber-500/20 hover:from-amber-500/30 hover:to-orange-500/30 border border-amber-500/40 text-amber-300 font-bold text-xs px-5 py-2.5 rounded-2xl shadow-[0_0_20px_rgba(245,158,11,0.15)] transition-all backdrop-blur-xl cursor-pointer"
-        >
-          <span className="relative z-10 flex items-center gap-1.5">
-            AEROFLY <span className="text-white font-black">⚡</span>
-          </span>
-        </button>
+        {/* Buttons rechts: Logout & AeroFly */}
+        <div className="flex items-center gap-3">
+          {/* 🚪 4x4 (w-10 h-10) Logout Button mit ausfüllendem logout.jpg */}
+          <button
+            onClick={async () => {
+              await supabase.auth.signOut();
+              router.push("/login");
+            }}
+            title="Abmelden"
+            className="w-10 h-10 rounded-xl overflow-hidden border border-white/10 hover:border-red-500/50 hover:opacity-90 transition-all shadow-md active:scale-95 cursor-pointer flex-shrink-0"
+          >
+            <img
+              src="/logout.jpg"
+              alt="Logout"
+              className="w-full h-full object-cover"
+            />
+          </button>
+
+          {/* AeroDart FLY Button */}
+          <button
+            onClick={() => router.push("/dashboard/fly")}
+            className="group relative overflow-hidden bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-amber-500/20 hover:from-amber-500/30 hover:to-orange-500/30 border border-amber-500/40 text-amber-300 font-bold text-xs px-5 py-2.5 rounded-2xl shadow-[0_0_20px_rgba(245,158,11,0.15)] transition-all backdrop-blur-xl cursor-pointer"
+          >
+            <span className="relative z-10 flex items-center gap-1.5">
+              AEROFLY <span className="text-white font-black">⚡</span>
+            </span>
+          </button>
+        </div>
       </header>
 
       {/* 🚀 Main Grid Content */}
