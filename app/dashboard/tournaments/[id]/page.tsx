@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
-import BottomNav from "@/components/BottomNav";
 import Sidebar from "@/components/Sidebar";
 import { supabase } from "@/lib/supabase";
 
@@ -27,7 +26,6 @@ export default function TournamentDetailPage() {
       }
       setUser(session.user);
 
-      // Turnier über die einzigartige Zufalls-ID aus Supabase laden
       const { data: tournData, error } = await supabase
         .from("tournaments")
         .select("*")
@@ -44,11 +42,9 @@ export default function TournamentDetailPage() {
     initTournament();
   }, [tournamentId, router]);
 
-  // Anmeldung dauerhaft in Supabase speichern
   const handleRegister = async () => {
     if (!user || participants.includes(user.id)) return;
     
-    // Verhindere Duplikate im Array
     const updatedParticipants = Array.from(new Set([...participants, user.id]));
 
     setParticipants(updatedParticipants);
@@ -72,7 +68,7 @@ export default function TournamentDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#070913] text-slate-100 font-sans pb-32 relative overflow-hidden">
+    <div className="min-h-screen bg-[#070913] text-slate-100 font-sans pb-10 relative overflow-hidden">
       <Sidebar />
 
       <header className="px-6 py-4 flex items-center justify-between border-b border-white/10 bg-[#070913]/80 sticky top-0 z-30 backdrop-blur-2xl">
@@ -117,15 +113,13 @@ export default function TournamentDetailPage() {
           ) : (
             <button 
               onClick={handleRegister}
-              className="w-full py-4 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-sm uppercase tracking-wider rounded-xl shadow-[0_0_20px_rgba(34,211,238,0.4)] transition-all"
+              className="w-full py-4 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-sm uppercase tracking-wider rounded-xl shadow-[0_0_20px_rgba(34,211,238,0.4)] transition-all cursor-pointer"
             >
               Jetzt für Turnier anmelden 🚀
             </button>
           )}
         </div>
       </main>
-
-      <BottomNav />
     </div>
   );
 }

@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Image from "next/image";
-import BottomNav from "@/components/BottomNav";
 
 export default function X01MatchPage() {
   const router = useRouter();
@@ -127,21 +126,17 @@ export default function X01MatchPage() {
     setActivePlayerIndex(nextIndex);
   };
 
-  // Wird aufgerufen, wenn ein Spieler 0 Punkte erreicht
   const handleCheckout = (winningPlayer: string, updatedScores: any) => {
     const newWins = { ...legWins, [winningPlayer]: (legWins[winningPlayer] || 0) + 1 };
     setLegWins(newWins);
 
-    // Falls manuelles Match-Ende aktiviert ist -> Pop-Up öffnen
     if (matchData?.isManualEnd) {
       setPendingCheckoutPlayer(winningPlayer);
     } else {
-      // Normale Logik (sofort beenden)
       saveMatchComplete(winningPlayer, updatedScores, newWins);
     }
   };
 
-  // Startet das nächste Leg im manuellen Ende Modus
   const startNextLeg = () => {
     if (!matchData) return;
     const resetScores: any = {};
@@ -156,7 +151,6 @@ export default function X01MatchPage() {
     setMultiplier(1);
     setPendingCheckoutPlayer(null);
 
-    // Nächsten Spieler anfangen lassen
     nextTurn();
   };
 
@@ -477,9 +471,7 @@ export default function X01MatchPage() {
         </div>
       )}
 
-      {/* ========================================================================= */}
-      {/* 🎯 POPUP MODAL FÜR MANUELLES MATCH-ENDE (NACH EINEM CHECKOUT) */}
-      {/* ========================================================================= */}
+      {/* POPUP MODAL FÜR MANUELLES MATCH-ENDE */}
       {pendingCheckoutPlayer && (
         <div className="absolute inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
           <div className="bg-[#0b0f19] border border-cyan-500/30 p-8 rounded-3xl max-w-md w-full text-center space-y-6 shadow-2xl relative overflow-hidden">
@@ -517,15 +509,10 @@ export default function X01MatchPage() {
         </div>
       )}
 
-      {/* ========================================================================= */}
-      {/* 🏆 MATCH COMPLETED / ENDSCREEN VIEW */}
-      {/* ========================================================================= */}
+      {/* MATCH COMPLETED / ENDSCREEN VIEW */}
       {winner ? (
         <main className="flex-1 max-w-5xl w-full mx-auto px-6 py-4 flex flex-col justify-between min-h-0 overflow-y-auto relative z-10 space-y-4">
-          
-          {/* Top Banner mit Spielernamen & Score */}
           <div className="grid grid-cols-2 rounded-2xl overflow-hidden border border-white/10 bg-slate-900/80 backdrop-blur-xl shadow-2xl">
-            {/* Player 1 */}
             <div className={`p-6 flex flex-col items-center justify-center transition-all ${winner === p1 ? "bg-gradient-to-r from-fuchsia-800/80 to-purple-900/80 text-white" : "bg-slate-950/50 text-slate-400"}`}>
               <span className="text-xs font-mono uppercase tracking-wider mb-1 flex items-center gap-2">
                 👤 {p1} {winner === p1 && "👑"}
@@ -533,7 +520,6 @@ export default function X01MatchPage() {
               <span className="text-6xl font-black font-mono">{legWins[p1] || (scores[p1] === 0 ? "1" : "0")}</span>
             </div>
 
-            {/* Player 2 / Bot */}
             <div className={`p-6 flex flex-col items-center justify-center transition-all ${winner === p2 ? "bg-gradient-to-r from-teal-800/80 to-emerald-900/80 text-white" : "bg-slate-950/50 text-slate-400"}`}>
               <span className="text-xs font-mono uppercase tracking-wider mb-1 flex items-center gap-2">
                 🤖 {p2} {winner === p2 && "👑"}
@@ -542,7 +528,6 @@ export default function X01MatchPage() {
             </div>
           </div>
 
-          {/* Spielstatistik Details */}
           <div className="bg-slate-900/60 border border-white/10 rounded-2xl p-5 space-y-4 backdrop-blur-xl">
             <h3 className="text-xs font-mono font-bold uppercase tracking-widest text-slate-400 border-b border-white/10 pb-2">
               Spielstatistik
@@ -605,12 +590,8 @@ export default function X01MatchPage() {
           </button>
         </main>
       ) : (
-        /* ========================================================================= */
-        /* 🎯 REGULÄRE MATCH-ANSICHT (LAUFENDES SPIEL) */
-        /* ========================================================================= */
-        <main className="flex-1 grid grid-cols-12 gap-4 px-6 pt-2 pb-20 min-h-0 overflow-hidden relative z-10">
-          
-          {/* LINKS: RIESIGE SPIELER SCORES */}
+        /* REGULÄRE MATCH-ANSICHT */
+        <main className="flex-1 grid grid-cols-12 gap-4 px-6 pt-2 pb-6 min-h-0 overflow-hidden relative z-10">
           <div className="col-span-12 lg:col-span-6 flex flex-col gap-3 justify-center h-full">
             <div className={`grid gap-3 h-full ${matchData.players.length > 2 ? 'grid-cols-2' : 'grid-cols-1'}`}>
               {matchData.players.map((player: string, idx: number) => {
@@ -651,10 +632,7 @@ export default function X01MatchPage() {
             </div>
           </div>
 
-          {/* RECHTS: TASTATUR & SHORTCUTS */}
           <div className="col-span-12 lg:col-span-6 bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-3 flex flex-col justify-between h-full shadow-2xl relative">
-            
-            {/* Bot Overlay/Status */}
             {isBotActive && (
               <div className="absolute inset-0 bg-black/60 backdrop-blur-sm z-20 rounded-3xl flex flex-col items-center justify-center space-y-2">
                 <span className="text-4xl animate-bounce">🤖</span>
@@ -662,7 +640,6 @@ export default function X01MatchPage() {
               </div>
             )}
 
-            {/* Input Toggle & Darts Display */}
             <div className="space-y-1.5">
               <div className="grid grid-cols-2 gap-2 bg-black/40 p-1 rounded-xl border border-white/[0.08]">
                 <button
@@ -706,7 +683,6 @@ export default function X01MatchPage() {
               )}
             </div>
 
-            {/* Multiplier Options */}
             {inputMode === "darts" && (
               <div className="grid grid-cols-3 gap-2 bg-black/40 p-1 rounded-xl border border-white/[0.08]">
                 {[
@@ -729,7 +705,6 @@ export default function X01MatchPage() {
               </div>
             )}
 
-            {/* Compact Keypad */}
             <div className="grid grid-cols-5 gap-1">
               {[20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((btn) => (
                 <button
@@ -756,7 +731,6 @@ export default function X01MatchPage() {
               ENTER ↵
             </button>
 
-            {/* Quick Shortcuts */}
             <div className="pt-2 border-t border-white/[0.08] space-y-1">
               <div className="grid grid-cols-4 gap-1">
                 {customShortcuts.map((val) => (
@@ -783,13 +757,9 @@ export default function X01MatchPage() {
                 <button onClick={addCustomShortcut} className="bg-white/10 text-white px-2.5 py-0.5 rounded-lg font-bold text-xs font-mono">+</button>
               </div>
             </div>
-
           </div>
-
         </main>
       )}
-
-      <BottomNav />
     </div>
   );
 }

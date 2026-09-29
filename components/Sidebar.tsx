@@ -27,7 +27,6 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   
-  // Dynamischer Zustand ohne hartcodierte Platzhalter
   const [userData, setUserData] = useState<any>({
     username: "Lade...",
     elo: "-",
@@ -39,7 +38,6 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
     async function fetchCurrentUserData() {
       setLoading(true);
 
-      // 1. Session & Authentifizierten User holen
       const {
         data: { session },
       } = await supabase.auth.getSession();
@@ -49,7 +47,6 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
       if (user) {
         setCurrentUserId(user.id);
 
-        // 2. Echtes Profil aus der Supabase `profiles` Tabelle auslesen
         const { data: profile, error } = await supabase
           .from("profiles")
           .select("*")
@@ -75,7 +72,6 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
                 : "-",
           });
         } else {
-          // Fallback, falls noch kein Profil-Eintrag existiert
           setUserData({
             id: user.id,
             username:
@@ -106,9 +102,12 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
     }
   };
 
+  // 🎯 Menüpunkte inklusive "Matches" & "Freunde"
   const menuItems = [
     { label: "Dashboard", path: "/dashboard", icon: "🏠" },
     { label: "Neues Spiel", path: "/dashboard/new-game", icon: "🎯" },
+    { label: "Matches", path: "/dashboard/matches", icon: "📜" },
+    { label: "Freunde", path: "/dashboard/friends", icon: "👥" },
     { label: "Turniere", path: "/dashboard/tournaments", icon: "🏆" },
     { label: "Statistiken", path: "/dashboard/stats", icon: "📊" },
     { label: "Einstellungen", path: "/dashboard/settings", icon: "⚙️" },
@@ -116,8 +115,9 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
 
   return (
     <>
-      <aside className="fixed left-0 top-0 h-full w-64 bg-[#030408]/90 border-r border-white/[0.08] backdrop-blur-3xl z-50 hidden lg:flex flex-col justify-between p-5 shadow-2xl">
-        <div className="space-y-6">
+      {/* Sidebar (Sowohl auf Desktop als auch bei Bedarf auf Mobile nutzbar) */}
+      <aside className="fixed left-0 top-0 h-full w-64 bg-[#030408]/90 border-r border-white/[0.08] backdrop-blur-3xl z-50 flex flex-col justify-between p-5 shadow-2xl">
+        <div className="space-y-5 overflow-y-auto pr-1">
           {/* Logo / Brand Image */}
           <div className="flex items-center px-2 py-1">
             <div
@@ -134,13 +134,12 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
             </div>
           </div>
 
-          {/* Profil-Card oben in der Sidebar (Bulligere Ansicht mit kleinerem, rundem Bild) */}
+          {/* Profil-Card oben */}
           <div
             onClick={handleProfileClick}
             className="p-3.5 bg-white/[0.03] hover:bg-cyan-500/10 border border-white/[0.08] hover:border-cyan-500/40 rounded-2xl transition-all cursor-pointer group shadow-lg"
           >
             <div className="flex items-center gap-3">
-              {/* Avatar: Halb so groß (w-8 h-8) & vollkommen rund */}
               <div className="relative shrink-0">
                 <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-cyan-600 to-blue-500 flex items-center justify-center text-white font-black text-xs uppercase shadow-md">
                   {loading ? "..." : userData.username?.[0]?.toUpperCase() || "U"}
@@ -148,7 +147,6 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
                 <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-400 border-2 border-[#030408] rounded-full" />
               </div>
 
-              {/* Name & Status: Deutlich größer & bulliger */}
               <div className="overflow-hidden flex-1">
                 <div className="flex items-center justify-between">
                   <span className="text-base font-black text-white group-hover:text-cyan-300 transition-colors truncate leading-snug">
@@ -164,7 +162,7 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
               </div>
             </div>
 
-            {/* Quick Stats: Aufgewertet und besser lesbar */}
+            {/* Quick Stats */}
             <div className="grid grid-cols-3 gap-1.5 mt-3 pt-2.5 border-t border-white/[0.08] text-center font-mono">
               <div className="bg-black/40 p-1.5 rounded-xl border border-white/5">
                 <span className="text-[10px] text-slate-400 font-bold uppercase block mb-0.5">ELO</span>
@@ -188,14 +186,14 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
           </div>
 
           {/* Navigation Links */}
-          <nav className="space-y-1.5">
+          <nav className="space-y-1">
             {menuItems.map((item) => {
               const isActive = pathname === item.path;
               return (
                 <button
                   key={item.path}
                   onClick={() => router.push(item.path)}
-                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-medium text-xs transition-all duration-300 cursor-pointer ${
+                  className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-2xl font-medium text-xs transition-all duration-300 cursor-pointer ${
                     isActive
                       ? "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shadow-[0_0_20px_rgba(34,211,238,0.15)] font-bold"
                       : "text-slate-400 hover:text-white hover:bg-white/[0.04] border border-transparent"
@@ -207,12 +205,12 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
               );
             })}
 
-            {/* 👑 MANAGER BUTTON (Gold glänzend) */}
+            {/* 👑 MANAGER BUTTON */}
             {isManager && (
-              <div className="pt-3">
+              <div className="pt-2">
                 <button
                   onClick={() => router.push("/dashboard/manager")}
-                  className="group relative w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-500/20 via-yellow-400/20 to-amber-600/20 border border-amber-400/40 text-amber-300 font-bold text-xs tracking-wider uppercase shadow-[0_0_25px_rgba(251,191,36,0.25)] hover:shadow-[0_0_35px_rgba(251,191,36,0.4)] transition-all duration-500 backdrop-blur-xl overflow-hidden cursor-pointer"
+                  className="group relative w-full flex items-center justify-between px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500/20 via-yellow-400/20 to-amber-600/20 border border-amber-400/40 text-amber-300 font-bold text-xs tracking-wider uppercase shadow-[0_0_25px_rgba(251,191,36,0.25)] hover:shadow-[0_0_35px_rgba(251,191,36,0.4)] transition-all duration-500 backdrop-blur-xl overflow-hidden cursor-pointer"
                 >
                   <span className="absolute inset-0 bg-gradient-to-r from-transparent via-amber-200/20 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000" />
                   <span className="relative z-10 flex items-center gap-2.5">
@@ -224,12 +222,12 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
               </div>
             )}
 
-            {/* 💎 INFLUENCER BUTTON (Silber glänzend) */}
+            {/* 💎 INFLUENCER BUTTON */}
             {isInfluencer && !isManager && (
-              <div className="pt-3">
+              <div className="pt-2">
                 <button
                   onClick={() => router.push("/dashboard/influencer")}
-                  className="group relative w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-gradient-to-r from-slate-300/20 via-slate-100/20 to-slate-400/20 border border-slate-300/40 text-slate-200 font-bold text-xs tracking-wider uppercase shadow-[0_0_25px_rgba(226,232,240,0.2)] hover:shadow-[0_0_35px_rgba(226,232,240,0.35)] transition-all duration-500 backdrop-blur-xl overflow-hidden cursor-pointer"
+                  className="group relative w-full flex items-center justify-between px-4 py-2.5 rounded-2xl bg-gradient-to-r from-slate-300/20 via-slate-100/20 to-slate-400/20 border border-slate-300/40 text-slate-200 font-bold text-xs tracking-wider uppercase shadow-[0_0_25px_rgba(226,232,240,0.2)] hover:shadow-[0_0_35px_rgba(226,232,240,0.35)] transition-all duration-500 backdrop-blur-xl overflow-hidden cursor-pointer"
                 >
                   <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000" />
                   <span className="relative z-10 flex items-center gap-2.5">
@@ -244,7 +242,7 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
         </div>
 
         {/* Footer */}
-        <div className="pt-4 border-t border-white/[0.08] text-center">
+        <div className="pt-3 border-t border-white/[0.08] text-center">
           <span className="text-[10px] font-mono text-slate-600 block">
             <a 
               href="https://aerodart.de" 

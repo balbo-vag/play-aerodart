@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import BottomNav from "@/components/BottomNav";
 import Sidebar from "@/components/Sidebar";
 import { supabase } from "@/lib/supabase";
 
@@ -22,7 +21,6 @@ export default function TournamentsOverviewPage() {
 
       const userId = session.user.id;
 
-      // 1. Echte Elo aus der Supabase-Tabelle laden (z.B. aus 'profiles' oder 'users')
       const { data: profileData } = await supabase
         .from("profiles")
         .select("elo")
@@ -32,7 +30,6 @@ export default function TournamentsOverviewPage() {
       if (profileData && profileData.elo !== undefined) {
         setUserElo(profileData.elo);
       } else {
-        // Fallback, falls die Elo in einer anderen Tabelle liegt
         const { data: userData } = await supabase
           .from("users")
           .select("elo")
@@ -44,7 +41,6 @@ export default function TournamentsOverviewPage() {
         }
       }
 
-      // 2. Alle Turniere aus der Datenbank laden
       const { data: tournData } = await supabase
         .from("tournaments")
         .select("*")
@@ -69,13 +65,12 @@ export default function TournamentsOverviewPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#070913] text-slate-100 font-sans pb-32 relative overflow-hidden">
+    <div className="min-h-screen bg-[#070913] text-slate-100 font-sans pb-10 relative overflow-hidden">
       <div className="absolute top-0 left-1/4 w-[500px] h-[500px] bg-purple-600/15 rounded-full blur-[140px] pointer-events-none" />
       <div className="absolute top-1/3 right-1/4 w-[500px] h-[500px] bg-cyan-600/15 rounded-full blur-[140px] pointer-events-none" />
 
       <Sidebar />
 
-      {/* Header mit echter Elo oben rechts */}
       <header className="px-6 py-4 flex items-center justify-between border-b border-white/10 bg-[#070913]/80 sticky top-0 z-30 backdrop-blur-2xl">
         <button onClick={() => router.push("/dashboard")} className="text-xs font-mono text-cyan-400 hover:underline">
           ← Zurück zum Dashboard
@@ -139,8 +134,6 @@ export default function TournamentsOverviewPage() {
           </div>
         )}
       </main>
-
-      <BottomNav />
     </div>
   );
 }
