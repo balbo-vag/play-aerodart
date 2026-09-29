@@ -130,9 +130,19 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
           </nav>
         </div>
 
-        {/* Footer */}
+       {/* Footer */}
         <div className="pt-4 border-t border-white/[0.08] text-center">
-          <span className="text-[10px] font-mono text-slate-600 block">AeroDart v2.4 • Online</span>
+          <span className="text-[10px] font-mono text-slate-600 block">
+            <a 
+              href="https://aerodart.de" 
+              target="_blank" 
+              rel="noopener noreferrer"
+              className="hover:text-cyan-400 hover:underline transition-colors cursor-pointer"
+            >
+              AeroDart
+            </a>{" "}
+            v2.4 • Online
+          </span>
         </div>
       </aside>
 
