@@ -12,7 +12,7 @@ const MANAGER_UIDS = [
 ];
 
 const INFLUENCER_UIDS = [
-  "DEINE-INFLUENCER-USER-UID-1",
+  "46d38136-9bfb-4fd6-b17f-41eeab0294e8",
 ];
 
 interface SidebarProps {
