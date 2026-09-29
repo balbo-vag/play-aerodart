@@ -262,7 +262,7 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
               >
                 AeroDart
               </a>{" "}
-              v2.4 • Online
+              v2.4 • Not Published
             </span>
           </div>
         </div>
