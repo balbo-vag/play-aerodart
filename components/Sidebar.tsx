@@ -134,46 +134,53 @@ export default function Sidebar({ onOpenProfile }: SidebarProps) {
             </div>
           </div>
 
-          {/* Profil-Card oben in der Sidebar (Liest jetzt echte Supabase-Daten aus) */}
+          {/* Profil-Card oben in der Sidebar (Bulligere Ansicht mit kleinerem, rundem Bild) */}
           <div
             onClick={handleProfileClick}
-            className="p-3 bg-white/[0.03] hover:bg-cyan-500/10 border border-white/[0.08] hover:border-cyan-500/40 rounded-2xl transition-all cursor-pointer group shadow-lg"
+            className="p-3.5 bg-white/[0.03] hover:bg-cyan-500/10 border border-white/[0.08] hover:border-cyan-500/40 rounded-2xl transition-all cursor-pointer group shadow-lg"
           >
             <div className="flex items-center gap-3">
-              <div className="relative">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-600 to-blue-500 flex items-center justify-center text-white font-extrabold text-sm uppercase shadow-md">
+              {/* Avatar: Halb so groß (w-8 h-8) & vollkommen rund */}
+              <div className="relative shrink-0">
+                <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-cyan-600 to-blue-500 flex items-center justify-center text-white font-black text-xs uppercase shadow-md">
                   {loading ? "..." : userData.username?.[0]?.toUpperCase() || "U"}
                 </div>
-                <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-400 border-2 border-[#030408] rounded-full" />
+                <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-400 border-2 border-[#030408] rounded-full" />
               </div>
+
+              {/* Name & Status: Deutlich größer & bulliger */}
               <div className="overflow-hidden flex-1">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-white group-hover:text-cyan-300 transition-colors truncate">
+                  <span className="text-base font-black text-white group-hover:text-cyan-300 transition-colors truncate leading-snug">
                     {loading ? "Lade..." : userData.username}
                   </span>
-                  <span className="text-[10px] text-cyan-400 font-mono">View ➔</span>
+                  <span className="text-xs font-bold text-cyan-400 font-mono flex items-center gap-1">
+                    View ➔
+                  </span>
                 </div>
-                <span className="text-[10px] font-mono text-slate-400 block">Verbunden</span>
+                <span className="text-xs font-semibold text-emerald-400 block leading-none mt-0.5">
+                  Verbunden
+                </span>
               </div>
             </div>
 
-            {/* Quick Stats */}
-            <div className="grid grid-cols-3 gap-1 mt-3 pt-2 border-t border-white/[0.06] text-center font-mono">
-              <div className="bg-black/30 p-1 rounded-lg">
-                <span className="text-[8px] text-slate-500 uppercase block">ELO</span>
-                <span className="text-[10px] font-bold text-cyan-300">
+            {/* Quick Stats: Aufgewertet und besser lesbar */}
+            <div className="grid grid-cols-3 gap-1.5 mt-3 pt-2.5 border-t border-white/[0.08] text-center font-mono">
+              <div className="bg-black/40 p-1.5 rounded-xl border border-white/5">
+                <span className="text-[10px] text-slate-400 font-bold uppercase block mb-0.5">ELO</span>
+                <span className="text-xs font-black text-cyan-300 block truncate">
                   {loading ? "-" : userData.elo}
                 </span>
               </div>
-              <div className="bg-black/30 p-1 rounded-lg">
-                <span className="text-[8px] text-slate-500 uppercase block">3-Dart</span>
-                <span className="text-[10px] font-bold text-white">
+              <div className="bg-black/40 p-1.5 rounded-xl border border-white/5">
+                <span className="text-[10px] text-slate-400 font-bold uppercase block mb-0.5">3-DART</span>
+                <span className="text-xs font-black text-white block truncate">
                   {loading ? "-" : userData.avg}
                 </span>
               </div>
-              <div className="bg-black/30 p-1 rounded-lg">
-                <span className="text-[8px] text-slate-500 uppercase block">Checkout</span>
-                <span className="text-[10px] font-bold text-emerald-400">
+              <div className="bg-black/40 p-1.5 rounded-xl border border-white/5">
+                <span className="text-[10px] text-slate-400 font-bold uppercase block mb-0.5">CHECKOUT</span>
+                <span className="text-xs font-black text-emerald-400 block truncate">
                   {loading ? "-" : userData.checkout}
                 </span>
               </div>
