@@ -2,138 +2,243 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { motion } from "framer-motion";
+import BottomNav from "@/components/BottomNav";
 import Sidebar from "@/components/Sidebar";
+import UserProfileModal from "@/components/UserProfileModal";
 import { supabase } from "@/lib/supabase";
 
-export default function TournamentsOverviewPage() {
+export default function TournamentsPage() {
   const router = useRouter();
-  const [userElo, setUserElo] = useState<number>(0);
+  const [user, setUser] = useState<any>(null);
   const [tournaments, setTournaments] = useState<any[]>([]);
+  const [joinedTournaments, setJoinedTournaments] = useState<string[]>([]);
+  const [timeLeft, setTimeLeft] = useState<{ [key: string]: string }>({});
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  // Turniere und Anmeldungen laden
+  const loadTournamentsData = async (userId: string) => {
+    // Nur Turniere in der aktiven Anmeldephase abfragen
+    const { data: tournData } = await supabase
+      .from("tournaments")
+      .select("*")
+      .eq("status", "registration_open")
+      .order("tournament_start", { ascending: true });
+
+    if (tournData) {
+      setTournaments(tournData);
+    }
+
+    // Abfragen, an welchen Turnieren der User bereits teilnimmt
+    const { data: myParticipations } = await supabase
+      .from("tournament_participants")
+      .select("tournament_id")
+      .eq("user_id", userId);
+
+    if (myParticipations) {
+      setJoinedTournaments(myParticipations.map((p) => p.tournament_id));
+    }
+  };
+
   useEffect(() => {
-    async function loadData() {
-      const { data: { session } } = await supabase.auth.getSession();
+    async function initSession() {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
       if (!session || !session.user) {
         router.push("/login");
         return;
       }
 
-      const userId = session.user.id;
-
-      const { data: profileData } = await supabase
-        .from("profiles")
-        .select("elo")
-        .eq("id", userId)
-        .maybeSingle();
-
-      if (profileData && profileData.elo !== undefined) {
-        setUserElo(profileData.elo);
-      } else {
-        const { data: userData } = await supabase
-          .from("users")
-          .select("elo")
-          .eq("id", userId)
-          .maybeSingle();
-        
-        if (userData && userData.elo !== undefined) {
-          setUserElo(userData.elo);
-        }
-      }
-
-      const { data: tournData } = await supabase
-        .from("tournaments")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (tournData) {
-        setTournaments(tournData);
-      }
-
+      setUser(session.user);
+      await loadTournamentsData(session.user.id);
       setLoading(false);
     }
 
-    loadData();
-  }, [router]);
+    initSession();
+
+    // Echtzeit-Aktualisierung bei Datenbank-Änderungen
+    const subscription = supabase
+      .channel("public:tournaments")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "tournaments" },
+        () => {
+          if (user?.id) loadTournamentsData(user.id);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(subscription);
+    };
+  }, [router, user?.id]);
+
+  // Intervall für den Live-Countdown bis zum Turnierstart
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const updatedTimeLeft: { [key: string]: string } = {};
+
+      tournaments.forEach((t) => {
+        const diff = new Date(t.tournament_start).getTime() - new Date().getTime();
+        if (diff > 0) {
+          const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+          const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+          updatedTimeLeft[t.id] = `${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
+        } else {
+          updatedTimeLeft[t.id] = "Startet...";
+        }
+      });
+
+      setTimeLeft(updatedTimeLeft);
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [tournaments]);
+
+  // An-/Abmeldung verarbeiten
+  const toggleRegistration = async (e: React.MouseEvent, tournamentId: string) => {
+    e.preventDefault();
+    if (!user) return;
+
+    const isJoined = joinedTournaments.includes(tournamentId);
+
+    if (isJoined) {
+      await supabase
+        .from("tournament_participants")
+        .delete()
+        .eq("tournament_id", tournamentId)
+        .eq("user_id", user.id);
+
+      setJoinedTournaments((prev) => prev.filter((id) => id !== tournamentId));
+    } else {
+      await supabase
+        .from("tournament_participants")
+        .insert({ tournament_id: tournamentId, user_id: user.id });
+
+      setJoinedTournaments((prev) => [...prev, tournamentId]);
+    }
+  };
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#070913] text-white flex items-center justify-center font-mono">
-        Lade Turniere...
+      <div className="min-h-screen bg-[#030408] text-white flex items-center justify-center font-sans tracking-wide">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="flex items-center gap-3"
+        >
+          <div className="w-4 h-4 rounded-full bg-cyan-400 animate-ping" />
+          <span className="text-sm font-light text-slate-300">
+            Initialisiere AeroDart Quantum...
+          </span>
+        </motion.div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#070913] text-slate-100 font-sans pb-10 relative overflow-hidden">
-      <div className="absolute top-0 left-1/4 w-[500px] h-[500px] bg-purple-600/15 rounded-full blur-[140px] pointer-events-none" />
-      <div className="absolute top-1/3 right-1/4 w-[500px] h-[500px] bg-cyan-600/15 rounded-full blur-[140px] pointer-events-none" />
+    <div className="min-h-screen bg-[#030408] text-slate-100 font-sans pb-36 lg:pl-64 relative overflow-hidden selection:bg-cyan-500 selection:text-black">
+      {/* Background Blobs */}
+      <div className="absolute -top-32 left-1/4 w-[700px] h-[700px] bg-cyan-600/10 rounded-full blur-[180px] pointer-events-none animate-pulse duration-1000" />
+      <div className="absolute top-1/4 right-[-10%] w-[600px] h-[600px] bg-indigo-600/10 rounded-full blur-[180px] pointer-events-none" />
 
-      <Sidebar />
+      <Sidebar onOpenProfile={() => setIsProfileOpen(true)} />
 
-      <header className="px-6 py-4 flex items-center justify-between border-b border-white/10 bg-[#070913]/80 sticky top-0 z-30 backdrop-blur-2xl">
-        <button onClick={() => router.push("/dashboard")} className="text-xs font-mono text-cyan-400 hover:underline">
-          ← Zurück zum Dashboard
-        </button>
-
-        <div className="flex items-center gap-2 bg-slate-900/80 border border-cyan-500/30 px-3 py-1.5 rounded-full shadow-[0_0_15px_rgba(34,211,238,0.2)]">
-          <span className="text-[10px] font-mono text-slate-400 uppercase">ELO:</span>
-          <span className="text-sm font-black font-mono text-cyan-300">{userElo}</span>
+      {/* Header */}
+      <header className="px-8 py-5 flex items-center justify-between border-b border-white/[0.08] bg-[#030408]/60 sticky top-0 z-40 backdrop-blur-3xl shadow-[0_4px_30px_rgba(0,0,0,0.3)]">
+        <div>
+          <h1 className="text-xl font-black font-mono text-white tracking-tight">
+            TURNIERE
+          </h1>
+          <p className="text-xs text-slate-400 font-mono mt-0.5">
+            Wähle ein Turnier aus oder trete einem bestehenden Raum bei.
+          </p>
         </div>
       </header>
 
-      <main className="max-w-4xl mx-auto px-4 py-8 space-y-6 relative z-10">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-black text-white">Aktive Turniere</h1>
-            <p className="text-xs sm:text-sm text-slate-400 mt-1">Wähle ein Turnier aus oder trete einem bestehenden Raum bei.</p>
-          </div>
+      {/* Main Content */}
+      <main className="max-w-6xl mx-auto px-6 py-10 space-y-6 relative z-10">
+        <div>
+          <h2 className="text-2xl font-black text-white tracking-tight font-mono">
+            Aktive Turniere
+          </h2>
+          <p className="text-xs text-slate-400 mt-1">
+            Anmeldungen sind bis zum offiziellen Turnierstart geöffnet.
+          </p>
         </div>
 
-        {tournaments.length === 0 ? (
-          <div className="bg-slate-900/60 border border-white/10 rounded-2xl p-8 text-center space-y-3">
-            <p className="text-sm text-slate-400">Aktuell sind keine Turniere im System registriert.</p>
-            <button 
-              onClick={() => router.push("/dashboard")}
-              className="px-4 py-2 bg-cyan-500 text-black font-bold text-xs rounded-xl"
-            >
-              Zum Dashboard & Turniere generieren
-            </button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {tournaments.map((t) => (
-              <div key={t.id} className="bg-slate-950/60 border border-white/10 rounded-2xl p-5 space-y-4 flex flex-col justify-between hover:border-cyan-400/40 transition-all group">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 px-2.5 py-1 rounded-full font-mono text-[10px]">
-                    {t.tag || "Turnier"}
-                  </span>
-                  <span className="text-emerald-400 font-mono text-[10px] bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">
-                    Status: {t.status || "Offen"}
-                  </span>
-                </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {tournaments.length === 0 ? (
+            <div className="col-span-2 bg-white/[0.02] border border-white/[0.08] rounded-3xl p-12 text-center backdrop-blur-xl">
+              <p className="text-sm text-slate-400 font-mono">
+                Derzeit stehen keine offenen Anmeldungen bereit. Das nächste Turnier startet in Kürze!
+              </p>
+            </div>
+          ) : (
+            tournaments.map((t) => {
+              const isJoined = joinedTournaments.includes(t.id);
+              return (
+                <Link key={t.id} href={`/dashboard/tournaments/${t.id}`} prefetch={true} className="block">
+                  <motion.div
+                    whileHover={{ y: -3 }}
+                    whileTap={{ scale: 0.98 }}
+                    className="bg-white/[0.04] border border-white/[0.08] hover:border-amber-500/40 rounded-3xl p-6 space-y-5 cursor-pointer transition-all duration-300 group backdrop-blur-2xl shadow-xl flex flex-col justify-between"
+                  >
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="bg-amber-500/10 text-amber-300 border border-amber-500/20 px-3 py-1 rounded-xl font-medium text-[11px] font-mono">
+                          ⏱ Start in: {timeLeft[t.id] || "--:--"}
+                        </span>
+                        <span className="text-cyan-400 bg-cyan-500/10 px-3 py-1 rounded-xl border border-cyan-500/20 font-medium text-[11px]">
+                          Anmeldung offen
+                        </span>
+                      </div>
+                      <div>
+                        <h4 className="font-bold text-white text-lg group-hover:text-amber-300 transition-colors">
+                          {t.title}
+                        </h4>
+                        <p className="text-xs text-slate-400 font-mono mt-1">
+                          {t.format}
+                        </p>
+                      </div>
+                    </div>
 
-                <div>
-                  <h3 className="text-base font-bold text-white group-hover:text-cyan-300 transition-colors">{t.title}</h3>
-                  <p className="text-xs text-slate-400 mt-0.5">{t.format || "501 • KO-System"}</p>
-                </div>
-
-                <div className="flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-white/5 font-mono">
-                  <span>Angemeldete Spieler:</span>
-                  <strong className="text-cyan-300">{t.participants?.length || 0}</strong>
-                </div>
-
-                <button 
-                  onClick={() => router.push(`/dashboard/tournaments/${t.id}`)}
-                  className="w-full py-2.5 bg-gradient-to-r from-cyan-500/20 to-blue-500/20 hover:from-cyan-500/30 hover:to-blue-500/30 border border-cyan-400/40 text-cyan-200 font-bold text-xs rounded-xl transition-all shadow-[0_0_15px_rgba(34,211,238,0.1)]"
-                >
-                  Zur Turnier-Lobby 🚀
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
+                    <div className="pt-4 border-t border-white/[0.06] flex items-center justify-between gap-3">
+                      <span className="text-xs text-slate-500">
+                        Min. {t.min_players || 4} Spieler
+                      </span>
+                      <button
+                        onClick={(e) => toggleRegistration(e, t.id)}
+                        className={`px-5 py-2.5 rounded-xl font-mono text-xs font-bold transition-all ${
+                          isJoined
+                            ? "bg-red-500/20 text-red-300 border border-red-500/40 hover:bg-red-500/30"
+                            : "bg-amber-500 text-black hover:bg-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.3)]"
+                        }`}
+                      >
+                        {isJoined ? "Abmelden" : "Jetzt Anmelden"}
+                      </button>
+                    </div>
+                  </motion.div>
+                </Link>
+              );
+            })
+          )}
+        </div>
       </main>
+
+      <UserProfileModal
+        isOpen={isProfileOpen}
+        onClose={() => setIsProfileOpen(false)}
+        userData={user}
+      />
+
+      <div className="lg:hidden">
+        <BottomNav />
+      </div>
     </div>
   );
 }
