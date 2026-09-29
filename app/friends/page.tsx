@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { supabase } from '@/lib/supabase'
-import { UserProfileModal } from '@/components/UserProfileModal'
+import UserProfileModal from '@/components/UserProfileModal'
 
 export default function FriendsPage() {
   const [searchTerm, setSearchTerm] = useState('')

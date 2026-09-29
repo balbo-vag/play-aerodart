@@ -9,7 +9,7 @@ interface UserProfileModalProps {
   userData?: any;
 }
 
-export default function UserProfileModal({
+export function UserProfileModal({
   isOpen,
   onClose,
   userData,
@@ -181,3 +181,5 @@ export default function UserProfileModal({
     </div>
   );
 }
+
+export default UserProfileModal;
