@@ -1,142 +1,94 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { supabase } from "@/lib/supabase";
-import { useRouter } from "next/navigation";
+import React from "react";
 
 interface UserProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
-  user?: any;
-  currentUserId?: string;
+  userData: any;
 }
 
-export function UserProfileModal({ isOpen, onClose, user }: UserProfileModalProps) {
-  const router = useRouter();
-  const [username, setUsername] = useState("");
-  const [email, setEmail] = useState("");
-  const [elo, setElo] = useState(0);
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    // Als Pfeilfunktion definiert, um den ES5/Strict-Mode-Fehler in Blöcken zu verhindern
-    const fetchProfile = async () => {
-      if (isOpen) {
-        const targetUserId = user?.id;
-        
-        if (targetUserId) {
-          setEmail(user.email || "");
-          setUsername(user.username || "");
-          setElo(user.elo || 0);
-        } else {
-          const { data: { session } } = await supabase.auth.getSession();
-          if (session && session.user) {
-            setEmail(session.user.email || "");
-            const { data } = await supabase
-              .from("profiles")
-              .select("username, elo")
-              .eq("id", session.user.id)
-              .maybeSingle();
-
-            if (data) {
-              setUsername(data.username || "");
-              setElo(data.elo || 0);
-            }
-          }
-        }
-      }
-    };
-
-    fetchProfile();
-  }, [isOpen, user]);
-
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
-    setSaving(true);
-    const { data: { session } } = await supabase.auth.getSession();
-    if (session && session.user) {
-      await supabase
-        .from("profiles")
-        .update({ username })
-        .eq("id", session.user.id);
-    }
-    setSaving(false);
-    onClose();
-    window.location.reload();
-  }
-
-  async function handleLogout() {
-    await supabase.auth.signOut();
-    router.push("/login");
-  }
-
+export default function UserProfileModal({ isOpen, onClose, userData }: UserProfileModalProps) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md">
-      <div className="bg-[#070913] border border-white/15 rounded-3xl p-6 sm:p-8 w-full max-w-md space-y-6 shadow-2xl relative">
+    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
+      <div className="bg-[#0b0f19] border border-white/10 rounded-3xl max-w-2xl w-full p-6 space-y-6 shadow-2xl relative overflow-hidden">
         
-        <div className="flex items-center justify-between pb-4 border-b border-white/10">
-          <h3 className="text-lg font-bold text-white">Spielerprofil</h3>
-          <button onClick={onClose} className="text-slate-400 hover:text-white text-sm font-mono">
+        {/* Background Glow */}
+        <div className="absolute top-0 right-0 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
+
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-white/10 pb-4">
+          <div className="flex items-center gap-4">
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-white text-2xl font-black uppercase shadow-lg">
+              {userData.username?.[0] || "T"}
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-white font-mono flex items-center gap-2">
+                {userData.username} <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Online</span>
+              </h2>
+              <p className="text-xs text-slate-400 font-mono">Mitglied seit Sept. 2026</p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-all cursor-pointer"
+          >
             ✕
           </button>
         </div>
 
-        <form onSubmit={handleSave} className="space-y-4">
-          <div>
-            <label className="block text-xs font-mono text-slate-400 mb-1">E-Mail</label>
-            <input 
-              type="text" 
-              value={email} 
-              disabled 
-              className="w-full px-4 py-3 rounded-2xl bg-white/5 border border-white/10 text-slate-400 text-xs font-mono cursor-not-allowed"
-            />
+        {/* Main Stats Grid */}
+        <div className="grid grid-cols-3 gap-3 font-mono">
+          <div className="bg-white/[0.02] border border-white/5 p-4 rounded-2xl text-center space-y-1">
+            <span className="text-xs text-slate-400 block">ELO Rating</span>
+            <span className="text-2xl font-black text-cyan-300">{userData.elo || 1800}</span>
           </div>
-
-          <div>
-            <label className="block text-xs font-mono text-slate-400 mb-1">Benutzername (Anzeigename)</label>
-            <input 
-              type="text" 
-              value={username} 
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="Dein Spielername"
-              className="w-full px-4 py-3 rounded-2xl bg-white/5 border border-white/10 text-white text-xs focus:outline-none focus:border-cyan-400 transition-all"
-            />
+          <div className="bg-white/[0.02] border border-white/5 p-4 rounded-2xl text-center space-y-1">
+            <span className="text-xs text-slate-400 block">3-Dart Average</span>
+            <span className="text-2xl font-black text-white">{userData.avg || "57.8"}</span>
           </div>
-
-          <div>
-            <label className="block text-xs font-mono text-slate-400 mb-1">Aktuelles Elo-Rating</label>
-            <input 
-              type="text" 
-              value={elo} 
-              disabled 
-              className="w-full px-4 py-3 rounded-2xl bg-white/5 border border-white/10 text-cyan-300 text-xs font-mono font-bold cursor-not-allowed"
-            />
+          <div className="bg-white/[0.02] border border-white/5 p-4 rounded-2xl text-center space-y-1">
+            <span className="text-xs text-slate-400 block">Checkout Rate</span>
+            <span className="text-2xl font-black text-emerald-400">{userData.checkout || "35.2%"}</span>
           </div>
+        </div>
 
-          <div className="pt-4 flex items-center justify-between gap-4">
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="px-4 py-3 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-bold hover:bg-rose-500/20 transition-all"
-            >
-              Abmelden
-            </button>
-
-            <button
-              type="submit"
-              disabled={saving}
-              className="flex-1 px-4 py-3 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 text-black font-bold text-xs hover:opacity-90 transition-all shadow-[0_0_20px_rgba(34,211,238,0.3)]"
-            >
-              {saving ? "Speichere..." : "Änderungen speichern"}
-            </button>
+        {/* Extended Stats */}
+        <div className="space-y-3 font-mono">
+          <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">Karriere Highscores</h3>
+          <div className="grid grid-cols-4 gap-2 text-center text-xs">
+            <div className="bg-black/40 border border-white/5 p-2 rounded-xl">
+              <span className="text-slate-500 block text-[10px]">60+</span>
+              <span className="font-bold text-white">142</span>
+            </div>
+            <div className="bg-black/40 border border-white/5 p-2 rounded-xl">
+              <span className="text-slate-500 block text-[10px]">100+</span>
+              <span className="font-bold text-white">89</span>
+            </div>
+            <div className="bg-black/40 border border-white/5 p-2 rounded-xl">
+              <span className="text-slate-500 block text-[10px]">140+</span>
+              <span className="font-bold text-white">31</span>
+            </div>
+            <div className="bg-black/40 border border-white/5 p-2 rounded-xl">
+              <span className="text-cyan-400 block text-[10px]">180er</span>
+              <span className="font-bold text-cyan-300">12</span>
+            </div>
           </div>
-        </form>
+        </div>
+
+        {/* Footer */}
+        <div className="pt-2 flex justify-end">
+          <button
+            onClick={onClose}
+            className="px-5 py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold font-mono text-xs uppercase rounded-xl transition-all cursor-pointer"
+          >
+            Schließen
+          </button>
+        </div>
 
       </div>
     </div>
   );
 }
-
-export default UserProfileModal;

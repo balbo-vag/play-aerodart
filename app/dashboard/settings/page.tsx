@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
+import Sidebar from "@/components/Sidebar";
+import BottomNav from "@/components/BottomNav";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -11,147 +13,315 @@ const supabase = createClient(
 
 export default function SettingsPage() {
   const router = useRouter();
+
+  // Supabase & Profile States
   const [loading, setLoading] = useState(true);
-  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [username, setUsername] = useState("tim");
   const [acceptRequests, setAcceptRequests] = useState(true);
   const [userStatus, setUserStatus] = useState("online");
-  const [userId, setUserId] = useState<string | null>(null);
+
+  // Local/Game Settings States
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [callerVoice, setCallerVoice] = useState("male_de");
+  const [inputModeDefault, setInputModeDefault] = useState<"darts" | "total">("darts");
+  const [autoNextTurn, setAutoNextTurn] = useState(false);
+
+  const [savedMessage, setSavedMessage] = useState(false);
 
   useEffect(() => {
     async function loadSettings() {
-      const { data: { session } } = await supabase.auth.getSession();
+      // 1. Supabase Session laden
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
       if (!session) {
         router.push("/login");
         return;
       }
       setUserId(session.user.id);
 
+      // 2. Profil-Daten aus Supabase abrufen
       const { data } = await supabase
         .from("profiles")
-        .select("accepts_friend_requests, status")
+        .select("username, accepts_friend_requests, status")
         .eq("id", session.user.id)
         .single();
 
       if (data) {
-        if (data.accepts_friend_requests !== null) setAcceptRequests(data.accepts_friend_requests);
+        if (data.username) setUsername(data.username);
+        if (data.accepts_friend_requests !== null)
+          setAcceptRequests(data.accepts_friend_requests);
         if (data.status) setUserStatus(data.status);
       }
+
+      // 3. Lokale Spieleinstellungen laden
+      const savedSettings = localStorage.getItem("aerodart_user_settings");
+      if (savedSettings) {
+        try {
+          const parsed = JSON.parse(savedSettings);
+          if (parsed.soundEnabled !== undefined) setSoundEnabled(parsed.soundEnabled);
+          if (parsed.callerVoice) setCallerVoice(parsed.callerVoice);
+          if (parsed.inputModeDefault) setInputModeDefault(parsed.inputModeDefault);
+          if (parsed.autoNextTurn !== undefined) setAutoNextTurn(parsed.autoNextTurn);
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
       setLoading(false);
     }
+
     loadSettings();
   }, [router]);
 
-  async function updateSetting(newAccepts: boolean, newStatus: string) {
-    setAcceptRequests(newAccepts);
-    setUserStatus(newStatus);
-    if (!userId) return;
+  // Speichern in Supabase & LocalStorage
+  const handleSaveAll = async () => {
+    setLoading(true);
 
-    await supabase
-      .from("profiles")
-      .update({ accepts_friend_requests: newAccepts, status: newStatus })
-      .eq("id", userId);
-  }
+    // Supabase Profil-Update
+    if (userId) {
+      await supabase
+        .from("profiles")
+        .update({
+          username: username,
+          accepts_friend_requests: acceptRequests,
+          status: userStatus,
+        })
+        .eq("id", userId);
+    }
+
+    // LocalStorage für lokale Match- & Audio-Optionen
+    const localSettings = {
+      soundEnabled,
+      callerVoice,
+      inputModeDefault,
+      autoNextTurn,
+    };
+    localStorage.setItem("aerodart_user_settings", JSON.stringify(localSettings));
+
+    // Auch Sidebar-Profil aktualisieren
+    const profileData = JSON.parse(localStorage.getItem("aerodart_user_profile") || "{}");
+    localStorage.setItem(
+      "aerodart_user_profile",
+      JSON.stringify({ ...profileData, username, status: userStatus })
+    );
+
+    setLoading(false);
+    setSavedMessage(true);
+    setTimeout(() => setSavedMessage(false), 2500);
+  };
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0a0708] text-slate-100 flex items-center justify-center font-sans">
-        <div className="w-8 h-8 border-2 border-rose-500 border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen bg-[#030408] text-slate-100 flex items-center justify-center font-mono">
+        <span className="w-4 h-4 rounded-full bg-cyan-400 animate-ping mr-3" /> Lade Einstellungen...
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#0a0708] text-slate-100 font-sans pb-28">
-      <header className="px-4 py-3.5 flex items-center justify-between border-b border-rose-950/40 bg-[#0a0708]/85 sticky top-0 z-40 backdrop-blur-md">
-        <div className="flex items-center cursor-pointer" onClick={() => router.push("/dashboard")}>
-          <img src="/logo.png" alt="AeroDart Logo" className="h-8 w-auto object-contain" />
+    <div className="min-h-screen bg-[#030408] text-slate-100 font-sans flex relative selection:bg-cyan-500 selection:text-black">
+      {/* Background Glows */}
+      <div className="fixed top-0 left-1/3 w-[600px] h-[600px] bg-cyan-600/10 rounded-full blur-[150px] pointer-events-none" />
+      <div className="fixed bottom-0 right-0 w-[500px] h-[500px] bg-indigo-600/10 rounded-full blur-[150px] pointer-events-none" />
+
+      {/* Sidebar Integration */}
+      <Sidebar />
+
+      {/* Hauptbereich */}
+      <main className="flex-1 lg:ml-64 p-6 lg:p-10 pb-28 max-w-5xl mx-auto space-y-8 relative z-10">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-white/[0.08] pb-6">
+          <div>
+            <h1 className="text-3xl font-black font-mono text-white tracking-tight flex items-center gap-3">
+              ⚙️ EINSTELLUNGEN
+            </h1>
+            <p className="text-xs text-slate-400 font-mono mt-1">
+              Verwalte deine Profil-Optionen, Status, Sound & Match-Präferenzen
+            </p>
+          </div>
+
+          <button
+            onClick={handleSaveAll}
+            className="px-6 py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black font-mono text-xs uppercase rounded-xl transition-all shadow-lg hover:shadow-cyan-500/20 active:scale-95 cursor-pointer"
+          >
+            Speichern
+          </button>
         </div>
-        <button onClick={() => router.push("/dashboard")} className="text-xs text-rose-500 font-extrabold uppercase">
-          ← Zurück
-        </button>
-      </header>
 
-      <main className="max-w-md mx-auto px-4 py-8 space-y-6">
-        <div className="bg-[#120a0e] border border-rose-900/40 rounded-3xl p-6 shadow-2xl space-y-6">
-          <h1 className="text-xl font-black text-white uppercase font-mono">Einstellungen</h1>
+        {/* Erfolgsmeldung Banner */}
+        {savedMessage && (
+          <div className="p-4 bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 rounded-2xl font-mono text-xs flex items-center gap-2 animate-in fade-in duration-200">
+            <span>✓</span> Einstellungen erfolgreich aktualisiert!
+          </div>
+        )}
 
-          <div className="space-y-4">
-            {/* Sound Effekt */}
-            <div className="bg-slate-950/80 border border-slate-800/80 rounded-2xl p-4 flex items-center justify-between">
-              <div>
-                <p className="text-sm font-bold text-white">Sound-Effekte</p>
-                <p className="text-[10px] text-slate-400">Treffer- und Klick-Sounds abspielen</p>
-              </div>
-              <button
-                onClick={() => setSoundEnabled(!soundEnabled)}
-                className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors ${
-                  soundEnabled ? "bg-emerald-500" : "bg-slate-800"
-                }`}
-              >
-                <div
-                  className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${
-                    soundEnabled ? "translate-x-6" : "translate-x-0"
-                  }`}
+        <div className="space-y-6">
+          {/* 1. SPIELER-PROFIL & ONLINE STATUS (Supabase) */}
+          <section className="bg-white/[0.03] border border-white/[0.08] backdrop-blur-2xl rounded-3xl p-6 space-y-4 shadow-xl">
+            <h2 className="text-sm font-mono font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
+              👤 Spieler-Profil & Status
+            </h2>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-mono text-slate-400 block">Benutzername</label>
+                <input
+                  type="text"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  className="w-full bg-black/40 border border-white/[0.1] rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-400 font-mono"
                 />
-              </button>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-mono text-slate-400 block">Online-Status</label>
+                <select
+                  value={userStatus}
+                  onChange={(e) => setUserStatus(e.target.value)}
+                  className="w-full bg-black/40 border border-white/[0.1] rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-cyan-400 font-mono cursor-pointer"
+                >
+                  <option value="online">🟢 Online</option>
+                  <option value="away">🟡 Abwesend</option>
+                  <option value="dnd">🔴 Nicht stören</option>
+                  <option value="invisible">⚪ Unsichtbar</option>
+                </select>
+              </div>
             </div>
 
-            {/* Freundschaftsanfragen erlauben */}
-            <div className="bg-slate-950/80 border border-slate-800/80 rounded-2xl p-4 flex items-center justify-between">
+            {/* Freundschaftsanfragen Toggle */}
+            <div className="flex items-center justify-between p-3.5 bg-black/30 rounded-2xl border border-white/[0.05] mt-2">
               <div>
-                <p className="text-sm font-bold text-white">Freundschaftsanfragen</p>
-                <p className="text-[10px] text-slate-400">Anfragen von anderen Spielern erlauben</p>
+                <span className="text-xs font-bold text-white block">Freundschaftsanfragen</span>
+                <span className="text-[10px] text-slate-400">Anfragen von anderen Spielern erlauben</span>
               </div>
               <button
-                onClick={() => updateSetting(!acceptRequests, userStatus)}
-                className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors ${
-                  acceptRequests ? "bg-emerald-500" : "bg-slate-800"
+                onClick={() => setAcceptRequests(!acceptRequests)}
+                className={`w-12 h-6 flex items-center rounded-full p-1 transition-colors duration-200 cursor-pointer ${
+                  acceptRequests ? "bg-cyan-500" : "bg-white/10"
                 }`}
               >
                 <div
-                  className={`bg-white w-4 h-4 rounded-full shadow-md transform transition-transform ${
+                  className={`bg-slate-950 w-4 h-4 rounded-full shadow-md transform transition-transform duration-200 ${
                     acceptRequests ? "translate-x-6" : "translate-x-0"
                   }`}
                 />
               </button>
             </div>
+          </section>
 
-            {/* Online Status Auswahl */}
-            <div className="bg-slate-950/80 border border-slate-800/80 rounded-2xl p-4 space-y-2">
-              <div>
-                <p className="text-sm font-bold text-white">Online Status</p>
-                <p className="text-[10px] text-slate-400">Wie wirst du für andere angezeigt?</p>
+          {/* 2. SOUND & CALLER EINSTELLUNGEN */}
+          <section className="bg-white/[0.03] border border-white/[0.08] backdrop-blur-2xl rounded-3xl p-6 space-y-4 shadow-xl">
+            <h2 className="text-sm font-mono font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
+              🔊 Sound & Caller
+            </h2>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono">
+              <div className="space-y-1.5">
+                <label className="text-xs text-slate-400 block">Caller Stimmen-Typ</label>
+                <select
+                  value={callerVoice}
+                  onChange={(e) => setCallerVoice(e.target.value)}
+                  className="w-full bg-black/40 border border-white/[0.1] rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-cyan-400 font-mono cursor-pointer"
+                >
+                  <option value="male_de">Russ Bray Style (Englisch)</option>
+                  <option value="female_de">Standard Deutsch (Weiblich)</option>
+                  <option value="off">Deaktiviert</option>
+                </select>
               </div>
-              <select
-                value={userStatus}
-                onChange={(e) => updateSetting(acceptRequests, e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-xs font-mono text-white focus:outline-none focus:border-rose-500"
-              >
-                <option value="online">🟢 Online</option>
-                <option value="away">🟡 Abwesend</option>
-                <option value="dnd">🔴 Nicht stören</option>
-                <option value="invisible">⚪ Unsichtbar</option>
-              </select>
-            </div>
 
+              <div className="flex items-center justify-between p-3 bg-black/30 rounded-2xl border border-white/[0.05] h-full">
+                <div>
+                  <span className="text-xs font-bold text-white block">Soundeffekte</span>
+                  <span className="text-[10px] text-slate-400">Treffer- und Klick-Sounds abspielen</span>
+                </div>
+                <button
+                  onClick={() => setSoundEnabled(!soundEnabled)}
+                  className={`w-12 h-6 rounded-full p-1 transition-colors duration-200 cursor-pointer ${
+                    soundEnabled ? "bg-cyan-500" : "bg-white/10"
+                  }`}
+                >
+                  <div
+                    className={`w-4 h-4 rounded-full bg-slate-950 transition-transform duration-200 ${
+                      soundEnabled ? "translate-x-6" : "translate-x-0"
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* 3. MATCH & BOARD EINSTELLUNGEN */}
+          <section className="bg-white/[0.03] border border-white/[0.08] backdrop-blur-2xl rounded-3xl p-6 space-y-4 shadow-xl">
+            <h2 className="text-sm font-mono font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
+              🎯 Match & Eingabe-Optionen
+            </h2>
+
+            <div className="space-y-3 font-mono">
+              <div className="flex items-center justify-between p-3.5 bg-black/30 rounded-2xl border border-white/[0.05]">
+                <div>
+                  <span className="text-xs font-bold text-white block">Standard-Eingabemodus</span>
+                  <span className="text-[10px] text-slate-400">
+                    Sollen beim Match-Start einzelne Darts oder Aufnahmen gewählt sein?
+                  </span>
+                </div>
+                <div className="flex bg-white/5 p-1 rounded-xl border border-white/10 gap-1">
+                  <button
+                    onClick={() => setInputModeDefault("darts")}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      inputModeDefault === "darts" ? "bg-cyan-500 text-slate-950" : "text-slate-400"
+                    }`}
+                  >
+                    Darts
+                  </button>
+                  <button
+                    onClick={() => setInputModeDefault("total")}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      inputModeDefault === "total" ? "bg-cyan-500 text-slate-950" : "text-slate-400"
+                    }`}
+                  >
+                    Gesamt
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between p-3.5 bg-black/30 rounded-2xl border border-white/[0.05]">
+                <div>
+                  <span className="text-xs font-bold text-white block">Automatischer Turn-Wechsel</span>
+                  <span className="text-[10px] text-slate-400">
+                    Nach 3 geworfenen Darts automatisch den nächsten Spieler aufrufen.
+                  </span>
+                </div>
+                <button
+                  onClick={() => setAutoNextTurn(!autoNextTurn)}
+                  className={`w-12 h-6 rounded-full p-1 transition-colors duration-200 cursor-pointer ${
+                    autoNextTurn ? "bg-cyan-500" : "bg-white/10"
+                  }`}
+                >
+                  <div
+                    className={`w-4 h-4 rounded-full bg-slate-950 transition-transform duration-200 ${
+                      autoNextTurn ? "translate-x-6" : "translate-x-0"
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* Erweiterungen Platzhalter */}
+          <div className="p-6 border border-dashed border-white/10 rounded-3xl text-center space-y-1">
+            <span className="text-xs font-mono text-slate-500 uppercase block">🚀 Zukünftige Updates</span>
+            <p className="text-[11px] text-slate-600 font-mono">
+              Autodarts Hardware-Anbindung, Kamera-Kalibrierung & Benachrichtigungen.
+            </p>
           </div>
         </div>
       </main>
 
-      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-[#120a0e]/90 border border-rose-900/50 backdrop-blur-md rounded-2xl px-6 py-2.5 flex items-center gap-8 shadow-2xl z-30">
-        <button onClick={() => router.push("/dashboard")} className="flex flex-col items-center text-slate-400 hover:text-rose-500 text-[10px]">
-          <span>🏠</span><span>Home</span>
-        </button>
-        <button onClick={() => router.push("/dashboard/new-game")} className="flex flex-col items-center text-slate-400 hover:text-emerald-400 text-[10px]">
-          <span>🎯</span><span>Spielen</span>
-        </button>
-        <button onClick={() => router.push("/dashboard/leaderboard")} className="flex flex-col items-center text-slate-400 hover:text-rose-400 text-[10px]">
-          <span>🏆</span><span>Ranking</span>
-        </button>
-        <button onClick={() => router.push("/dashboard/stats")} className="flex flex-col items-center text-slate-400 hover:text-rose-400 text-[10px]">
-          <span>📊</span><span>Stats</span>
-        </button>
-      </div>
+      {/* Mobile Bottom Navigation */}
+      <BottomNav />
     </div>
   );
 }
