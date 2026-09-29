@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
+import Image from "next/image";
 import BottomNav from "@/components/BottomNav";
 
 export default function X01MatchPage() {
@@ -206,7 +207,6 @@ export default function X01MatchPage() {
       const nextIndex = currentDartIndex + 1;
       setCurrentDartIndex(nextIndex);
 
-      // Sofortige Live-Berechnung für jeden einzelnen Dart
       const currentPlayer = matchData.players[activePlayerIndex];
       const currentScore = scores[currentPlayer] ?? matchData.startScore;
       const newScore = currentScore - calculatedVal;
@@ -214,7 +214,6 @@ export default function X01MatchPage() {
       let valid = true;
       if (newScore < 0 || newScore === 1) valid = false;
 
-      // Double-Out Prüfung direkt beim letzten Dart oder wenn Score 0
       if (newScore === 0 && valid && matchData.checkoutMode === "Double Out") {
         const isDoubleOrBull = (calculatedVal > 0 && calculatedVal % 2 === 0) || calculatedVal === 50;
         if (!isDoubleOrBull) valid = false;
@@ -230,7 +229,6 @@ export default function X01MatchPage() {
         updatedScores[currentPlayer] = newScore;
       }
 
-      // Punkte und Darts direkt für diesen einzelnen Dart aktualisieren
       const newLegDarts = (dartsThrownLeg[currentPlayer] || 0) + 1;
       const newMatchDarts = (totalDartsMatch[currentPlayer] || 0) + 1;
       const newMatchPoints = (totalPointsMatch[currentPlayer] || 0) + (valid ? calculatedVal : 0);
@@ -246,7 +244,6 @@ export default function X01MatchPage() {
       }
 
       if (nextIndex === 3) {
-        // Aufnahme ist komplett voll (nach 3 Darts) -> Statistiken prüfen und Spieler wechseln
         const turnTotal = newDarts.reduce((a, b) => a + b, 0);
         if (valid || turnTotal <= 180) {
           let h = { ...statsHigh[currentPlayer] };
@@ -274,7 +271,6 @@ export default function X01MatchPage() {
       if (inputMode === "total") {
         setTotalInputScore(prev => prev.slice(0, -1));
       } else {
-        // Zurücksetzen des letzten Darts im Einzelmodus
         if (currentDartIndex > 0) {
           const targetIndex = currentDartIndex - 1;
           const removedVal = currentTurnDarts[targetIndex];
@@ -286,7 +282,6 @@ export default function X01MatchPage() {
           const currentPlayer = matchData.players[activePlayerIndex];
           const currentScore = scores[currentPlayer] ?? matchData.startScore;
           
-          // Punktestand und Darts wieder rückgängig machen
           const restoredScore = currentScore + removedVal;
           setScores({ ...scores, [currentPlayer]: restoredScore });
           
@@ -304,7 +299,6 @@ export default function X01MatchPage() {
         }
         submitTurnTotal(total);
       } else {
-        // Falls man im Einzelmodus vorzeitig ENTER drückt (z.B. nach 1 oder 2 Darts)
         if (currentDartIndex > 0) {
           const currentPlayer = matchData.players[activePlayerIndex];
           const turnTotal = currentTurnDarts.reduce((a, b) => a + b, 0);
@@ -344,10 +338,6 @@ export default function X01MatchPage() {
 
     let valid = true;
     if (newScore < 0 || newScore === 1) valid = false;
-
-    if (newScore === 0 && valid && matchData.checkoutMode === "Double Out") {
-      // Bei kompletter Aufnahme nehmen wir an, es wurde über Double ausgecheckt, wenn es valide ist
-    }
 
     let updatedScores = { ...scores };
     let legWon = false;
@@ -474,7 +464,16 @@ export default function X01MatchPage() {
     return ((pts / darts) * 3).toFixed(2);
   };
 
-  if (!matchData) return <div className="min-h-screen bg-slate-950 text-white p-8">Lade Match...</div>;
+  if (!matchData) {
+    return (
+      <div className="min-h-screen bg-[#030408] text-slate-100 flex items-center justify-center font-mono">
+        <div className="flex items-center gap-3 bg-white/[0.03] border border-white/[0.08] px-6 py-4 rounded-2xl backdrop-blur-2xl">
+          <span className="w-4 h-4 rounded-full bg-cyan-400 animate-ping" />
+          <span>Lade Match-Daten...</span>
+        </div>
+      </div>
+    );
+  }
 
   const currentPlayer = matchData.players[activePlayerIndex];
   const currentScore = scores[currentPlayer] || matchData.startScore;
@@ -482,22 +481,41 @@ export default function X01MatchPage() {
   const allowedDartCounts = getAllowedDartCountsForCheckout(currentScore);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950/40 to-slate-900 text-slate-100 font-sans pb-32">
-      <header className="px-6 py-4 flex items-center justify-between border-b border-white/10 bg-slate-950/60 sticky top-0 z-40 backdrop-blur-xl">
-        <div className="flex items-center cursor-pointer py-1" onClick={() => router.push("/dashboard")}>
-          <img src="/logo.png" alt="AeroDart Logo" className="h-10 md:h-12 w-auto object-contain drop-shadow-[0_0_10px_rgba(168,85,247,0.4)]" />
+    <div className="min-h-screen bg-[#030408] text-slate-100 font-sans pb-36 relative overflow-hidden selection:bg-cyan-500 selection:text-black">
+      
+      {/* 🌊 Liquid Glass Ambient Background Blobs */}
+      <div className="absolute -top-32 left-1/4 w-[700px] h-[700px] bg-cyan-600/10 rounded-full blur-[180px] pointer-events-none animate-pulse duration-1000" />
+      <div className="absolute top-1/3 right-[-10%] w-[600px] h-[600px] bg-indigo-600/10 rounded-full blur-[180px] pointer-events-none" />
+
+      {/* 🌟 Header */}
+      <header className="px-8 py-5 flex items-center justify-between border-b border-white/[0.08] bg-[#030408]/60 sticky top-0 z-40 backdrop-blur-3xl shadow-[0_4px_30px_rgba(0,0,0,0.3)]">
+        <div className="flex items-center cursor-pointer" onClick={() => router.push("/dashboard")}>
+          <div className="relative w-36 h-10">
+            <Image 
+              src="/logo.png" 
+              alt="AeroDart Logo" 
+              fill 
+              className="object-contain object-left" 
+              priority 
+            />
+          </div>
         </div>
-        <button onClick={() => router.push("/dashboard/matches")} className="text-xs font-mono font-bold text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 px-3.5 py-2 rounded-2xl hover:bg-cyan-500/20 transition-all shadow-lg">
+        <button 
+          onClick={() => router.push("/dashboard/matches")} 
+          className="text-xs font-semibold text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 px-4 py-2.5 rounded-2xl hover:bg-cyan-500/20 transition-all shadow-[0_0_20px_rgba(34,211,238,0.15)] backdrop-blur-xl cursor-pointer"
+        >
           📜 Matches
         </button>
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 py-6 space-y-6">
+      {/* 🚀 Main Match Section */}
+      <main className="max-w-6xl mx-auto px-6 py-8 space-y-6 relative z-10">
         
-        <div className="bg-white/[0.04] backdrop-blur-xl border border-white/10 rounded-3xl p-5 flex flex-col md:flex-row items-center justify-between gap-4 shadow-2xl">
+        {/* Match Header Info Card */}
+        <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-6 flex flex-col md:flex-row items-center justify-between gap-4 shadow-2xl">
           <div>
             <div className="flex items-center gap-2">
-              <span className="bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 text-[10px] font-mono font-bold px-3 py-1 rounded-full uppercase tracking-wider">
+              <span className="bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 text-[10px] font-mono font-bold px-3 py-1 rounded-full uppercase tracking-wider">
                 X01 ({matchData.startScore}) • {matchData.checkoutMode}
               </span>
               <span className="text-xs font-mono text-slate-400">Lobby: {matchId.substring(0, 6)}</span>
@@ -511,7 +529,7 @@ export default function X01MatchPage() {
             {checkoutText && !winner && !currentPlayer.includes("Bot") && (
               <button
                 onClick={() => setShowCheckoutModal(true)}
-                className="bg-emerald-500/20 border border-emerald-500/50 hover:bg-emerald-500/30 text-emerald-300 font-mono font-bold text-xs px-4 py-3 rounded-2xl transition-all shadow-lg flex items-center gap-2 animate-pulse cursor-pointer"
+                className="bg-emerald-500/20 border border-emerald-500/40 hover:bg-emerald-500/30 text-emerald-300 font-mono font-bold text-xs px-4 py-3 rounded-2xl transition-all shadow-[0_0_20px_rgba(16,185,129,0.2)] flex items-center gap-2 animate-pulse cursor-pointer"
               >
                 <span>🎯</span> Check-Out ({currentScore})
               </button>
@@ -528,9 +546,10 @@ export default function X01MatchPage() {
           </div>
         </div>
 
+        {/* 🎯 Checkout Modal */}
         {showCheckoutModal && (
-          <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
-            <div className="bg-slate-900 border border-emerald-500/40 rounded-3xl p-6 max-w-sm w-full text-center space-y-4 shadow-2xl">
+          <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-4 transition-all">
+            <div className="bg-[#080c14] border border-emerald-500/40 rounded-3xl p-6 max-w-sm w-full text-center space-y-4 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
               <span className="text-4xl">🎯</span>
               <h3 className="text-lg font-black text-white uppercase">Check-Out geschafft!</h3>
               <p className="text-xs text-slate-300">Du hast <strong className="text-emerald-400 font-mono">{currentScore}</strong> Restpunkte ausgecheckt. Wie viele Darts hast du gebraucht?</p>
@@ -545,7 +564,7 @@ export default function X01MatchPage() {
                       onClick={() => handleQuickCheckout(dCount)}
                       className={`py-4 font-mono font-black text-lg rounded-2xl transition-all shadow-lg ${
                         isPossible
-                          ? "bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-400 text-emerald-300 cursor-pointer shadow-emerald-950/50"
+                          ? "bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400 text-emerald-300 cursor-pointer shadow-emerald-950/50 active:scale-95"
                           : "bg-white/5 border border-white/5 text-slate-600 opacity-40 cursor-not-allowed"
                       }`}
                     >
@@ -565,6 +584,7 @@ export default function X01MatchPage() {
           </div>
         )}
 
+        {/* 👥 Player Cards */}
         <div className={`grid grid-cols-1 sm:grid-cols-2 ${matchData.players.length > 2 ? 'lg:grid-cols-4' : 'lg:grid-cols-2'} gap-4`}>
           {matchData.players.map((player: string, idx: number) => {
             const isActive = activePlayerIndex === idx && !winner;
@@ -572,13 +592,13 @@ export default function X01MatchPage() {
             return (
               <div
                 key={player}
-                className={`p-6 rounded-3xl border transition-all flex flex-col justify-between backdrop-blur-2xl shadow-2xl ${
+                className={`p-6 rounded-3xl border transition-all duration-300 flex flex-col justify-between backdrop-blur-2xl shadow-2xl ${
                   isActive
-                    ? "bg-gradient-to-b from-cyan-950/40 to-slate-900/80 border-cyan-400/80 ring-4 ring-cyan-500/20 shadow-cyan-950/50 scale-[1.02]"
-                    : "bg-white/[0.03] border-white/10 opacity-80 hover:opacity-100"
+                    ? "bg-white/[0.06] border-cyan-400/80 ring-4 ring-cyan-500/20 shadow-[0_0_30px_rgba(34,211,238,0.2)] scale-[1.02]"
+                    : "bg-white/[0.02] border-white/[0.08] opacity-80 hover:opacity-100"
                 }`}
               >
-                <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
                   <span className="font-extrabold text-sm text-white uppercase tracking-wider truncate max-w-[130px]">
                     {player} {isActive && " 🔥"}
                   </span>
@@ -597,7 +617,7 @@ export default function X01MatchPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-4 gap-1 text-center bg-black/30 p-2.5 rounded-2xl border border-white/5 text-[10px] font-mono">
+                <div className="grid grid-cols-4 gap-1 text-center bg-black/40 p-2.5 rounded-2xl border border-white/[0.08] text-[10px] font-mono">
                   <div><span className="text-slate-400 block">60+</span><strong className="text-white">{stats.s60}</strong></div>
                   <div><span className="text-slate-400 block">100+</span><strong className="text-white">{stats.s100}</strong></div>
                   <div><span className="text-slate-400 block">140+</span><strong className="text-white">{stats.s140}</strong></div>
@@ -608,15 +628,16 @@ export default function X01MatchPage() {
           })}
         </div>
 
+        {/* ⌨️ Score Input Section */}
         {!winner && !currentPlayer.includes("Bot") ? (
-          <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/10 rounded-3xl p-6 max-w-xl mx-auto space-y-6 shadow-2xl">
+          <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-6 max-w-xl mx-auto space-y-6 shadow-2xl">
             
-            <div className="grid grid-cols-2 gap-2 bg-black/40 p-1.5 rounded-2xl border border-white/10">
+            <div className="grid grid-cols-2 gap-2 bg-black/40 p-1.5 rounded-2xl border border-white/[0.08]">
               <button
                 onClick={() => setInputMode("darts")}
                 className={`py-2.5 rounded-xl font-bold text-xs uppercase transition-all cursor-pointer ${
                   inputMode === "darts"
-                    ? "bg-cyan-500/25 border border-cyan-400 text-cyan-200 shadow-md"
+                    ? "bg-cyan-500 text-slate-950 font-black shadow-lg shadow-cyan-500/20"
                     : "bg-transparent text-slate-400 hover:text-white"
                 }`}
               >
@@ -626,7 +647,7 @@ export default function X01MatchPage() {
                 onClick={() => setInputMode("total")}
                 className={`py-2.5 rounded-xl font-bold text-xs uppercase transition-all cursor-pointer ${
                   inputMode === "total"
-                    ? "bg-cyan-500/25 border border-cyan-400 text-cyan-200 shadow-md"
+                    ? "bg-cyan-500 text-slate-950 font-black shadow-lg shadow-cyan-500/20"
                     : "bg-transparent text-slate-400 hover:text-white"
                 }`}
               >
@@ -643,8 +664,8 @@ export default function X01MatchPage() {
                       key={dIdx}
                       className={`h-20 rounded-2xl border flex flex-col items-center justify-center font-mono font-black text-3xl transition-all shadow-inner ${
                         currentDartIndex === dIdx
-                          ? "bg-cyan-500/20 border-cyan-400 text-cyan-200 shadow-cyan-500/30 ring-2 ring-cyan-400/50"
-                          : "bg-black/40 border-white/10 text-white"
+                          ? "bg-cyan-500/10 border-cyan-400 text-cyan-300 shadow-[0_0_20px_rgba(34,211,238,0.15)] ring-2 ring-cyan-400/50"
+                          : "bg-black/40 border-white/[0.08] text-white"
                       }`}
                     >
                       <span className="text-[10px] uppercase text-slate-400 font-sans tracking-widest mb-0.5">Dart {dIdx + 1}</span>
@@ -653,7 +674,7 @@ export default function X01MatchPage() {
                   ))}
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 bg-black/40 p-1.5 rounded-2xl border border-white/10 mt-3">
+                <div className="grid grid-cols-3 gap-2 bg-black/40 p-1.5 rounded-2xl border border-white/[0.08] mt-3">
                   {[
                     { label: "Single (1x)", val: 1 },
                     { label: "Double (2x)", val: 2 },
@@ -680,7 +701,7 @@ export default function X01MatchPage() {
             ) : (
               <div className="space-y-2 text-center">
                 <p className="text-xs text-cyan-300 uppercase font-mono font-bold tracking-wider">Gesamtpunkte der Aufnahme</p>
-                <div className="h-20 rounded-2xl border bg-cyan-500/10 border-cyan-400 text-cyan-200 flex flex-col items-center justify-center font-mono font-black text-4xl shadow-inner">
+                <div className="h-20 rounded-2xl border bg-black/40 border-cyan-400 text-cyan-300 flex flex-col items-center justify-center font-mono font-black text-4xl shadow-[0_0_20px_rgba(34,211,238,0.1)]">
                   {totalInputScore || "0"}
                 </div>
               </div>
@@ -692,7 +713,7 @@ export default function X01MatchPage() {
                   <button
                     key={btn}
                     onClick={() => handleKeyPad(btn)}
-                    className="py-3.5 bg-white/5 border border-white/10 hover:border-cyan-400/50 hover:bg-cyan-500/10 rounded-xl font-mono font-bold text-base text-white transition-all shadow cursor-pointer"
+                    className="py-3.5 bg-black/40 border border-white/[0.08] hover:border-cyan-400/50 hover:bg-cyan-500/10 rounded-2xl font-mono font-bold text-base text-white transition-all shadow cursor-pointer active:scale-95"
                   >
                     {inputMode === "darts" && multiplier > 1
                       ? `${multiplier === 3 ? 'T' : 'D'}${btn}`
@@ -704,25 +725,25 @@ export default function X01MatchPage() {
               <div className="grid grid-cols-4 gap-2 pt-1">
                 <button
                   onClick={() => handleKeyPad(25)}
-                  className="py-3.5 bg-white/5 border border-white/10 hover:border-cyan-400/50 hover:bg-cyan-500/10 rounded-xl font-mono font-bold text-sm text-white transition-all shadow cursor-pointer"
+                  className="py-3.5 bg-black/40 border border-white/[0.08] hover:border-cyan-400/50 hover:bg-cyan-500/10 rounded-2xl font-mono font-bold text-sm text-white transition-all shadow cursor-pointer active:scale-95"
                 >
                   25
                 </button>
                 <button
                   onClick={() => handleKeyPad(50)}
-                  className="py-3.5 bg-white/5 border border-white/10 hover:border-cyan-400/50 hover:bg-cyan-500/10 rounded-xl font-mono font-bold text-sm text-white transition-all shadow cursor-pointer"
+                  className="py-3.5 bg-black/40 border border-white/[0.08] hover:border-cyan-400/50 hover:bg-cyan-500/10 rounded-2xl font-mono font-bold text-sm text-white transition-all shadow cursor-pointer active:scale-95"
                 >
                   Bull
                 </button>
                 <button
                   onClick={() => handleKeyPad(0)}
-                  className="py-3.5 bg-white/5 border border-white/10 hover:border-cyan-400/50 hover:bg-cyan-500/10 rounded-xl font-mono font-bold text-sm text-white transition-all shadow cursor-pointer"
+                  className="py-3.5 bg-black/40 border border-white/[0.08] hover:border-cyan-400/50 hover:bg-cyan-500/10 rounded-2xl font-mono font-bold text-sm text-white transition-all shadow cursor-pointer active:scale-95"
                 >
                   0
                 </button>
                 <button
                   onClick={() => handleKeyPad("DEL")}
-                  className="py-3.5 bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 rounded-xl font-mono font-bold text-xs text-rose-300 transition-all shadow cursor-pointer"
+                  className="py-3.5 bg-rose-500/10 border border-rose-500/30 hover:bg-rose-500/20 rounded-2xl font-mono font-bold text-xs text-rose-300 transition-all shadow cursor-pointer active:scale-95"
                 >
                   DEL
                 </button>
@@ -730,25 +751,23 @@ export default function X01MatchPage() {
 
               <button
                 onClick={() => handleKeyPad("ENTER")}
-                className="w-full py-3.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 rounded-xl font-mono font-bold text-xs uppercase tracking-wider text-white transition-all shadow-lg cursor-pointer mt-1"
+                className="w-full py-4 bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-2xl font-mono font-black text-xs uppercase tracking-wider transition-all shadow-[0_0_20px_rgba(34,211,238,0.2)] cursor-pointer mt-2 active:scale-98"
               >
                 {inputMode === "darts" ? "NÄCHSTER SPIELER ↵" : "ENTER ↵"}
               </button>
             </div>
 
-            <div className="pt-4 border-t border-white/10 space-y-3">
+            <div className="pt-4 border-t border-white/[0.08] space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-mono uppercase text-cyan-300 font-bold tracking-wider">⚡ Quick-Score Shortcuts (Komplette Aufnahme)</span>
+                <span className="text-[10px] font-mono uppercase text-cyan-300 font-bold tracking-wider">⚡ Quick-Score Shortcuts</span>
               </div>
 
               <div className="grid grid-cols-4 gap-2">
                 {customShortcuts.map((val) => (
                   <button
                     key={val}
-                    onClick={() => {
-                      submitTurnTotal(val, 3);
-                    }}
-                    className="relative group py-2.5 bg-white/5 border border-white/10 hover:border-cyan-400/50 rounded-xl text-xs font-mono font-bold text-slate-200 transition-all hover:bg-cyan-500/10 cursor-pointer"
+                    onClick={() => submitTurnTotal(val, 3)}
+                    className="relative group py-2.5 bg-black/40 border border-white/[0.08] hover:border-cyan-400/50 rounded-xl text-xs font-mono font-bold text-slate-200 transition-all hover:bg-cyan-500/10 cursor-pointer active:scale-95"
                   >
                     {val}
                     <span
@@ -769,11 +788,11 @@ export default function X01MatchPage() {
                   value={newShortcutVal}
                   onChange={(e) => setNewShortcutVal(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter') addCustomShortcut(); }}
-                  className="flex-1 bg-black/40 border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 transition-all font-mono"
+                  className="flex-1 bg-black/40 border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition-all font-mono"
                 />
                 <button
                   onClick={addCustomShortcut}
-                  className="bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl font-bold text-xs transition-all border border-white/10 cursor-pointer font-mono"
+                  className="bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl font-bold text-xs transition-all border border-white/10 cursor-pointer font-mono active:scale-95"
                 >
                   + Hinzufügen
                 </button>
@@ -782,7 +801,7 @@ export default function X01MatchPage() {
 
           </div>
         ) : currentPlayer.includes("Bot") && !winner ? (
-          <div className="bg-white/[0.04] backdrop-blur-xl border border-white/10 rounded-3xl p-8 text-center space-y-3 max-w-md mx-auto shadow-2xl">
+          <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-8 text-center space-y-3 max-w-md mx-auto shadow-2xl">
             <span className="text-4xl animate-spin inline-block">🤖</span>
             <h3 className="text-base font-bold text-white uppercase tracking-wide">Bot am Zug...</h3>
             <p className="text-xs text-slate-400">{currentPlayer} wirft seine Darts.</p>
@@ -790,13 +809,13 @@ export default function X01MatchPage() {
         ) : null}
 
         {winner && (
-          <div className="bg-white/[0.04] backdrop-blur-xl border border-amber-500/50 rounded-3xl p-8 text-center space-y-4 max-w-md mx-auto shadow-2xl animate-fadeIn">
-            <span className="text-6xl animate-bounce">🏆</span>
+          <div className="bg-white/[0.03] backdrop-blur-2xl border border-amber-500/40 rounded-3xl p-8 text-center space-y-4 max-w-md mx-auto shadow-2xl animate-in zoom-in-95 duration-300">
+            <span className="text-6xl animate-bounce inline-block">🏆</span>
             <h3 className="text-2xl font-black text-white uppercase">Match beendet!</h3>
             <p className="text-xs text-slate-300">Der Gewinner ist <span className="text-amber-400 font-bold text-base">{winner}</span>.</p>
             <button
               onClick={() => router.push("/dashboard/new-game")}
-              className="w-full py-4 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs uppercase tracking-widest rounded-2xl shadow-xl transition-all cursor-pointer"
+              className="w-full py-4 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs uppercase tracking-widest rounded-2xl shadow-[0_0_20px_rgba(34,211,238,0.2)] transition-all cursor-pointer active:scale-95"
             >
               Neues Match starten 🎯
             </button>
