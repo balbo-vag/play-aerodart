@@ -7,15 +7,22 @@ interface UserProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
   userData?: any;
+  user?: any;             // Neu hinzugefügt
+  currentUserId?: string; // Neu hinzugefügt
 }
 
 export function UserProfileModal({
   isOpen,
   onClose,
   userData,
+  user,
+  currentUserId,
 }: UserProfileModalProps) {
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+
+  // Verwende 'user' falls 'userData' nicht übergeben wurde
+  const activeUserData = userData || user;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -23,11 +30,9 @@ export function UserProfileModal({
     async function fetchProfileData() {
       setLoading(true);
 
-      // Falls userData oder session vorhanden
-      const userId = userData?.id;
+      const userId = activeUserData?.id;
 
       if (!userId) {
-        // Fallback: Aktuelle Session holen
         const { data: { session } } = await supabase.auth.getSession();
         if (!session?.user) {
           setLoading(false);
@@ -53,16 +58,18 @@ export function UserProfileModal({
     }
 
     fetchProfileData();
-  }, [isOpen, userData]);
+  }, [isOpen, activeUserData]);
 
   if (!isOpen) return null;
 
-  // Werte ermitteln (mit Fallbacks für Name, ELO, Stats)
+  // Werte ermitteln (mit Fallbacks)
   const username =
     profile?.username ||
-    userData?.user_metadata?.username ||
-    userData?.email?.split("@")[0] ||
+    activeUserData?.user_metadata?.username ||
+    activeUserData?.email?.split("@")[0] ||
     "Spieler";
+
+  // ... (Rest deiner Komponente bleibt unverändert)
 
   const elo = profile?.elo ?? profile?.elo_rating ?? 1000;
   const average =
