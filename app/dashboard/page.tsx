@@ -77,19 +77,19 @@ export default function DashboardPage() {
 
         {/* Buttons rechts: Logout & AeroFly */}
         <div className="flex items-center gap-3">
-          {/* 🚪 4x4 (w-10 h-10) Logout Button mit ausfüllendem logout.jpg */}
+          {/* 🚪 Rot leuchtender Logout Button */}
           <button
             onClick={async () => {
               await supabase.auth.signOut();
               router.push("/login");
             }}
             title="Abmelden"
-            className="w-10 h-10 rounded-xl overflow-hidden border border-white/10 hover:border-red-500/50 hover:opacity-90 transition-all shadow-md active:scale-95 cursor-pointer flex-shrink-0"
+            className="w-10 h-10 rounded-2xl overflow-hidden bg-gradient-to-r from-red-500/20 via-rose-500/20 to-red-500/20 hover:from-red-500/35 hover:to-rose-500/35 border border-red-500/40 shadow-[0_0_20px_rgba(239,68,68,0.25)] transition-all backdrop-blur-xl active:scale-95 cursor-pointer flex items-center justify-center flex-shrink-0"
           >
             <img
               src="/logout.jpg"
               alt="Logout"
-              className="w-full h-full object-cover"
+              className="w-full h-full object-cover mix-blend-multiply"
             />
           </button>
 
