@@ -5,16 +5,22 @@ import React from "react";
 interface UserProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
-  userData: any;
+  userData?: any;
 }
 
-export default function UserProfileModal({ isOpen, onClose, userData }: UserProfileModalProps) {
+export function UserProfileModal({ isOpen, onClose, userData }: UserProfileModalProps) {
   if (!isOpen) return null;
+
+  const user = userData || {
+    username: "tim",
+    elo: 180000,
+    avg: "57.8",
+    checkout: "35.2%",
+  };
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
       <div className="bg-[#0b0f19] border border-white/10 rounded-3xl max-w-2xl w-full p-6 space-y-6 shadow-2xl relative overflow-hidden">
-        
         {/* Background Glow */}
         <div className="absolute top-0 right-0 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
 
@@ -22,11 +28,14 @@ export default function UserProfileModal({ isOpen, onClose, userData }: UserProf
         <div className="flex items-center justify-between border-b border-white/10 pb-4">
           <div className="flex items-center gap-4">
             <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-white text-2xl font-black uppercase shadow-lg">
-              {userData.username?.[0] || "T"}
+              {user.username?.[0] || "T"}
             </div>
             <div>
               <h2 className="text-xl font-bold text-white font-mono flex items-center gap-2">
-                {userData.username} <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Online</span>
+                {user.username}{" "}
+                <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                  Online
+                </span>
               </h2>
               <p className="text-xs text-slate-400 font-mono">Mitglied seit Sept. 2026</p>
             </div>
@@ -43,15 +52,15 @@ export default function UserProfileModal({ isOpen, onClose, userData }: UserProf
         <div className="grid grid-cols-3 gap-3 font-mono">
           <div className="bg-white/[0.02] border border-white/5 p-4 rounded-2xl text-center space-y-1">
             <span className="text-xs text-slate-400 block">ELO Rating</span>
-            <span className="text-2xl font-black text-cyan-300">{userData.elo || 1800}</span>
+            <span className="text-2xl font-black text-cyan-300">{user.elo || 1800}</span>
           </div>
           <div className="bg-white/[0.02] border border-white/5 p-4 rounded-2xl text-center space-y-1">
             <span className="text-xs text-slate-400 block">3-Dart Average</span>
-            <span className="text-2xl font-black text-white">{userData.avg || "57.8"}</span>
+            <span className="text-2xl font-black text-white">{user.avg || "57.8"}</span>
           </div>
           <div className="bg-white/[0.02] border border-white/5 p-4 rounded-2xl text-center space-y-1">
             <span className="text-xs text-slate-400 block">Checkout Rate</span>
-            <span className="text-2xl font-black text-emerald-400">{userData.checkout || "35.2%"}</span>
+            <span className="text-2xl font-black text-emerald-400">{user.checkout || "35.2%"}</span>
           </div>
         </div>
 
@@ -87,8 +96,9 @@ export default function UserProfileModal({ isOpen, onClose, userData }: UserProf
             Schließen
           </button>
         </div>
-
       </div>
     </div>
   );
 }
+
+export default UserProfileModal;

@@ -5,7 +5,11 @@ import { useRouter, usePathname } from "next/navigation";
 import Image from "next/image";
 import UserProfileModal from "./UserProfileModal";
 
-export default function Sidebar() {
+interface SidebarProps {
+  onOpenProfile?: () => void;
+}
+
+export default function Sidebar({ onOpenProfile }: SidebarProps) {
   const router = useRouter();
   const pathname = usePathname();
 
@@ -18,7 +22,6 @@ export default function Sidebar() {
   });
 
   useEffect(() => {
-    // Profildaten aus localStorage laden (falls vorhanden)
     const savedUser = localStorage.getItem("aerodart_user_profile");
     if (savedUser) {
       try {
@@ -28,6 +31,14 @@ export default function Sidebar() {
       }
     }
   }, []);
+
+  const handleProfileClick = () => {
+    if (onOpenProfile) {
+      onOpenProfile();
+    } else {
+      setIsProfileOpen(true);
+    }
+  };
 
   const menuItems = [
     { label: "Dashboard", path: "/dashboard", icon: "🏠" },
@@ -43,20 +54,23 @@ export default function Sidebar() {
         <div className="space-y-6">
           {/* Logo / Brand Image */}
           <div className="flex items-center px-2 py-1">
-            <div className="relative w-36 h-10 cursor-pointer" onClick={() => router.push("/dashboard")}>
-              <Image 
-                src="/logo.png" 
-                alt="AeroDart Logo" 
-                fill 
-                className="object-contain object-left" 
-                priority 
+            <div
+              className="relative w-36 h-10 cursor-pointer"
+              onClick={() => router.push("/dashboard")}
+            >
+              <Image
+                src="/logo.png"
+                alt="AeroDart Logo"
+                fill
+                className="object-contain object-left"
+                priority
               />
             </div>
           </div>
 
-          {/* Profil-Card oben in der Sidebar (Anklickbar -> öffnet UserProfileModal) */}
+          {/* Profil-Card oben in der Sidebar */}
           <div
-            onClick={() => setIsProfileOpen(true)}
+            onClick={handleProfileClick}
             className="p-3 bg-white/[0.03] hover:bg-cyan-500/10 border border-white/[0.08] hover:border-cyan-500/40 rounded-2xl transition-all cursor-pointer group shadow-lg"
           >
             <div className="flex items-center gap-3">
@@ -77,7 +91,7 @@ export default function Sidebar() {
               </div>
             </div>
 
-            {/* Quick Stats unter dem Profil */}
+            {/* Quick Stats */}
             <div className="grid grid-cols-3 gap-1 mt-3 pt-2 border-t border-white/[0.06] text-center font-mono">
               <div className="bg-black/30 p-1 rounded-lg">
                 <span className="text-[8px] text-slate-500 uppercase block">ELO</span>
@@ -116,13 +130,13 @@ export default function Sidebar() {
           </nav>
         </div>
 
-        {/* Footer / Info */}
+        {/* Footer */}
         <div className="pt-4 border-t border-white/[0.08] text-center">
           <span className="text-[10px] font-mono text-slate-600 block">AeroDart v2.4 • Online</span>
         </div>
       </aside>
 
-      {/* Detailliertes Profil Modal */}
+      {/* Detailliertes UserProfileModal */}
       <UserProfileModal
         isOpen={isProfileOpen}
         onClose={() => setIsProfileOpen(false)}

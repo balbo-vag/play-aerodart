@@ -18,7 +18,7 @@ export default function AeroDartFlyPage() {
       <div className="absolute top-0 right-1/4 w-[600px] h-[600px] bg-amber-600/10 rounded-full blur-[180px] pointer-events-none animate-pulse" />
       <div className="absolute bottom-1/4 left-[-5%] w-[500px] h-[500px] bg-orange-600/10 rounded-full blur-[180px] pointer-events-none" />
 
-      <Sidebar onOpenProfile={() => setIsProfileOpen(true)} />
+      <Sidebar />
 
       {/* Header */}
       <header className="px-8 py-5 flex items-center justify-between border-b border-white/[0.08] bg-[#030408]/60 sticky top-0 z-40 backdrop-blur-3xl shadow-xl">

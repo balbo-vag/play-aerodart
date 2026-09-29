@@ -4,7 +4,6 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import Sidebar from "@/components/Sidebar";
-import BottomNav from "@/components/BottomNav";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -80,7 +79,6 @@ export default function SettingsPage() {
   const handleSaveAll = async () => {
     setLoading(true);
 
-    // Supabase Profil-Update
     if (userId) {
       await supabase
         .from("profiles")
@@ -92,7 +90,6 @@ export default function SettingsPage() {
         .eq("id", userId);
     }
 
-    // LocalStorage für lokale Match- & Audio-Optionen
     const localSettings = {
       soundEnabled,
       callerVoice,
@@ -101,7 +98,6 @@ export default function SettingsPage() {
     };
     localStorage.setItem("aerodart_user_settings", JSON.stringify(localSettings));
 
-    // Auch Sidebar-Profil aktualisieren
     const profileData = JSON.parse(localStorage.getItem("aerodart_user_profile") || "{}");
     localStorage.setItem(
       "aerodart_user_profile",
@@ -159,7 +155,7 @@ export default function SettingsPage() {
         )}
 
         <div className="space-y-6">
-          {/* 1. SPIELER-PROFIL & ONLINE STATUS (Supabase) */}
+          {/* 1. SPIELER-PROFIL & ONLINE STATUS */}
           <section className="bg-white/[0.03] border border-white/[0.08] backdrop-blur-2xl rounded-3xl p-6 space-y-4 shadow-xl">
             <h2 className="text-sm font-mono font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
               👤 Spieler-Profil & Status
@@ -319,9 +315,6 @@ export default function SettingsPage() {
           </div>
         </div>
       </main>
-
-      {/* Mobile Bottom Navigation */}
-      <BottomNav />
     </div>
   );
 }
