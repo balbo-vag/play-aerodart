@@ -1,15 +1,20 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import BottomNav from "@/components/BottomNav";
 import Sidebar from "@/components/Sidebar";
 import UserProfileModal from "@/components/UserProfileModal";
+import { supabase } from "@/lib/supabase";
 
 export default function NewGamePage() {
   const router = useRouter();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+
+  // User Auth States
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [currentUsername, setCurrentUsername] = useState<string>("");
 
   // X01 Konfigurations-States
   const [selectedMode, setSelectedMode] = useState<string | null>(null);
@@ -23,6 +28,40 @@ export default function NewGamePage() {
   const [players, setPlayers] = useState<string[]>([]);
   const [playerNameInput, setPlayerNameInput] = useState<string>("");
   const [botAvg, setBotAvg] = useState<number>(60);
+
+  // 1. Eingeloggten User automatisch aus Supabase laden
+  useEffect(() => {
+    async function loadCurrentUser() {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (session?.user) {
+        const uid = session.user.id;
+        setCurrentUserId(uid);
+
+        // Profilname abfragen
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("username")
+          .eq("id", uid)
+          .maybeSingle();
+
+        const username =
+          profile?.username ||
+          session.user.user_metadata?.username ||
+          session.user.email?.split("@")[0] ||
+          "Spieler 1";
+
+        setCurrentUsername(username);
+
+        // Den eingeloggenen Spieler automatisch als ersten Spieler hinzufügen
+        setPlayers((prev) => (prev.length === 0 ? [username] : prev));
+      }
+    }
+
+    loadCurrentUser();
+  }, []);
 
   const gameModes = [
     { id: "x01", title: "X01 MATCH", tag: "Klassisch", desc: "Der Standard. Herunterzählen von Startpunkten bis auf Punkt Null mit Checkout.", active: true },
@@ -54,7 +93,8 @@ export default function NewGamePage() {
     setPlayers((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const handleStartMatch = () => {
+  // Match starten & automatisch an die User-ID binden
+  const handleStartMatch = async () => {
     if (players.length === 0) {
       alert("Bitte füge mindestens einen Spieler oder Bot hinzu!");
       return;
@@ -71,6 +111,7 @@ export default function NewGamePage() {
 
     const newMatch = {
       matchId,
+      userId: currentUserId, // 👈 Automatisch an die angemeldete Supabase User-ID binden
       startScore,
       checkoutMode,
       legMode,
@@ -80,10 +121,29 @@ export default function NewGamePage() {
       scores: initialScores,
       legWins: initialWins,
       status: "active",
+      createdAt: new Date().toISOString(),
     };
 
+    // 1. In LocalStorage speichern
     const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
     localStorage.setItem("aerodart_match_history", JSON.stringify([...history, newMatch]));
+
+    // 2. In Supabase DB speichern (falls der User eingeloggt ist)
+    if (currentUserId) {
+      try {
+        await supabase.from("matches").insert([
+          {
+            match_id: matchId,
+            user_id: currentUserId, // 👈 Supabase verknüpft das Match fest mit der DB-Row des Users
+            players: players,
+            status: "active",
+            created_at: newMatch.createdAt,
+          },
+        ]);
+      } catch (err) {
+        console.error("Fehler beim Speichern in Supabase:", err);
+      }
+    }
 
     router.push(`/dashboard/new-game/x01/${matchId}`);
   };
