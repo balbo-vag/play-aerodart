@@ -20,12 +20,16 @@ export default function TournamentsPage() {
 
   // Turniere und Anmeldungen laden
   const loadTournamentsData = async (userId: string) => {
-    // Nur Turniere in der aktiven Anmeldephase abfragen
-    const { data: tournData } = await supabase
+    // Abfrage mit Spaltenname "start_time"
+    const { data: tournData, error } = await supabase
       .from("tournaments")
       .select("*")
       .eq("status", "registration_open")
-      .order("tournament_start", { ascending: true });
+      .order("start_time", { ascending: true });
+
+    if (error) {
+      console.error("Fehler beim Laden der Turniere:", error.message);
+    }
 
     if (tournData) {
       setTournaments(tournData);
@@ -77,13 +81,16 @@ export default function TournamentsPage() {
     };
   }, [router, user?.id]);
 
-  // Intervall für den Live-Countdown bis zum Turnierstart
+  // Intervall für den Live-Countdown bis zum Turnierstart (unter Verwendung von start_time)
   useEffect(() => {
     const timer = setInterval(() => {
       const updatedTimeLeft: { [key: string]: string } = {};
 
       tournaments.forEach((t) => {
-        const diff = new Date(t.tournament_start).getTime() - new Date().getTime();
+        const startTime = t.start_time || t.tournament_start;
+        if (!startTime) return;
+
+        const diff = new Date(startTime).getTime() - new Date().getTime();
         if (diff > 0) {
           const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
           const seconds = Math.floor((diff % (1000 * 60)) / 1000);
@@ -146,7 +153,8 @@ export default function TournamentsPage() {
       <div className="absolute -top-32 left-1/4 w-[700px] h-[700px] bg-cyan-600/10 rounded-full blur-[180px] pointer-events-none animate-pulse duration-1000" />
       <div className="absolute top-1/4 right-[-10%] w-[600px] h-[600px] bg-indigo-600/10 rounded-full blur-[180px] pointer-events-none" />
 
-      <Sidebar onOpenProfile={() => setIsProfileOpen(true)} />
+      {/* User-Objekt an Sidebar übergeben für Rollenprüfung */}
+      <Sidebar user={user} onOpenProfile={() => setIsProfileOpen(true)} />
 
       {/* Header */}
       <header className="px-8 py-5 flex items-center justify-between border-b border-white/[0.08] bg-[#030408]/60 sticky top-0 z-40 backdrop-blur-3xl shadow-[0_4px_30px_rgba(0,0,0,0.3)]">
