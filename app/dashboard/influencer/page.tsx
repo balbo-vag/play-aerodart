@@ -9,13 +9,13 @@ export default function InfluencerPage() {
       {/* Fest verankerte Sidebar */}
       <Sidebar />
 
-      {/* Hauptinhaltsbereich */}
-      <main className="flex-1 lg:ml-64 min-h-screen flex flex-col relative overflow-hidden">
+      {/* Hauptinhaltsbereich mit Zentrierung */}
+      <main className="flex-1 lg:ml-64 min-h-screen flex flex-col items-center relative overflow-hidden">
         {/* Subtiler Silber-Glow im Hintergrund */}
         <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-slate-300/10 rounded-full blur-[120px] pointer-events-none" />
 
-        {/* Header */}
-        <header className="px-8 py-6 border-b border-white/[0.08] bg-[#030408]/60 sticky top-0 z-40 backdrop-blur-3xl flex items-center justify-between">
+        {/* Header - Volle Breite */}
+        <header className="w-full px-8 py-6 border-b border-white/[0.08] bg-[#030408]/60 sticky top-0 z-40 backdrop-blur-3xl flex items-center justify-between">
           <div>
             <div className="flex items-center gap-3">
               <span className="text-2xl">💎</span>
@@ -32,8 +32,8 @@ export default function InfluencerPage() {
           </span>
         </header>
 
-        {/* Content-Bereich */}
-        <div className="p-8 max-w-5xl space-y-8 relative z-10">
+        {/* Content-Bereich - Durch mx-auto zentriert */}
+        <div className="w-full max-w-5xl p-8 space-y-8 relative z-10 mx-auto">
           {/* Main Hero Card */}
           <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-300/15 via-slate-100/5 to-transparent border border-slate-300/30 p-8 shadow-[0_0_30px_rgba(226,232,240,0.1)] backdrop-blur-xl">
             <div className="flex items-start gap-5">
@@ -61,18 +61,15 @@ export default function InfluencerPage() {
               <h3 className="text-base font-bold text-white mb-4 flex items-center gap-2 font-mono">
                 <span className="text-slate-300">🎯</span> Voraussetzungen
               </h3>
-              <ul className="space-y-3 text-xs text-slate-300 leading-relaxed">
-                <li className="flex items-start gap-2.5">
-                  <span className="text-slate-300 font-bold">•</span>
-                  <span><strong>Reichweite & Engagement:</strong> Aktive Content-Erstellung im Bereich Darts, Gaming oder Entertainment mit einer treuen Community.</span>
+              <ul className="list-disc pl-5 space-y-3 text-xs text-slate-300 leading-relaxed marker:text-slate-300">
+                <li>
+                  <strong>Reichweite & Engagement:</strong> Aktive Content-Erstellung im Bereich Darts, Gaming oder Entertainment mit einer treuen Community.
                 </li>
-                <li className="flex items-start gap-2.5">
-                  <span className="text-slate-300 font-bold">•</span>
-                  <span><strong>Markenrepräsentation:</strong> Vorbildliches Auftreten in Streams/Videos und Einhaltung der AeroDart Community-Richtlinien.</span>
+                <li>
+                  <strong>Markenrepräsentation:</strong> Vorbildliches Auftreten in Streams/Videos und Einhaltung der AeroDart Community-Richtlinien.
                 </li>
-                <li className="flex items-start gap-2.5">
-                  <span className="text-slate-300 font-bold">•</span>
-                  <span><strong>Regelmäßige Aktivität:</strong> Präsentation von AeroDart in deinen Inhalten oder veranstalteten Community-Matches.</span>
+                <li>
+                  <strong>Regelmäßige Aktivität:</strong> Präsentation von AeroDart in deinen Inhalten oder veranstalteten Community-Matches.
                 </li>
               </ul>
             </div>
@@ -82,18 +79,15 @@ export default function InfluencerPage() {
               <h3 className="text-base font-bold text-white mb-4 flex items-center gap-2 font-mono">
                 <span className="text-slate-300">✨</span> Exklusive Vorteile
               </h3>
-              <ul className="space-y-3 text-xs text-slate-300 leading-relaxed">
-                <li className="flex items-start gap-2.5">
-                  <span className="text-slate-300 font-bold">•</span>
-                  <span><strong>Silberner Creator Badge:</strong> Hervorhebung in der Sidebar sowie in Lobbies und Bestenlisten.</span>
+              <ul className="list-disc pl-5 space-y-3 text-xs text-slate-300 leading-relaxed marker:text-slate-300">
+                <li>
+                  <strong>Silberner Creator Badge:</strong> Hervorhebung in der Sidebar sowie in Lobbies und Bestenlisten.
                 </li>
-                <li className="flex items-start gap-2.5">
-                  <span className="text-slate-300 font-bold">•</span>
-                  <span><strong>Community-Events:</strong> Durchführung von eigenen Turnieren mit Unterstützung durch das AeroDart-Team.</span>
+                <li>
+                  <strong>Community-Events:</strong> Durchführung von eigenen Turnieren mit Unterstützung durch das AeroDart-Team.
                 </li>
-                <li className="flex items-start gap-2.5">
-                  <span className="text-slate-300 font-bold">•</span>
-                  <span><strong>Early Access:</strong> Vorab-Zugriff auf neue Spielmodi, Updates und exklusive Beta-Tests.</span>
+                <li>
+                  <strong>Early Access:</strong> Vorab-Zugriff auf neue Spielmodi, Updates und exklusive Beta-Tests.
                 </li>
               </ul>
             </div>

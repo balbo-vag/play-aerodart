@@ -110,7 +110,7 @@ export default function AeroDartFlyPage() {
                 <span className="text-xl">📅</span>
                 <div>
                   <div className="text-[10px] text-amber-400 font-bold uppercase tracking-wider">Geplanter Release</div>
-                  <div className="text-sm font-black text-white">Q3 / 2027</div>
+                  <div className="text-sm font-black text-white">Q2 / 2027</div>
                 </div>
               </div>
 

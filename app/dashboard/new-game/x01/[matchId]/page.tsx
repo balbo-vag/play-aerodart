@@ -189,7 +189,7 @@ export default function X01MatchPage() {
     if (checkouts[score]) return checkouts[score];
     if (score <= 40 && score % 2 === 0) return `D${score / 2}`;
     if (score === 50) return `Bull`;
-    if (score <= 50) return `1 • D${(score - 1) / 2}`;
+    if (score <= 50 && score % 2 !== 0) return `1 • D${(score - 1) / 2}`;
 
     return `Finish mgl.`;
   };
