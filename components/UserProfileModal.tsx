@@ -1,193 +1,192 @@
 "use client";
 
-import React, { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import React, { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 
-interface CreateTournamentModalProps {
+interface UserProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
-  userId?: string;
-  userRole?: "manager" | "influencer" | null;
+  userData?: any;
+  user?: any;             // Neu hinzugefügt
+  currentUserId?: string; // Neu hinzugefügt
 }
 
-export default function CreateTournamentModal({
+export function UserProfileModal({
   isOpen,
   onClose,
-  userId,
-  userRole,
-}: CreateTournamentModalProps) {
-  const [title, setTitle] = useState("");
-  const [format, setFormat] = useState("501 - First to 3 Legs");
-  const [minPlayers, setMinPlayers] = useState(4);
-  const [maxPlayers, setMaxPlayers] = useState(32);
-  const [startTime, setStartTime] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState("");
+  userData,
+  user,
+  currentUserId,
+}: UserProfileModalProps) {
+  const [profile, setProfile] = useState<any>(null);
+  const [loading, setLoading] = useState(false);
+
+  // Verwende 'user' falls 'userData' nicht übergeben wurde
+  const activeUserData = userData || user;
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    async function fetchProfileData() {
+      setLoading(true);
+
+      const userId = activeUserData?.id;
+
+      if (!userId) {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session?.user) {
+          setLoading(false);
+          return;
+        }
+      }
+
+      const activeUserId = userId || (await supabase.auth.getUser()).data.user?.id;
+
+      if (activeUserId) {
+        const { data, error } = await supabase
+          .from("profiles")
+          .select("*")
+          .eq("id", activeUserId)
+          .maybeSingle();
+
+        if (!error && data) {
+          setProfile(data);
+        }
+      }
+
+      setLoading(false);
+    }
+
+    fetchProfileData();
+  }, [isOpen, activeUserData]);
 
   if (!isOpen) return null;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title || !startTime) {
-      setErrorMsg("Bitte fülle alle Pflichtfelder aus.");
-      return;
-    }
+  // Werte ermitteln (mit Fallbacks)
+  const username =
+    profile?.username ||
+    activeUserData?.user_metadata?.username ||
+    activeUserData?.email?.split("@")[0] ||
+    "Spieler";
 
-    setIsSubmitting(true);
-    setErrorMsg("");
+  // ... (Rest deiner Komponente bleibt unverändert)
 
-    let creatorName: string | null = null;
+  const elo = profile?.elo ?? profile?.elo_rating ?? 1000;
+  const average =
+    profile?.average !== null && profile?.average !== undefined
+      ? profile.average
+      : "-";
+  const checkoutRate =
+    profile?.checkout_rate !== null && profile?.checkout_rate !== undefined
+      ? `${profile.checkout_rate}%`
+      : "-";
 
-    // Nur bei Influencern den Namen abrufen und hinterlegen
-    if (userRole === "influencer" && userId) {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("username")
-        .eq("id", userId)
-        .maybeSingle();
-
-      creatorName = profile?.username || "Influencer";
-    }
-
-    const formattedStartTime = new Date(startTime).toISOString();
-
-    const { error } = await supabase.from("tournaments").insert({
-      title,
-      format,
-      tag: "Official",
-      min_players: Number(minPlayers),
-      max_players: Number(maxPlayers),
-      start_time: formattedStartTime,
-      status: "registration_open",
-      created_by: userId,
-      creator_role: userRole || "user",
-      creator_name: creatorName, // Nur bei Influencer gesetzt
-    });
-
-    setIsSubmitting(false);
-
-    if (error) {
-      console.error("Fehler beim Erstellen des Turniers:", error);
-      setErrorMsg("Fehler beim Speichern: " + error.message);
-    } else {
-      onClose();
-      window.location.reload();
-    }
-  };
+  const score60 = profile?.scores_60plus || profile?.stat_60plus || 0;
+  const score100 = profile?.scores_100plus || profile?.stat_100plus || 0;
+  const score140 = profile?.scores_140plus || profile?.stat_140plus || 0;
+  const score180 = profile?.scores_180s || profile?.stat_180s || 0;
 
   return (
-    <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.95 }}
-          className="bg-[#0a0d14] border border-white/10 w-full max-w-lg rounded-3xl p-6 shadow-2xl relative text-slate-100 font-sans"
-        >
-          <div className="flex justify-between items-center pb-4 border-b border-white/10 mb-5">
-            <div>
-              <h2 className="text-xl font-black font-mono text-white tracking-tight">
-                🏆 NEUES TURNIER ERSTELLEN
-              </h2>
-              <p className="text-xs text-slate-400 font-mono mt-0.5">
-                Rolle: <span className="text-amber-400 uppercase font-bold">{userRole || "User"}</span>
-              </p>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-md p-4">
+      <div className="bg-[#080d16] border border-white/10 rounded-3xl p-6 sm:p-8 max-w-xl w-full shadow-2xl relative text-slate-100 font-sans">
+        {/* Header mit Avatar & Name */}
+        <div className="flex items-center justify-between border-b border-white/10 pb-6">
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-cyan-500 via-blue-600 to-indigo-600 flex items-center justify-center font-black text-2xl text-white shadow-[0_0_20px_rgba(34,211,238,0.3)] border border-white/20">
+              {username?.[0]?.toUpperCase() || "U"}
             </div>
-            <button
-              onClick={onClose}
-              className="text-slate-400 hover:text-white text-lg font-mono p-1"
-            >
-              ✕
-            </button>
+            <div>
+              <div className="flex items-center gap-3">
+                <h3 className="text-xl font-bold text-white tracking-tight">
+                  {loading ? "Lade..." : username}
+                </h3>
+                <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[11px] px-2.5 py-0.5 rounded-full font-medium">
+                  Online
+                </span>
+              </div>
+              <p className="text-xs text-slate-400 mt-1">Spieler-Profil</p>
+            </div>
           </div>
 
-          {errorMsg && (
-            <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-300 text-xs font-mono">
-              {errorMsg}
-            </div>
-          )}
+          <button
+            onClick={onClose}
+            className="w-9 h-9 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-colors"
+          >
+            ✕
+          </button>
+        </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4 text-xs font-mono">
-            <div>
-              <label className="block text-slate-400 mb-1">Turnier Name *</label>
-              <input
-                type="text"
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="z.B. AeroDart Championship #1"
-                className="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-amber-500/50"
-              />
-            </div>
+        {/* Core Stats Bar */}
+        <div className="grid grid-cols-3 gap-3 my-6">
+          <div className="bg-white/[0.03] border border-white/[0.08] rounded-2xl p-4 text-center">
+            <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block mb-1">
+              ELO Rating
+            </span>
+            <span className="text-lg sm:text-xl font-extrabold text-cyan-400 font-mono">
+              {loading ? "-" : elo}
+            </span>
+          </div>
 
-            <div>
-              <label className="block text-slate-400 mb-1">Spiel-Modus</label>
-              <select
-                value={format}
-                onChange={(e) => setFormat(e.target.value)}
-                className="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-amber-500/50"
-              >
-                <option value="501 - First to 3 Legs">501 - First to 3 Legs</option>
-                <option value="501 - First to 5 Legs">501 - First to 5 Legs</option>
-                <option value="301 - Best of 3">301 - Best of 3</option>
-                <option value="Cricket">Cricket</option>
-              </select>
-            </div>
+          <div className="bg-white/[0.03] border border-white/[0.08] rounded-2xl p-4 text-center">
+            <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block mb-1">
+              3-Dart Average
+            </span>
+            <span className="text-lg sm:text-xl font-extrabold text-white font-mono">
+              {loading ? "-" : average}
+            </span>
+          </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-slate-400 mb-1">Min. Spieler</label>
-                <input
-                  type="number"
-                  min={2}
-                  value={minPlayers}
-                  onChange={(e) => setMinPlayers(Number(e.target.value))}
-                  className="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-amber-500/50"
-                />
-              </div>
-              <div>
-                <label className="block text-slate-400 mb-1">Max. Spieler</label>
-                <input
-                  type="number"
-                  min={4}
-                  value={maxPlayers}
-                  onChange={(e) => setMaxPlayers(Number(e.target.value))}
-                  className="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-amber-500/50"
-                />
-              </div>
+          <div className="bg-white/[0.03] border border-white/[0.08] rounded-2xl p-4 text-center">
+            <span className="text-[10px] font-mono text-slate-400 uppercase tracking-wider block mb-1">
+              Checkout Rate
+            </span>
+            <span className="text-lg sm:text-xl font-extrabold text-emerald-400 font-mono">
+              {loading ? "-" : checkoutRate}
+            </span>
+          </div>
+        </div>
+
+        {/* Karriere Highscores */}
+        <div className="space-y-3">
+          <h4 className="text-[11px] font-mono text-slate-400 uppercase tracking-wider">
+            Karriere Highscores (Gespielte Matches)
+          </h4>
+
+          <div className="grid grid-cols-4 gap-2">
+            <div className="bg-white/[0.02] border border-white/[0.06] rounded-xl p-3 text-center">
+              <span className="text-[10px] font-mono text-slate-400 block mb-1">60+</span>
+              <span className="text-sm font-bold text-white font-mono">{score60}</span>
             </div>
 
-            <div>
-              <label className="block text-slate-400 mb-1">Start-Zeitpunkt *</label>
-              <input
-                type="datetime-local"
-                required
-                value={startTime}
-                onChange={(e) => setStartTime(e.target.value)}
-                className="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-amber-500/50"
-              />
+            <div className="bg-white/[0.02] border border-white/[0.06] rounded-xl p-3 text-center">
+              <span className="text-[10px] font-mono text-slate-400 block mb-1">100+</span>
+              <span className="text-sm font-bold text-white font-mono">{score100}</span>
             </div>
 
-            <div className="pt-4 flex items-center justify-end gap-3">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2.5 rounded-xl border border-white/10 text-slate-400 hover:text-white hover:bg-white/5 transition-all"
-              >
-                Abbrechen
-              </button>
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold shadow-[0_0_15px_rgba(251,191,36,0.3)] transition-all disabled:opacity-50"
-              >
-                {isSubmitting ? "Erstelle..." : "Turnier Veröffentlichen 🚀"}
-              </button>
+            <div className="bg-white/[0.02] border border-white/[0.06] rounded-xl p-3 text-center">
+              <span className="text-[10px] font-mono text-slate-400 block mb-1">140+</span>
+              <span className="text-sm font-bold text-white font-mono">{score140}</span>
             </div>
-          </form>
-        </motion.div>
+
+            <div className="bg-white/[0.02] border border-white/[0.06] rounded-xl p-3 text-center">
+              <span className="text-[10px] font-mono text-cyan-400 font-semibold block mb-1">180er</span>
+              <span className="text-sm font-bold text-cyan-300 font-mono">{score180}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Schließen Button */}
+        <div className="mt-8 flex justify-end">
+          <button
+            onClick={onClose}
+            className="bg-cyan-500 hover:bg-cyan-400 text-black font-bold text-xs uppercase tracking-wider px-6 py-2.5 rounded-xl transition-all shadow-[0_0_15px_rgba(34,211,238,0.3)] cursor-pointer"
+          >
+            Schließen
+          </button>
+        </div>
       </div>
-    </AnimatePresence>
+    </div>
   );
 }
+
+export default UserProfileModal;

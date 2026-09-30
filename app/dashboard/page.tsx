@@ -84,7 +84,10 @@ export default function DashboardPage() {
       const updatedTimeLeft: { [key: string]: string } = {};
 
       tournaments.forEach((t) => {
-        const diff = new Date(t.tournament_start).getTime() - new Date().getTime();
+        const startTime = t.start_time || t.tournament_start;
+        if (!startTime) return;
+
+        const diff = new Date(startTime).getTime() - new Date().getTime();
         if (diff > 0) {
           const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
           const seconds = Math.floor((diff % (1000 * 60)) / 1000);
@@ -147,8 +150,8 @@ export default function DashboardPage() {
       <div className="absolute -top-32 left-1/4 w-[700px] h-[700px] bg-cyan-600/10 rounded-full blur-[180px] pointer-events-none animate-pulse duration-1000" />
       <div className="absolute top-1/4 right-[-10%] w-[600px] h-[600px] bg-indigo-600/10 rounded-full blur-[180px] pointer-events-none" />
 
-      {/* Seitenleiste */}
-      <Sidebar onOpenProfile={() => setIsProfileOpen(true)} />
+      {/* Seitenleiste - JETZT MIT USER PROP */}
+      <Sidebar user={user} onOpenProfile={() => setIsProfileOpen(true)} />
 
       {/* 🌟 Liquid Glass Header */}
       <header className="px-8 py-5 flex items-center justify-between border-b border-white/[0.08] bg-[#030408]/60 sticky top-0 z-40 backdrop-blur-3xl shadow-[0_4px_30px_rgba(0,0,0,0.3)]">
