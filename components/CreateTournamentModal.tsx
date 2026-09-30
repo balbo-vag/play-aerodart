@@ -37,17 +37,32 @@ export default function CreateTournamentModal({
     setIsSubmitting(true);
     setErrorMsg("");
 
+    let creatorName: string | null = null;
+
+    // Nur bei Influencern den Namen abrufen und hinterlegen
+    if (userRole === "influencer" && userId) {
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("username")
+        .eq("id", userId)
+        .maybeSingle();
+
+      creatorName = profile?.username || "Influencer";
+    }
+
     const formattedStartTime = new Date(startTime).toISOString();
 
     const { error } = await supabase.from("tournaments").insert({
       title,
       format,
+      tag: "Official",
       min_players: Number(minPlayers),
       max_players: Number(maxPlayers),
       start_time: formattedStartTime,
       status: "registration_open",
       created_by: userId,
       creator_role: userRole || "user",
+      creator_name: creatorName, // Nur bei Influencer gesetzt
     });
 
     setIsSubmitting(false);
@@ -57,7 +72,6 @@ export default function CreateTournamentModal({
       setErrorMsg("Fehler beim Speichern: " + error.message);
     } else {
       onClose();
-      // Seite aktualisieren, um das neue Turnier direkt anzuzeigen
       window.location.reload();
     }
   };
@@ -71,7 +85,6 @@ export default function CreateTournamentModal({
           exit={{ opacity: 0, scale: 0.95 }}
           className="bg-[#0a0d14] border border-white/10 w-full max-w-lg rounded-3xl p-6 shadow-2xl relative text-slate-100 font-sans"
         >
-          {/* Header */}
           <div className="flex justify-between items-center pb-4 border-b border-white/10 mb-5">
             <div>
               <h2 className="text-xl font-black font-mono text-white tracking-tight">
@@ -95,7 +108,6 @@ export default function CreateTournamentModal({
             </div>
           )}
 
-          {/* Formular */}
           <form onSubmit={handleSubmit} className="space-y-4 text-xs font-mono">
             <div>
               <label className="block text-slate-400 mb-1">Turnier Name *</label>
@@ -157,7 +169,6 @@ export default function CreateTournamentModal({
               />
             </div>
 
-            {/* Submit Button */}
             <div className="pt-4 flex items-center justify-end gap-3">
               <button
                 type="button"

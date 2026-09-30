@@ -14,14 +14,14 @@ export default function TournamentDetailPage() {
 
   const [user, setUser] = useState<any>(null);
   const [tournament, setTournament] = useState<any>(null);
-  const [participantsCount, setParticipantsCount] = useState<number>(0);
+  const [participants, setParticipants] = useState<any[]>([]);
   const [isJoined, setIsJoined] = useState<boolean>(false);
   const [timeLeft, setTimeLeft] = useState<string>("--:--");
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Daten laden
+  // Daten laden: Turnier-Details + namentliche Spielerliste
   const loadTournamentData = useCallback(async (userId: string) => {
     if (!tournamentId) return;
 
@@ -35,25 +35,24 @@ export default function TournamentDetailPage() {
     if (tournErr) console.error("Fehler beim Laden des Turniers:", tournErr.message);
     if (tournData) setTournament(tournData);
 
-    // 2. Teilnehmeranzahl abfragen
-    const { count, error: countErr } = await supabase
+    // 2. Registrierte Spieler namentlich abfragen (Join über profiles)
+    const { data: partData, error: partErr } = await supabase
       .from("tournament_participants")
-      .select("*", { count: "exact", head: true })
+      .select("user_id, profiles(username, elo)")
       .eq("tournament_id", tournamentId);
 
-    if (countErr) console.error("Fehler beim Zählen der Teilnehmer:", countErr.message);
-    setParticipantsCount(count || 0);
+    if (partErr) {
+      console.error("Fehler beim Laden der Teilnehmer:", partErr.message);
+    } else if (partData) {
+      const formattedParticipants = partData.map((p: any) => ({
+        userId: p.user_id,
+        username: p.profiles?.username || "Spieler",
+        elo: p.profiles?.elo || 1000,
+      }));
 
-    // 3. Status des aktuellen Users prüfen
-    const { data: userParticipation, error: partErr } = await supabase
-      .from("tournament_participants")
-      .select("id")
-      .eq("tournament_id", tournamentId)
-      .eq("user_id", userId)
-      .maybeSingle();
-
-    if (partErr) console.error("Fehler bei User-Teilnahmeabfrage:", partErr.message);
-    setIsJoined(!!userParticipation);
+      setParticipants(formattedParticipants);
+      setIsJoined(formattedParticipants.some((p) => p.userId === userId));
+    }
   }, [tournamentId]);
 
   useEffect(() => {
@@ -77,7 +76,7 @@ export default function TournamentDetailPage() {
     initTournament();
   }, [tournamentId, router, loadTournamentData]);
 
-  // Realtime Subscription
+  // Realtime Subscription für Teilnehmer-Änderungen
   useEffect(() => {
     if (!user?.id || !tournamentId) return;
 
@@ -139,7 +138,7 @@ export default function TournamentDetailPage() {
         alert("Abmeldung fehlgeschlagen: " + error.message);
       } else {
         setIsJoined(false);
-        setParticipantsCount((prev) => Math.max(0, prev - 1));
+        setParticipants((prev) => prev.filter((p) => p.userId !== user.id));
       }
     } else {
       const { error } = await supabase
@@ -151,11 +150,32 @@ export default function TournamentDetailPage() {
         alert("Anmeldung fehlgeschlagen: " + error.message);
       } else {
         setIsJoined(true);
-        setParticipantsCount((prev) => prev + 1);
+        // Vorübergehendes lokales Update für schnelles UI-Feedback
+        setParticipants((prev) => [
+          ...prev,
+          { userId: user.id, username: user.user_metadata?.username || "Du", elo: 1000 },
+        ]);
       }
     }
 
     setIsSubmitting(false);
+  };
+
+  // Turnier als Ersteller löschen
+  const handleDeleteTournament = async () => {
+    if (!confirm("Möchtest du dieses Turnier wirklich unwiderruflich löschen?")) return;
+
+    // 1. Zuerst Teilnehmer löschen
+    await supabase.from("tournament_participants").delete().eq("tournament_id", tournamentId);
+
+    // 2. Turnier selbst löschen
+    const { error } = await supabase.from("tournaments").delete().eq("id", tournamentId);
+
+    if (error) {
+      alert("Fehler beim Löschen: " + error.message);
+    } else {
+      router.push("/dashboard/tournaments");
+    }
   };
 
   if (loading) {
@@ -165,6 +185,8 @@ export default function TournamentDetailPage() {
       </div>
     );
   }
+
+  const isOwner = tournament?.created_by === user?.id;
 
   return (
     <div className="min-h-screen bg-[#030408] text-slate-100 font-sans pb-36 lg:pl-64 relative overflow-hidden selection:bg-cyan-500 selection:text-black">
@@ -190,9 +212,17 @@ export default function TournamentDetailPage() {
             <span className="bg-amber-500/10 text-amber-300 border border-amber-500/20 px-3 py-1 rounded-xl font-medium text-xs font-mono">
               ⏱ Start in: {timeLeft}
             </span>
-            <span className="text-cyan-400 bg-cyan-500/10 px-3 py-1 rounded-xl border border-cyan-500/20 font-medium text-xs">
-              Anmeldung aktiv
-            </span>
+            
+            <div className="flex items-center gap-2">
+              {tournament?.creator_name && (
+                <span className="text-slate-400 font-mono text-xs bg-white/5 px-3 py-1 rounded-xl border border-white/10">
+                  Host: <strong className="text-cyan-300">{tournament.creator_name}</strong>
+                </span>
+              )}
+              <span className="text-cyan-400 bg-cyan-500/10 px-3 py-1 rounded-xl border border-cyan-500/20 font-medium text-xs">
+                Anmeldung aktiv
+              </span>
+            </div>
           </div>
 
           <div>
@@ -204,33 +234,67 @@ export default function TournamentDetailPage() {
             </p>
           </div>
 
-          <div className="bg-black/40 border border-white/[0.06] rounded-2xl p-5 space-y-3">
-            <div className="flex justify-between items-center text-sm">
-              <span className="text-slate-400 font-mono">Angemeldete Spieler:</span>
-              <strong className="text-cyan-300 font-mono text-lg">
-                {participantsCount} / {tournament?.max_players || 32}
+          {/* NAMENTLICHE SPIELERLISTE */}
+          <div className="bg-black/40 border border-white/[0.06] rounded-2xl p-5 space-y-4">
+            <div className="flex justify-between items-center text-sm font-mono border-b border-white/10 pb-3">
+              <span className="text-slate-400">Angemeldete Spieler:</span>
+              <strong className="text-cyan-300 text-base">
+                {participants.length} / {tournament?.max_players || 32}
               </strong>
             </div>
-            <p className="text-xs text-amber-300/80">
+
+            {participants.length === 0 ? (
+              <p className="text-xs text-slate-500 font-mono py-2">
+                Noch keine Spieler angemeldet. Sei der Erste!
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-60 overflow-y-auto pr-1">
+                {participants.map((p, idx) => (
+                  <div
+                    key={p.userId || idx}
+                    className="flex items-center justify-between bg-white/[0.03] border border-white/[0.06] px-3.5 py-2.5 rounded-xl text-xs font-mono"
+                  >
+                    <span className="text-white font-semibold flex items-center gap-2">
+                      <span className="text-amber-400">🎯</span> {p.username}
+                    </span>
+                    <span className="text-cyan-400/80 text-[11px] font-mono">{p.elo} ELO</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <p className="text-xs text-amber-300/80 pt-2 border-t border-white/[0.06]">
               ⚠️ Hinweis: Startet das Turnier mit weniger als {tournament?.min_players || 4} Teilnehmern nach Ablauf der Anmeldezeit, wird es automatisch abgesagt.
             </p>
           </div>
 
-          <button
-            disabled={isSubmitting}
-            onClick={handleToggleRegistration}
-            className={`w-full py-4 font-mono text-xs font-bold uppercase tracking-wider rounded-xl transition-all shadow-lg cursor-pointer disabled:opacity-50 ${
-              isJoined
-                ? "bg-red-500/20 text-red-300 border border-red-500/40 hover:bg-red-500/30"
-                : "bg-amber-500 text-black hover:bg-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.3)]"
-            }`}
-          >
-            {isSubmitting
-              ? "Wird verarbeitet..."
-              : isJoined
-              ? "Vom Turnier abmelden ✕"
-              : "Jetzt für Turnier anmelden 🚀"}
-          </button>
+          <div className="space-y-3 pt-2">
+            <button
+              disabled={isSubmitting}
+              onClick={handleToggleRegistration}
+              className={`w-full py-4 font-mono text-xs font-bold uppercase tracking-wider rounded-xl transition-all shadow-lg cursor-pointer disabled:opacity-50 ${
+                isJoined
+                  ? "bg-red-500/20 text-red-300 border border-red-500/40 hover:bg-red-500/30"
+                  : "bg-amber-500 text-black hover:bg-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.3)]"
+              }`}
+            >
+              {isSubmitting
+                ? "Wird verarbeitet..."
+                : isJoined
+                ? "Vom Turnier abmelden ✕"
+                : "Jetzt für Turnier anmelden 🚀"}
+            </button>
+
+            {/* LÖSCHEN-BUTTON FÜR TURNIER-ERSTELLER */}
+            {isOwner && (
+              <button
+                onClick={handleDeleteTournament}
+                className="w-full py-3 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 font-mono text-xs font-bold uppercase tracking-wider rounded-xl transition-all"
+              >
+                🗑 Turnier Als Ersteller Löschen
+              </button>
+            )}
+          </div>
         </div>
       </main>
 
