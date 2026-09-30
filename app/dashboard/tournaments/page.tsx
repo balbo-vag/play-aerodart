@@ -4,7 +4,6 @@ import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import BottomNav from "@/components/BottomNav";
 import Sidebar from "@/components/Sidebar";
 import UserProfileModal from "@/components/UserProfileModal";
 import CreateTournamentModal from "@/components/CreateTournamentModal";
@@ -240,7 +239,6 @@ export default function TournamentsPage() {
       />
 
       <UserProfileModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} userData={user} />
-      <BottomNav />
     </div>
   );
 }
