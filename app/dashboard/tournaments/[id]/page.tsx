@@ -35,23 +35,46 @@ export default function TournamentDetailPage() {
     if (tournErr) console.error("Fehler beim Laden des Turniers:", tournErr.message);
     if (tournData) setTournament(tournData);
 
-    // 2. Registrierte Spieler namentlich abfragen (Join über profiles)
+    // 2. Registrierte Teilnehmer laden
     const { data: partData, error: partErr } = await supabase
       .from("tournament_participants")
-      .select("user_id, profiles(username, elo)")
+      .select("user_id")
       .eq("tournament_id", tournamentId);
 
     if (partErr) {
       console.error("Fehler beim Laden der Teilnehmer:", partErr.message);
-    } else if (partData) {
-      const formattedParticipants = partData.map((p: any) => ({
-        userId: p.user_id,
-        username: p.profiles?.username || "Spieler",
-        elo: p.profiles?.elo || 1000,
-      }));
+      return;
+    }
+
+    if (partData && partData.length > 0) {
+      const userIds = partData.map((p) => p.user_id);
+
+      // Profile der Teilnehmer abrufen
+      const { data: profilesData, error: profErr } = await supabase
+        .from("profiles")
+        .select("id, username, elo")
+        .in("id", userIds);
+
+      if (profErr) {
+        console.error("Fehler beim Laden der Profile:", profErr.message);
+      }
+
+      const profileMap = new Map((profilesData || []).map((prof) => [prof.id, prof]));
+
+      const formattedParticipants = partData.map((p: any) => {
+        const prof = profileMap.get(p.user_id);
+        return {
+          userId: p.user_id,
+          username: prof?.username || "Spieler",
+          elo: prof?.elo || 1000,
+        };
+      });
 
       setParticipants(formattedParticipants);
       setIsJoined(formattedParticipants.some((p) => p.userId === userId));
+    } else {
+      setParticipants([]);
+      setIsJoined(false);
     }
   }, [tournamentId]);
 
@@ -138,7 +161,7 @@ export default function TournamentDetailPage() {
         alert("Abmeldung fehlgeschlagen: " + error.message);
       } else {
         setIsJoined(false);
-        setParticipants((prev) => prev.filter((p) => p.userId !== user.id));
+        await loadTournamentData(user.id);
       }
     } else {
       const { error } = await supabase
@@ -150,11 +173,7 @@ export default function TournamentDetailPage() {
         alert("Anmeldung fehlgeschlagen: " + error.message);
       } else {
         setIsJoined(true);
-        // Vorübergehendes lokales Update für schnelles UI-Feedback
-        setParticipants((prev) => [
-          ...prev,
-          { userId: user.id, username: user.user_metadata?.username || "Du", elo: 1000 },
-        ]);
+        await loadTournamentData(user.id);
       }
     }
 
@@ -165,10 +184,8 @@ export default function TournamentDetailPage() {
   const handleDeleteTournament = async () => {
     if (!confirm("Möchtest du dieses Turnier wirklich unwiderruflich löschen?")) return;
 
-    // 1. Zuerst Teilnehmer löschen
     await supabase.from("tournament_participants").delete().eq("tournament_id", tournamentId);
 
-    // 2. Turnier selbst löschen
     const { error } = await supabase.from("tournaments").delete().eq("id", tournamentId);
 
     if (error) {
@@ -197,7 +214,7 @@ export default function TournamentDetailPage() {
       <header className="px-8 py-5 flex items-center justify-between border-b border-white/[0.08] bg-[#030408]/60 sticky top-0 z-40 backdrop-blur-3xl shadow-[0_4px_30px_rgba(0,0,0,0.3)]">
         <button
           onClick={() => router.push("/dashboard/tournaments")}
-          className="text-xs font-mono text-cyan-400 hover:text-cyan-300 transition-colors flex items-center gap-2"
+          className="text-xs font-mono text-cyan-400 hover:text-cyan-300 transition-colors flex items-center gap-2 cursor-pointer"
         >
           ← Zurück zu den Turnieren
         </button>
@@ -289,7 +306,7 @@ export default function TournamentDetailPage() {
             {isOwner && (
               <button
                 onClick={handleDeleteTournament}
-                className="w-full py-3 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 font-mono text-xs font-bold uppercase tracking-wider rounded-xl transition-all"
+                className="w-full py-3 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 font-mono text-xs font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer"
               >
                 🗑 Turnier Als Ersteller Löschen
               </button>
@@ -310,4 +327,3 @@ export default function TournamentDetailPage() {
     </div>
   );
 }
-{/* PUSH */}
