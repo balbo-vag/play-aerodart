@@ -23,8 +23,7 @@ export default function DashboardPage() {
     const { data: tournData } = await supabase
       .from("tournaments")
       .select("*")
-      .eq("status", "registration_open")
-      .order("tournament_start", { ascending: true })
+      .order("created_at", { ascending: false })
       .limit(4);
 
     if (tournData) {
