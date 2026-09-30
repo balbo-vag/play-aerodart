@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -17,34 +17,33 @@ export default function TournamentsPage() {
   const [timeLeft, setTimeLeft] = useState<{ [key: string]: string }>({});
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [submittingId, setSubmittingId] = useState<string | null>(null);
 
   // Turniere und Anmeldungen laden
-  const loadTournamentsData = async (userId: string) => {
-    // Abfrage mit Spaltenname "start_time"
-    const { data: tournData, error } = await supabase
+  const loadTournamentsData = useCallback(async (userId: string) => {
+    const { data: tournData, error: tournErr } = await supabase
       .from("tournaments")
       .select("*")
       .eq("status", "registration_open")
       .order("start_time", { ascending: true });
 
-    if (error) {
-      console.error("Fehler beim Laden der Turniere:", error.message);
-    }
-
-    if (tournData) {
+    if (tournErr) {
+      console.error("Fehler beim Laden der Turniere:", tournErr.message);
+    } else if (tournData) {
       setTournaments(tournData);
     }
 
-    // Abfragen, an welchen Turnieren der User bereits teilnimmt
-    const { data: myParticipations } = await supabase
+    const { data: myParticipations, error: partErr } = await supabase
       .from("tournament_participants")
       .select("tournament_id")
       .eq("user_id", userId);
 
-    if (myParticipations) {
+    if (partErr) {
+      console.error("Fehler beim Laden der Teilnahmen:", partErr.message);
+    } else if (myParticipations) {
       setJoinedTournaments(myParticipations.map((p) => p.tournament_id));
     }
-  };
+  }, []);
 
   useEffect(() => {
     async function initSession() {
@@ -63,15 +62,19 @@ export default function TournamentsPage() {
     }
 
     initSession();
+  }, [router, loadTournamentsData]);
 
-    // Echtzeit-Aktualisierung bei Datenbank-Änderungen
+  // Realtime Subscription separat behandeln
+  useEffect(() => {
+    if (!user?.id) return;
+
     const subscription = supabase
       .channel("public:tournaments")
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "tournaments" },
         () => {
-          if (user?.id) loadTournamentsData(user.id);
+          loadTournamentsData(user.id);
         }
       )
       .subscribe();
@@ -79,9 +82,9 @@ export default function TournamentsPage() {
     return () => {
       supabase.removeChannel(subscription);
     };
-  }, [router, user?.id]);
+  }, [user?.id, loadTournamentsData]);
 
-  // Intervall für den Live-Countdown bis zum Turnierstart (unter Verwendung von start_time)
+  // Countdown Intervall
   useEffect(() => {
     const timer = setInterval(() => {
       const updatedTimeLeft: { [key: string]: string } = {};
@@ -106,28 +109,42 @@ export default function TournamentsPage() {
     return () => clearInterval(timer);
   }, [tournaments]);
 
-  // An-/Abmeldung verarbeiten
+  // An-/Abmeldung verarbeiten mit Fehlerprüfung & Button-Disable
   const toggleRegistration = async (e: React.MouseEvent, tournamentId: string) => {
     e.preventDefault();
-    if (!user) return;
+    e.stopPropagation(); // Verhindert die Navigation zum Link
+    if (!user || submittingId) return;
 
+    setSubmittingId(tournamentId);
     const isJoined = joinedTournaments.includes(tournamentId);
 
     if (isJoined) {
-      await supabase
+      const { error } = await supabase
         .from("tournament_participants")
         .delete()
         .eq("tournament_id", tournamentId)
         .eq("user_id", user.id);
 
-      setJoinedTournaments((prev) => prev.filter((id) => id !== tournamentId));
+      if (error) {
+        console.error("Fehler beim Abmelden:", error.message);
+        alert("Abmeldung fehlgeschlagen: " + error.message);
+      } else {
+        setJoinedTournaments((prev) => prev.filter((id) => id !== tournamentId));
+      }
     } else {
-      await supabase
+      const { error } = await supabase
         .from("tournament_participants")
         .insert({ tournament_id: tournamentId, user_id: user.id });
 
-      setJoinedTournaments((prev) => [...prev, tournamentId]);
+      if (error) {
+        console.error("Fehler beim Anmelden:", error.message);
+        alert("Anmeldung fehlgeschlagen: " + error.message);
+      } else {
+        setJoinedTournaments((prev) => [...prev, tournamentId]);
+      }
     }
+
+    setSubmittingId(null);
   };
 
   if (loading) {
@@ -149,14 +166,11 @@ export default function TournamentsPage() {
 
   return (
     <div className="min-h-screen bg-[#030408] text-slate-100 font-sans pb-36 lg:pl-64 relative overflow-hidden selection:bg-cyan-500 selection:text-black">
-      {/* Background Blobs */}
       <div className="absolute -top-32 left-1/4 w-[700px] h-[700px] bg-cyan-600/10 rounded-full blur-[180px] pointer-events-none animate-pulse duration-1000" />
       <div className="absolute top-1/4 right-[-10%] w-[600px] h-[600px] bg-indigo-600/10 rounded-full blur-[180px] pointer-events-none" />
 
-      {/* User-Objekt an Sidebar übergeben für Rollenprüfung */}
       <Sidebar user={user} onOpenProfile={() => setIsProfileOpen(true)} />
 
-      {/* Header */}
       <header className="px-8 py-5 flex items-center justify-between border-b border-white/[0.08] bg-[#030408]/60 sticky top-0 z-40 backdrop-blur-3xl shadow-[0_4px_30px_rgba(0,0,0,0.3)]">
         <div>
           <h1 className="text-xl font-black font-mono text-white tracking-tight">
@@ -168,7 +182,6 @@ export default function TournamentsPage() {
         </div>
       </header>
 
-      {/* Main Content */}
       <main className="max-w-6xl mx-auto px-6 py-10 space-y-6 relative z-10">
         <div>
           <h2 className="text-2xl font-black text-white tracking-tight font-mono">
@@ -189,6 +202,8 @@ export default function TournamentsPage() {
           ) : (
             tournaments.map((t) => {
               const isJoined = joinedTournaments.includes(t.id);
+              const isProcessing = submittingId === t.id;
+
               return (
                 <Link key={t.id} href={`/dashboard/tournaments/${t.id}`} prefetch={true} className="block">
                   <motion.div
@@ -220,14 +235,19 @@ export default function TournamentsPage() {
                         Min. {t.min_players || 4} Spieler
                       </span>
                       <button
+                        disabled={isProcessing}
                         onClick={(e) => toggleRegistration(e, t.id)}
-                        className={`px-5 py-2.5 rounded-xl font-mono text-xs font-bold transition-all ${
+                        className={`px-5 py-2.5 rounded-xl font-mono text-xs font-bold transition-all disabled:opacity-50 ${
                           isJoined
                             ? "bg-red-500/20 text-red-300 border border-red-500/40 hover:bg-red-500/30"
                             : "bg-amber-500 text-black hover:bg-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.3)]"
                         }`}
                       >
-                        {isJoined ? "Abmelden" : "Jetzt Anmelden"}
+                        {isProcessing
+                          ? "Wird verarbeitet..."
+                          : isJoined
+                          ? "Abmelden"
+                          : "Jetzt Anmelden"}
                       </button>
                     </div>
                   </motion.div>
@@ -250,5 +270,3 @@ export default function TournamentsPage() {
     </div>
   );
 }
-
-// PUSH

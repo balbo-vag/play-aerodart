@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
 import BottomNav from "@/components/BottomNav";
@@ -19,40 +19,42 @@ export default function TournamentDetailPage() {
   const [timeLeft, setTimeLeft] = useState<string>("--:--");
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Daten laden
-  const loadTournamentData = async (userId: string) => {
+  const loadTournamentData = useCallback(async (userId: string) => {
     if (!tournamentId) return;
 
     // 1. Turnier-Details holen
-    const { data: tournData } = await supabase
+    const { data: tournData, error: tournErr } = await supabase
       .from("tournaments")
       .select("*")
       .eq("id", tournamentId)
       .maybeSingle();
 
-    if (tournData) {
-      setTournament(tournData);
-    }
+    if (tournErr) console.error("Fehler beim Laden des Turniers:", tournErr.message);
+    if (tournData) setTournament(tournData);
 
-    // 2. Teilnehmeranzahl aus relationaler Tabelle abfragen
-    const { count } = await supabase
+    // 2. Teilnehmeranzahl abfragen
+    const { count, error: countErr } = await supabase
       .from("tournament_participants")
       .select("*", { count: "exact", head: true })
       .eq("tournament_id", tournamentId);
 
+    if (countErr) console.error("Fehler beim Zählen der Teilnehmer:", countErr.message);
     setParticipantsCount(count || 0);
 
-    // 3. Überprüfen, ob der aktuelle User angemeldet ist
-    const { data: userParticipation } = await supabase
+    // 3. Status des aktuellen Users prüfen
+    const { data: userParticipation, error: partErr } = await supabase
       .from("tournament_participants")
       .select("id")
       .eq("tournament_id", tournamentId)
       .eq("user_id", userId)
       .maybeSingle();
 
+    if (partErr) console.error("Fehler bei User-Teilnahmeabfrage:", partErr.message);
     setIsJoined(!!userParticipation);
-  };
+  }, [tournamentId]);
 
   useEffect(() => {
     async function initTournament() {
@@ -73,8 +75,12 @@ export default function TournamentDetailPage() {
     }
 
     initTournament();
+  }, [tournamentId, router, loadTournamentData]);
 
-    // Echtzeit-Updates für Anmeldungen auf dieser Seite
+  // Realtime Subscription
+  useEffect(() => {
+    if (!user?.id || !tournamentId) return;
+
     const channel = supabase
       .channel(`tournament-${tournamentId}`)
       .on(
@@ -86,7 +92,7 @@ export default function TournamentDetailPage() {
           filter: `tournament_id=eq.${tournamentId}`,
         },
         () => {
-          if (user?.id) loadTournamentData(user.id);
+          loadTournamentData(user.id);
         }
       )
       .subscribe();
@@ -94,9 +100,9 @@ export default function TournamentDetailPage() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [tournamentId, router, user?.id]);
+  }, [tournamentId, user?.id, loadTournamentData]);
 
-  // Live-Countdown berechnen (unter Verwendung von start_time)
+  // Live-Countdown
   useEffect(() => {
     const startTime = tournament?.start_time || tournament?.tournament_start;
     if (!startTime) return;
@@ -115,9 +121,11 @@ export default function TournamentDetailPage() {
     return () => clearInterval(timer);
   }, [tournament]);
 
-  // An-/Abmeldung ausführen
+  // An-/Abmeldung ausführen mit Fehlerbehandlung
   const handleToggleRegistration = async () => {
-    if (!user || !tournamentId) return;
+    if (!user || !tournamentId || isSubmitting) return;
+
+    setIsSubmitting(true);
 
     if (isJoined) {
       const { error } = await supabase
@@ -126,7 +134,10 @@ export default function TournamentDetailPage() {
         .eq("tournament_id", tournamentId)
         .eq("user_id", user.id);
 
-      if (!error) {
+      if (error) {
+        console.error("Fehler beim Abmelden:", error.message);
+        alert("Abmeldung fehlgeschlagen: " + error.message);
+      } else {
         setIsJoined(false);
         setParticipantsCount((prev) => Math.max(0, prev - 1));
       }
@@ -135,11 +146,16 @@ export default function TournamentDetailPage() {
         .from("tournament_participants")
         .insert({ tournament_id: tournamentId, user_id: user.id });
 
-      if (!error) {
+      if (error) {
+        console.error("Fehler beim Anmelden:", error.message);
+        alert("Anmeldung fehlgeschlagen: " + error.message);
+      } else {
         setIsJoined(true);
         setParticipantsCount((prev) => prev + 1);
       }
     }
+
+    setIsSubmitting(false);
   };
 
   if (loading) {
@@ -152,13 +168,10 @@ export default function TournamentDetailPage() {
 
   return (
     <div className="min-h-screen bg-[#030408] text-slate-100 font-sans pb-36 lg:pl-64 relative overflow-hidden selection:bg-cyan-500 selection:text-black">
-      {/* Background Glow */}
       <div className="absolute -top-32 left-1/4 w-[700px] h-[700px] bg-cyan-600/10 rounded-full blur-[180px] pointer-events-none animate-pulse duration-1000" />
 
-      {/* User-Objekt an Sidebar übergeben für Rollenprüfung */}
       <Sidebar user={user} onOpenProfile={() => setIsProfileOpen(true)} />
 
-      {/* Navigation Header */}
       <header className="px-8 py-5 flex items-center justify-between border-b border-white/[0.08] bg-[#030408]/60 sticky top-0 z-40 backdrop-blur-3xl shadow-[0_4px_30px_rgba(0,0,0,0.3)]">
         <button
           onClick={() => router.push("/dashboard/tournaments")}
@@ -171,7 +184,6 @@ export default function TournamentDetailPage() {
         </span>
       </header>
 
-      {/* Main Content */}
       <main className="max-w-3xl mx-auto px-6 py-10 space-y-6 relative z-10">
         <div className="bg-white/[0.04] border border-white/[0.08] rounded-3xl p-8 backdrop-blur-2xl shadow-2xl space-y-6">
           <div className="flex items-center justify-between flex-wrap gap-3">
@@ -205,14 +217,19 @@ export default function TournamentDetailPage() {
           </div>
 
           <button
+            disabled={isSubmitting}
             onClick={handleToggleRegistration}
-            className={`w-full py-4 font-mono text-xs font-bold uppercase tracking-wider rounded-xl transition-all shadow-lg cursor-pointer ${
+            className={`w-full py-4 font-mono text-xs font-bold uppercase tracking-wider rounded-xl transition-all shadow-lg cursor-pointer disabled:opacity-50 ${
               isJoined
                 ? "bg-red-500/20 text-red-300 border border-red-500/40 hover:bg-red-500/30"
                 : "bg-amber-500 text-black hover:bg-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.3)]"
             }`}
           >
-            {isJoined ? "Vom Turnier abmelden ✕" : "Jetzt für Turnier anmelden 🚀"}
+            {isSubmitting
+              ? "Wird verarbeitet..."
+              : isJoined
+              ? "Vom Turnier abmelden ✕"
+              : "Jetzt für Turnier anmelden 🚀"}
           </button>
         </div>
       </main>
@@ -229,4 +246,3 @@ export default function TournamentDetailPage() {
     </div>
   );
 }
-// PUSH
