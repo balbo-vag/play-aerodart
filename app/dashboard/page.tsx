@@ -4,7 +4,6 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import BottomNav from "@/components/BottomNav";
 import Sidebar from "@/components/Sidebar";
 import UserProfileModal from "@/components/UserProfileModal";
 import { supabase } from "@/lib/supabase";
@@ -145,12 +144,12 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#030408] text-slate-100 font-sans pb-36 lg:pl-64 relative overflow-hidden selection:bg-cyan-500 selection:text-black">
+    <div className="min-h-screen bg-[#030408] text-slate-100 font-sans pb-12 lg:pl-64 relative overflow-hidden selection:bg-cyan-500 selection:text-black">
       {/* 🌊 Ambient Background Blobs */}
       <div className="absolute -top-32 left-1/4 w-[700px] h-[700px] bg-cyan-600/10 rounded-full blur-[180px] pointer-events-none animate-pulse duration-1000" />
       <div className="absolute top-1/4 right-[-10%] w-[600px] h-[600px] bg-indigo-600/10 rounded-full blur-[180px] pointer-events-none" />
 
-      {/* Seitenleiste - JETZT MIT USER PROP */}
+      {/* Seitenleiste */}
       <Sidebar user={user} onOpenProfile={() => setIsProfileOpen(true)} />
 
       {/* 🌟 Liquid Glass Header */}
@@ -347,11 +346,6 @@ export default function DashboardPage() {
         onClose={() => setIsProfileOpen(false)}
         userData={user}
       />
-
-      {/* BottomNav für Mobile */}
-      <div className="lg:hidden">
-        <BottomNav />
-      </div>
     </div>
   );
 }
