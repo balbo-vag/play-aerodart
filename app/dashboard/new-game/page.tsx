@@ -25,6 +25,9 @@ export default function NewGamePage() {
   const [legMode, setLegMode] = useState<"First to" | "Best of">("First to");
   const [targetLegs, setTargetLegs] = useState<number>(3);
   const [isManualEnd, setIsManualEnd] = useState<boolean>(false);
+  
+  // AeroFLY State (Autoscoring)
+  const [isAeroFlyEnabled, setIsAeroFlyEnabled] = useState<boolean>(false);
 
   // Spieler & Bots Management States
   const [players, setPlayers] = useState<string[]>([]);
@@ -112,6 +115,7 @@ export default function NewGamePage() {
       legMode,
       targetLegs: isManualEnd ? null : targetLegs,
       isManualEnd,
+      isAeroFlyEnabled, // AeroFLY Status mitspeichern
       players,
       scores: initialScores,
       legWins: initialWins,
@@ -130,6 +134,7 @@ export default function NewGamePage() {
             user_id: currentUserId,
             players: players,
             status: "active",
+            is_aerofly_enabled: isAeroFlyEnabled,
             created_at: newMatch.createdAt,
           },
         ]);
@@ -323,6 +328,38 @@ export default function NewGamePage() {
                   </div>
                 </motion.div>
 
+                {/* 🚀 AeroFLY AUTOSCORING TEASER CARD */}
+                <div className="relative p-4 rounded-2xl border border-cyan-500/20 bg-gradient-to-r from-cyan-950/30 via-slate-900/40 to-indigo-950/30 overflow-hidden shadow-inner">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-300 text-lg shrink-0">
+                        📹
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h4 className="text-xs font-black text-white uppercase tracking-wider">Mit AeroFLY spielen</h4>
+                          <span className="text-[9px] font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 px-2 py-0.5 rounded-full uppercase">
+                            BETA / SOON
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+                          Automatisches Scoringsystem via 3-Kamera-Erkennung über die Desktop-App.
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Ausgegrauter / Deaktivierter Toggle Switch als Teaser */}
+                    <div 
+                      className="opacity-50 cursor-not-allowed group relative"
+                      title="AeroFLY Desktop App erforderlich"
+                    >
+                      <div className="w-12 h-6 bg-slate-800 border border-white/10 rounded-full p-0.5 transition-all">
+                        <div className="w-5 h-5 bg-slate-500 rounded-full shadow-md" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
                 <hr className="border-white/[0.08]" />
 
                 {/* SPIELER & BOTS SECTION */}
@@ -466,4 +503,3 @@ export default function NewGamePage() {
     </div>
   );
 }
-      {/* PUSH */}
