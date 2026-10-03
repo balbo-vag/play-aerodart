@@ -328,12 +328,18 @@ export default function NewGamePage() {
                   </div>
                 </motion.div>
 
-                {/* 🚀 AeroFLY AUTOSCORING TEASER CARD */}
+                {/* 🚀 AeroFLY AUTOSCORING TEASER CARD MIT LÄNGLICHEM LOGO */}
                 <div className="relative p-4 rounded-2xl border border-cyan-500/20 bg-gradient-to-r from-cyan-950/30 via-slate-900/40 to-indigo-950/30 overflow-hidden shadow-inner">
                   <div className="flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-300 text-lg shrink-0">
-                        📹
+                    <div className="flex items-center gap-3.5">
+                      {/* Längliches AeroFLY Logo */}
+                      <div className="relative w-32 h-8 shrink-0">
+                        <Image
+                          src="/AeroFLY.png"
+                          alt="AeroFLY Logo"
+                          fill
+                          className="object-contain object-left"
+                        />
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
@@ -350,7 +356,7 @@ export default function NewGamePage() {
 
                     {/* Ausgegrauter / Deaktivierter Toggle Switch als Teaser */}
                     <div 
-                      className="opacity-50 cursor-not-allowed group relative"
+                      className="opacity-50 cursor-not-allowed group relative shrink-0"
                       title="AeroFLY Desktop App erforderlich"
                     >
                       <div className="w-12 h-6 bg-slate-800 border border-white/10 rounded-full p-0.5 transition-all">
