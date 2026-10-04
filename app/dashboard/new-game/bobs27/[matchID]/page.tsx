@@ -3,10 +3,9 @@
 import React, { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Image from "next/image";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { supabase } from "@/lib/supabase";
 
-// Exakte Reihenfolge nach den Bob's 27 Regeln: D1 bis D20, danach Double Bull (25er Ring als Double = 50)
 const BOBS_TARGETS = [
   { id: 1, label: "Double 1", value: 2 },
   { id: 2, label: "Double 2", value: 4 },
@@ -41,28 +40,51 @@ export default function Bobs27MatchPage() {
   const [currentTargetIndex, setCurrentTargetIndex] = useState<number>(0);
   const [activePlayerIndex, setActivePlayerIndex] = useState<number>(0);
   const [winner, setWinner] = useState<string | null>(null);
-
-  // Historie/Tracking pro Spieler (z. B. Treffer-Statistiken pro Runde)
-  const [roundHistory, setRoundHistory] = useState<{ [player: string]: number[] }>({});
-  
-  // Status für beendete Spieler (falls Score <= 0 und hartes Ende konfiguriert)
   const [eliminatedPlayers, setEliminatedPlayers] = useState<{ [player: string]: boolean }>({});
 
   useEffect(() => {
     if (matchId) {
+      // 1. Versuche das Match aus der Historie zu laden
       const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
-      const match = history.find((m: any) => m.matchId === matchId);
-      if (match) {
-        setMatchData(match);
-        const initialScores: { [key: string]: number } = {};
-        match.players.forEach((p: string) => {
-          initialScores[p] = 27; // Jeder startet mit 27 Punkten
-        });
-        setScores(match.scores || initialScores);
+      let match = history.find((m: any) => m.matchId === matchId);
 
-        if (match.winner || match.status === "completed") {
-          setWinner(match.winner);
+      // 2. Falls nicht in Historie, schaue nach temporären Setup-Daten (falls von der Setup-Seite so übergeben)
+      if (!match) {
+        const pendingSetup = localStorage.getItem("aerodart_pending_match");
+        if (pendingSetup) {
+          try {
+            const parsed = JSON.parse(pendingSetup);
+            if (parsed.matchId === matchId || !parsed.matchId) {
+              match = { ...parsed, matchId: matchId };
+              history.push(match);
+              localStorage.setItem("aerodart_match_history", JSON.stringify(history));
+            }
+          } catch (e) {
+            console.error("Fehler beim Parsen des Setup-Matches", e);
+          }
         }
+      }
+
+      // 3. Fallback, falls absolut gar kein Eintrag gefunden wurde (z. B. Direktaufruf der URL)
+      if (!match) {
+        match = {
+          matchId: matchId,
+          players: ["Spieler 1"],
+          status: "active",
+        };
+        history.push(match);
+        localStorage.setItem("aerodart_match_history", JSON.stringify(history));
+      }
+
+      setMatchData(match);
+      const initialScores: { [key: string]: number } = {};
+      match.players.forEach((p: string) => {
+        initialScores[p] = 27; // Bob's 27 Startscore
+      });
+      setScores(match.scores || initialScores);
+
+      if (match.winner || match.status === "completed") {
+        setWinner(match.winner);
       }
     }
   }, [matchId]);
@@ -71,7 +93,6 @@ export default function Bobs27MatchPage() {
   const currentPlayer = matchData?.players[activePlayerIndex];
   const isBotActive = currentPlayer?.includes("Bot");
 
-  // Bot-Logik für Bob's 27 (simuliert realistische Treffer basierend auf dem Bot-AVG)
   useEffect(() => {
     if (matchData && !winner && isBotActive) {
       const timer = setTimeout(() => {
@@ -87,7 +108,6 @@ export default function Bobs27MatchPage() {
     const matchAvg = currentPlayer.match(/\d+/);
     if (matchAvg) avg = Number(matchAvg[0]);
 
-    // Wahrscheinlichkeit für Treffer anhand der Bot-Stärke & Schwierigkeit des Ziels (hohe Doppel sind schwerer)
     const difficultyFactor = 1 - currentTargetIndex * 0.015;
     const hitProbability = Math.max(0.05, (avg / 120) * difficultyFactor);
 
@@ -110,35 +130,29 @@ export default function Bobs27MatchPage() {
     if (hits > 0) {
       pointsChange = hits * currentTarget.value;
     } else {
-      // 0 Treffer: Doppelter Wert des Ziels wird subtrahiert
-      pointsChange = -currentTarget.value;
+      pointsChange = -currentTarget.value; // 0 Treffer: Doppelter Wert wird abgezogen
     }
 
     const newScore = currentScore + pointsChange;
     const updatedScores = { ...scores, [currentPlayer]: newScore };
     setScores(updatedScores);
 
-    // Prüfen ob Spieler eliminiert ist (Score <= 0 und kein Weiterspielen gewünscht)
     let newEliminated = { ...eliminatedPlayers };
     if (newScore <= 0) {
       newEliminated[currentPlayer] = true;
       setEliminatedPlayers(newEliminated);
     }
 
-    // Nächsten Spieler ermitteln
     let nextIndex = (activePlayerIndex + 1) % matchData.players.length;
 
-    // Überspringe bereits eliminierte Spieler, falls gewünscht
     let loops = 0;
     while (newEliminated[matchData.players[nextIndex]] && loops < matchData.players.length) {
       nextIndex = (nextIndex + 1) % matchData.players.length;
       loops++;
     }
 
-    // Wenn wir wieder beim ersten Spieler sind, ist die Runde für dieses Ziel vorbei -> Nächstes Ziel
     if (nextIndex === 0) {
       if (currentTargetIndex + 1 >= BOBS_TARGETS.length) {
-        // Spielende nach Bullseye erreicht!
         finalizeMatch(updatedScores);
         return;
       } else {
@@ -150,7 +164,6 @@ export default function Bobs27MatchPage() {
   };
 
   const finalizeMatch = (finalScores: { [key: string]: number }) => {
-    // Ermittle den Gewinner (höchster Score nach allen 21 Zielen)
     let bestPlayer = matchData.players[0];
     let maxScore = -99999;
 
@@ -177,7 +190,6 @@ export default function Bobs27MatchPage() {
     });
     localStorage.setItem("aerodart_match_history", JSON.stringify(updated));
 
-    // Supabase Aktualisierung falls User eingeloggt
     if (matchData.userId) {
       supabase
         .from("matches")
@@ -197,12 +209,6 @@ export default function Bobs27MatchPage() {
 
   return (
     <div className="h-screen w-screen bg-[#030408] text-slate-100 font-sans flex flex-col justify-between overflow-hidden relative selection:bg-cyan-500 selection:text-black">
-      
-      {/* Background Blobs */}
-      <div className="absolute -top-32 left-1/4 w-[500px] h-[500px] bg-cyan-600/10 rounded-full blur-[140px] pointer-events-none" />
-      <div className="absolute bottom-0 right-0 w-[500px] h-[500px] bg-indigo-600/10 rounded-full blur-[140px] pointer-events-none" />
-
-      {/* Header */}
       <header className="px-6 py-3 flex items-center justify-between border-b border-white/[0.08] bg-[#030408]/80 backdrop-blur-3xl shrink-0 z-20">
         <div className="flex items-center cursor-pointer" onClick={() => router.push("/dashboard")}>
           <div className="relative w-28 h-7">
@@ -221,7 +227,6 @@ export default function Bobs27MatchPage() {
         </button>
       </header>
 
-      {/* Gewinner-Modal / Screen */}
       {winner ? (
         <main className="flex-1 max-w-xl w-full mx-auto p-6 flex flex-col items-center justify-center space-y-6 text-center z-10">
           <div className="text-6xl animate-bounce">🏆</div>
@@ -244,12 +249,10 @@ export default function Bobs27MatchPage() {
         </main>
       ) : (
         <main className="flex-1 grid grid-cols-12 gap-6 p-6 max-w-6xl mx-auto w-full items-center z-10 overflow-hidden">
-          
-          {/* Linke Spalte: Spieler-Karten & Live Stand */}
           <div className="col-span-12 lg:col-span-6 flex flex-col gap-3 justify-center h-full">
             <h2 className="text-xs font-mono font-bold uppercase tracking-widest text-slate-400 mb-1">Spielerstand</h2>
             <div className={`grid gap-3 ${matchData.players.length > 2 ? 'grid-cols-2' : 'grid-cols-1'}`}>
-              {matchData.players.main || matchData.players.map((player: string, idx: number) => {
+              {matchData.players.map((player: string, idx: number) => {
                 const isActive = activePlayerIndex === idx;
                 const isEliminated = eliminatedPlayers[player];
                 return (
@@ -281,9 +284,7 @@ export default function Bobs27MatchPage() {
             </div>
           </div>
 
-          {/* Rechte Spalte: Eingabefeld für Treffer (0 bis 3 Darts) */}
           <div className="col-span-12 lg:col-span-6 bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-6 flex flex-col justify-between h-[420px] shadow-2xl relative">
-            
             {isBotActive && (
               <div className="absolute inset-0 bg-black/60 backdrop-blur-sm z-20 rounded-3xl flex flex-col items-center justify-center space-y-3">
                 <span className="text-5xl animate-bounce">🤖</span>
@@ -329,9 +330,7 @@ export default function Bobs27MatchPage() {
                 Am Zug: <strong className="text-slate-300">{currentPlayer}</strong>
               </p>
             </div>
-
           </div>
-
         </main>
       )}
     </div>
