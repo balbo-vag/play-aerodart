@@ -18,14 +18,19 @@ export default function NewGamePage() {
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [currentUsername, setCurrentUsername] = useState<string>("");
 
-  // X01 Konfigurations-States
+  // Modus-Konfigurations-States
   const [selectedMode, setSelectedMode] = useState<string | null>(null);
+  
+  // X01 Konfigurations-States
   const [startScore, setStartScore] = useState<number>(501);
   const [checkoutMode, setCheckoutMode] = useState<string>("Double Out");
   const [legMode, setLegMode] = useState<"First to" | "Best of">("First to");
   const [targetLegs, setTargetLegs] = useState<number>(3);
   const [isManualEnd, setIsManualEnd] = useState<boolean>(false);
   
+  // BOB'S 27 Konfigurations-States
+  const [bobStartDouble, setBobStartDouble] = useState<number>(1); // 1 = Doppel 1, etc. oder direkt nach Regeln starten
+
   // AeroFLY State (Autoscoring)
   const [isAeroFlyEnabled, setIsAeroFlyEnabled] = useState<boolean>(false);
 
@@ -67,7 +72,7 @@ export default function NewGamePage() {
 
   const gameModes = [
     { id: "x01", title: "X01 MATCH", tag: "Klassisch", desc: "Der Standard. Herunterzählen von Startpunkten bis auf Punkt Null mit Checkout.", active: true },
-    { id: "bob", title: "BOB'S 27", tag: "Training", desc: "Starte mit 27 Punkten. Treffe die geforderten Doppel um Punkte zu sammeln.", active: false },
+    { id: "bob", title: "BOB'S 27", tag: "Training", desc: "Starte mit 27 Punkten. Treffe die geforderten Doppel um Punkte zu sammeln.", active: true },
     { id: "cricket", title: "CRICKET", tag: "Taktik", desc: "Besetze die Felder 15 bis 20 und das Bullseye vor deinem Gegner.", active: false },
     { id: "atc", title: "AROUND THE CLOCK", tag: "Präzision", desc: "Treffe nacheinander alle Segmente von 1 bis 20 und schließe mit Bull ab.", active: false },
     { id: "halve", title: "HALVE IT / SHANGHAI", tag: "Party", desc: "Sammle Punkte auf vorgegebene Ziele. Bei Fehlschuss halbiert sich dein Score.", active: false },
@@ -103,19 +108,21 @@ export default function NewGamePage() {
     const initialWins: { [key: string]: number } = {};
 
     players.forEach((p) => {
-      initialScores[p] = startScore;
+      // Wenn Bob's 27, starten alle Spieler standardmäßig mit 27 Punkten
+      initialScores[p] = selectedMode === "bob" ? 27 : startScore;
       initialWins[p] = 0;
     });
 
     const newMatch = {
       matchId,
       userId: currentUserId,
-      startScore,
-      checkoutMode,
+      mode: selectedMode,
+      startScore: selectedMode === "bob" ? 27 : startScore,
+      checkoutMode: selectedMode === "x01" ? checkoutMode : null,
       legMode,
       targetLegs: isManualEnd ? null : targetLegs,
       isManualEnd,
-      isAeroFlyEnabled, // AeroFLY Status mitspeichern
+      isAeroFlyEnabled,
       players,
       scores: initialScores,
       legWins: initialWins,
@@ -143,7 +150,11 @@ export default function NewGamePage() {
       }
     }
 
-    router.push(`/dashboard/new-game/x01/${matchId}`);
+    if (selectedMode === "bob") {
+      router.push(`/dashboard/new-game/bob/${matchId}`);
+    } else {
+      router.push(`/dashboard/new-game/x01/${matchId}`);
+    }
   };
 
   return (
@@ -187,7 +198,7 @@ export default function NewGamePage() {
           <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">Klicke auf einen Modus, um ihn im nächsten Schritt anzupassen.</p>
         </div>
 
-        {/* X01 KONFIGURATOR MODAL MIT FLÜSSIGER MORPH-ANIMATION */}
+        {/* X01 KONFIGURATOR MODAL */}
         <AnimatePresence>
           {selectedMode === "x01" && (
             <motion.div 
@@ -254,119 +265,124 @@ export default function NewGamePage() {
                   </div>
                 </div>
 
-                {/* MODUS & ZIEL-LEGS */}
-                <div className={`space-y-2 transition-all duration-300 ${isManualEnd ? "opacity-30 pointer-events-none grayscale" : "opacity-100"}`}>
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-black text-cyan-400 uppercase tracking-widest">Modus</label>
-                    <span className="text-xs font-black text-cyan-400 uppercase tracking-widest">Ziel-Legs: {targetLegs}</span>
-                  </div>
-                  <div className="grid grid-cols-12 gap-3">
-                    <div className="col-span-6 grid grid-cols-2 gap-2">
-                      {(["First to", "Best of"] as const).map((m) => (
-                        <motion.button
-                          key={m}
-                          whileTap={{ scale: 0.95 }}
-                          onClick={() => setLegMode(m)}
-                          className={`py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
-                            legMode === m
-                              ? "bg-cyan-950/60 border-cyan-400 text-cyan-300"
-                              : "bg-black/40 border-white/10 text-slate-400"
-                          }`}
-                        >
-                          {m}
-                        </motion.button>
-                      ))}
-                    </div>
-                    <div className="col-span-6 grid grid-cols-4 gap-2">
-                      {[1, 3, 5, 7].map((leg) => (
-                        <motion.button
-                          key={leg}
-                          whileTap={{ scale: 0.95 }}
-                          onClick={() => setTargetLegs(leg)}
-                          className={`py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
-                            targetLegs === leg
-                              ? "bg-cyan-950/60 border-cyan-400 text-cyan-300"
-                              : "bg-black/40 border-white/10 text-slate-400"
-                          }`}
-                        >
-                          {leg}
-                        </motion.button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
+                {/* SPIELER & BOTS SECTION */}
+                <div className="space-y-4 pt-2">
+                  <label className="text-xs font-black text-cyan-400 uppercase tracking-widest block">
+                    Spieler & Bots hinzufügen
+                  </label>
 
-                {/* MANUELLES MATCH-ENDE */}
-                <motion.div
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => setIsManualEnd(!isManualEnd)}
-                  className={`p-4 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${
-                    isManualEnd
-                      ? "bg-cyan-500/10 border-cyan-500/40 shadow-[0_0_15px_rgba(34,211,238,0.1)]"
-                      : "bg-black/40 border-white/10 hover:border-white/20"
-                  }`}
-                >
-                  <div className="pr-4">
-                    <h4 className={`text-xs font-bold ${isManualEnd ? "text-cyan-300" : "text-white"}`}>
-                      Manuelles Match-Ende per Finish-Button
-                    </h4>
-                    <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
-                      Match läuft so lange weiter, bis nach dem letzten Leg manuell gedrückt wird.
-                    </p>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="Spielername eingeben..."
+                      value={playerNameInput}
+                      onChange={(e) => setPlayerNameInput(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && handleAddPlayer()}
+                      className="flex-1 bg-black/50 border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-cyan-400 font-medium"
+                    />
+                    <motion.button
+                      whileTap={{ scale: 0.95 }}
+                      onClick={handleAddPlayer}
+                      className="bg-white/10 hover:bg-white/20 text-white border border-white/10 px-5 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer"
+                    >
+                      Hinzufügen
+                    </motion.button>
                   </div>
 
-                  <div
-                    className={`w-5 h-5 shrink-0 rounded flex items-center justify-center transition-all ${
-                      isManualEnd ? "bg-cyan-500 text-black" : "bg-[#030408] border-2 border-slate-600"
-                    }`}
-                  >
-                    {isManualEnd && (
-                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                      </svg>
+                  <div className="bg-black/30 border border-white/10 rounded-2xl p-4 space-y-3">
+                    <div className="flex items-center justify-between text-xs font-bold">
+                      <span className="text-slate-300">Bot Stärke (AVG): <strong className="text-cyan-300">{botAvg}</strong></span>
+                      <span className="text-slate-500 text-[10px]">20 - 120</span>
+                    </div>
+
+                    <input
+                      type="range"
+                      min="20"
+                      max="120"
+                      step="5"
+                      value={botAvg}
+                      onChange={(e) => setBotAvg(Number(e.target.value))}
+                      className="w-full accent-cyan-400 cursor-pointer"
+                    />
+
+                    <motion.button
+                      whileTap={{ scale: 0.97 }}
+                      onClick={handleAddBot}
+                      className="w-full py-2.5 bg-cyan-950/60 hover:bg-cyan-900/60 border border-cyan-500/40 text-cyan-300 font-bold text-xs rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2"
+                    >
+                      🤖 Bot hinzufügen ({botAvg} AVG)
+                    </motion.button>
+                  </div>
+
+                  <div className="bg-black/40 border border-white/10 rounded-2xl p-4 min-h-[70px] flex flex-wrap gap-2 items-center">
+                    {players.length === 0 ? (
+                      <p className="text-xs text-slate-500 text-center w-full">Noch keine Spieler hinzugefügt.</p>
+                    ) : (
+                      players.map((player, idx) => (
+                        <motion.div
+                          initial={{ opacity: 0, scale: 0.8 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          exit={{ opacity: 0, scale: 0.8 }}
+                          key={idx}
+                          className="bg-cyan-500/10 border border-cyan-500/30 text-cyan-200 text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-2"
+                        >
+                          <span>{player.includes("Bot") ? `🤖 ${player}` : `👤 ${player}`}</span>
+                          <button
+                            onClick={() => handleRemovePlayer(idx)}
+                            className="text-slate-400 hover:text-rose-400 text-sm ml-1 transition-colors cursor-pointer"
+                          >
+                            ✕
+                          </button>
+                        </motion.div>
+                      ))
                     )}
                   </div>
-                </motion.div>
-
-                {/* 🚀 AeroFLY AUTOSCORING TEASER CARD MIT LÄNGLICHEM LOGO */}
-                <div className="relative p-4 rounded-2xl border border-cyan-500/20 bg-gradient-to-r from-cyan-950/30 via-slate-900/40 to-indigo-950/30 overflow-hidden shadow-inner">
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-3.5">
-                      {/* Längliches AeroFLY Logo */}
-                      <div className="relative w-32 h-8 shrink-0">
-                        <Image
-                          src="/AeroFLY.png"
-                          alt="AeroFLY Logo"
-                          fill
-                          className="object-contain object-left"
-                        />
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h4 className="text-xs font-black text-white uppercase tracking-wider">Mit AeroFLY spielen</h4>
-                          <span className="text-[9px] font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 px-2 py-0.5 rounded-full uppercase">
-                            BETA / SOON
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
-                          Automatisches Scoringsystem via 3-Kamera-Erkennung über die Desktop-App.
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Ausgegrauter / Deaktivierter Toggle Switch als Teaser */}
-                    <div 
-                      className="opacity-50 cursor-not-allowed group relative shrink-0"
-                      title="AeroFLY Desktop App erforderlich"
-                    >
-                      <div className="w-12 h-6 bg-slate-800 border border-white/10 rounded-full p-0.5 transition-all">
-                        <div className="w-5 h-5 bg-slate-500 rounded-full shadow-md" />
-                      </div>
-                    </div>
-                  </div>
                 </div>
 
-                <hr className="border-white/[0.08]" />
+                {/* MATCH STARTEN BUTTON */}
+                <motion.button
+                  whileHover={{ scale: 1.01 }}
+                  whileTap={{ scale: 0.97 }}
+                  onClick={handleStartMatch}
+                  className="w-full py-4 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black rounded-2xl uppercase tracking-wider transition-all text-xs shadow-lg hover:shadow-cyan-500/20 cursor-pointer mt-4"
+                >
+                  X01 Match Speichern & Starten 🎯
+                </motion.button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* BOB'S 27 KONFIGURATOR MODAL */}
+        <AnimatePresence>
+          {selectedMode === "bob" && (
+            <motion.div 
+              initial={{ opacity: 0, height: 0, scale: 0.98 }}
+              animate={{ opacity: 1, height: "auto", scale: 1 }}
+              exit={{ opacity: 0, height: 0, scale: 0.98 }}
+              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+              className="overflow-hidden"
+            >
+              <div className="bg-[#090d16]/90 backdrop-blur-2xl border border-cyan-500/30 rounded-3xl p-7 space-y-6 shadow-[0_0_40px_rgba(34,211,238,0.12)]">
+                <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
+                  <div>
+                    <h2 className="text-xl font-black text-white tracking-tight">Bob's 27 Konfigurator</h2>
+                    <p className="text-xs text-slate-400">Trainiere deine Doppel von Doppel 1 bis Doppel 20 inklusive Bullseye.</p>
+                  </div>
+                  <motion.button 
+                    whileTap={{ scale: 0.9 }}
+                    onClick={() => setSelectedMode(null)}
+                    className="text-xs text-slate-400 hover:text-white bg-white/5 px-3.5 py-1.5 rounded-xl border border-white/10 transition-all"
+                  >
+                    Schließen ✕
+                  </motion.button>
+                </div>
+
+                {/* INFO BOX */}
+                <div className="bg-cyan-500/10 border border-cyan-500/20 rounded-2xl p-4 text-xs text-slate-300 leading-relaxed">
+                  <strong className="text-cyan-300 block mb-1">Regeln:</strong>
+                  Du startest mit 27 Punkten. Reihum wirfst du 3 Darts auf die jeweiligen Doppel (D1 bis D20, zum Schluss Bull). Triffst du kein Doppel, wird der doppelte Wert des Ziels von deiner Punktzahl abgezogen.
+                </div>
 
                 {/* SPIELER & BOTS SECTION */}
                 <div className="space-y-4">
@@ -449,7 +465,7 @@ export default function NewGamePage() {
                   onClick={handleStartMatch}
                   className="w-full py-4 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black rounded-2xl uppercase tracking-wider transition-all text-xs shadow-lg hover:shadow-cyan-500/20 cursor-pointer mt-4"
                 >
-                  Match in Datenbank speichern & Starten 🎯
+                  Bob's 27 Training starten 🎯
                 </motion.button>
               </div>
             </motion.div>
@@ -467,6 +483,8 @@ export default function NewGamePage() {
                 if (mode.active) {
                   if (mode.id === "x01") {
                     setSelectedMode(selectedMode === "x01" ? null : "x01");
+                  } else if (mode.id === "bob") {
+                    setSelectedMode(selectedMode === "bob" ? null : "bob");
                   }
                 }
               }}
