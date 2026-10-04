@@ -4,7 +4,6 @@ import React, { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Image from "next/image";
 import { motion } from "framer-motion";
-import { supabase } from "@/lib/supabase";
 
 const BOBS_TARGETS = [
   { id: 1, label: "Double 1", value: 2 },
@@ -44,28 +43,10 @@ export default function Bobs27MatchPage() {
 
   useEffect(() => {
     if (matchId) {
-      // 1. Versuche das Match aus der Historie zu laden
       const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
       let match = history.find((m: any) => m.matchId === matchId);
 
-      // 2. Falls nicht in Historie, schaue nach temporären Setup-Daten (falls von der Setup-Seite so übergeben)
-      if (!match) {
-        const pendingSetup = localStorage.getItem("aerodart_pending_match");
-        if (pendingSetup) {
-          try {
-            const parsed = JSON.parse(pendingSetup);
-            if (parsed.matchId === matchId || !parsed.matchId) {
-              match = { ...parsed, matchId: matchId };
-              history.push(match);
-              localStorage.setItem("aerodart_match_history", JSON.stringify(history));
-            }
-          } catch (e) {
-            console.error("Fehler beim Parsen des Setup-Matches", e);
-          }
-        }
-      }
-
-      // 3. Fallback, falls absolut gar kein Eintrag gefunden wurde (z. B. Direktaufruf der URL)
+      // Falls das Match noch nicht existiert, direkt anlegen
       if (!match) {
         match = {
           matchId: matchId,
@@ -189,14 +170,6 @@ export default function Bobs27MatchPage() {
       return m;
     });
     localStorage.setItem("aerodart_match_history", JSON.stringify(updated));
-
-    if (matchData.userId) {
-      supabase
-        .from("matches")
-        .update({ status: "completed", winner: bestPlayer })
-        .eq("match_id", matchId)
-        .then();
-    }
   };
 
   if (!matchData) {
