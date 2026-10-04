@@ -34,15 +34,16 @@ export default function Bobs27MatchPage() {
   const params = useParams();
   const matchId = params?.matchId as string;
 
+  // 1. Match-Daten direkt aus dem localStorage laden (inkl. der im Konfigurator gewählten Spieler)
   const [matchData, setMatchData] = useState(() => {
-    if (typeof window === "undefined") return { players: ["Spieler 1"], matchId: matchId || "default" };
+    if (typeof window === "undefined") return { players: ["Tim"], matchId: matchId || "default" };
     const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
     let match = history.find((m: any) => m.matchId === matchId);
     
     if (!match) {
       match = {
         matchId: matchId || "default",
-        players: ["Spieler 1"],
+        players: ["Tim"],
         status: "active",
         gameType: "bobs27",
         rated: false,
@@ -50,21 +51,22 @@ export default function Bobs27MatchPage() {
       history.push(match);
       localStorage.setItem("aerodart_match_history", JSON.stringify(history));
     } else {
-      // Sicherstellen, dass die Metadaten für Bob's 27 stimmen
       match.gameType = "bobs27";
       match.rated = false;
     }
     return match;
   });
 
-  const players = matchData?.players && matchData.players.length > 0 ? matchData.players : ["Spieler 1"];
+  // 2. Spieler-Array absichern: Nimmt exakt die Spieler, die übergeben wurden
+  const players = matchData?.players && matchData.players.length > 0 ? matchData.players : ["Tim"];
 
   const [scores, setScores] = useState<{ [key: string]: number }>(() => {
+    if (matchData?.scores) return matchData.scores;
     const initial: { [key: string]: number } = {};
     players.forEach((p: string) => {
       initial[p] = 27; // Bob's 27 Startscore
     });
-    return matchData?.scores || initial;
+    return initial;
   });
 
   const [currentTargetIndex, setCurrentTargetIndex] = useState<number>(0);
@@ -217,6 +219,7 @@ export default function Bobs27MatchPage() {
         </main>
       ) : (
         <main className="flex-1 grid grid-cols-12 gap-6 p-6 max-w-6xl mx-auto w-full items-center z-10 overflow-hidden">
+          {/* Spielerübersicht links: Zeigt alle Spieler (Tim, Bot 60 etc.) */}
           <div className="col-span-12 lg:col-span-6 flex flex-col gap-3 justify-center h-full">
             <h2 className="text-xs font-mono font-bold uppercase tracking-widest text-slate-400 mb-1">Spielerstand</h2>
             <div className={`grid gap-3 ${players.length > 2 ? 'grid-cols-2' : 'grid-cols-1'}`}>
@@ -252,6 +255,7 @@ export default function Bobs27MatchPage() {
             </div>
           </div>
 
+          {/* Eingabefeld rechts */}
           <div className="col-span-12 lg:col-span-6 bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-6 flex flex-col justify-between h-[420px] shadow-2xl relative">
             {isBotActive && (
               <div className="absolute inset-0 bg-black/60 backdrop-blur-sm z-20 rounded-3xl flex flex-col items-center justify-center space-y-3">
