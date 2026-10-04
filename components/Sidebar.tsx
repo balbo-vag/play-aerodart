@@ -107,12 +107,15 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
     }
   };
 
+  // Base Menu Items
   const menuItems = [
     { label: "Dashboard", path: "/dashboard", icon: "🏠" },
     { label: "Neues Spiel", path: "/dashboard/new-game", icon: "🎯" },
     { label: "Matches", path: "/dashboard/matches", icon: "📜" },
     { label: "Freunde", path: "/dashboard/friends", icon: "👥" },
     { label: "Turniere", path: "/dashboard/tournaments", icon: "🏆" },
+    // 🎯 "Boards" wird nur eingefügt, wenn die UID des Users in MANAGER_UIDS hinterlegt ist
+    ...(isManager ? [{ label: "Boards", path: "/dashboard/boards", icon: "📺" }] : []),
     { label: "Statistiken", path: "/dashboard/stats", icon: "📊" },
     { label: "Einstellungen", path: "/dashboard/settings", icon: "⚙️" },
   ];
