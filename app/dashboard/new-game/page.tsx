@@ -151,7 +151,7 @@ export default function NewGamePage() {
     }
 
     if (selectedMode === "bob") {
-      router.push(`/dashboard/new-game/bob/${matchId}`);
+      router.push(`/dashboard/new-game/bobs27/${matchId}`);
     } else {
       router.push(`/dashboard/new-game/x01/${matchId}`);
     }
