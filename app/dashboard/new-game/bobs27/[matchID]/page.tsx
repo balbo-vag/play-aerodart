@@ -34,57 +34,52 @@ export default function Bobs27MatchPage() {
   const params = useParams();
   const matchId = params?.matchId as string;
 
-  const [matchData, setMatchData] = useState<any>(null);
-  const [scores, setScores] = useState<{ [key: string]: number }>({});
+  // Direktes Initialisieren, damit niemals ein endloser Ladebildschirm erscheint
+  const [matchData, setMatchData] = useState(() => {
+    if (typeof window === "undefined") return { players: ["Spieler 1"], matchId: matchId || "default" };
+    const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
+    let match = history.find((m: any) => m.matchId === matchId);
+    if (!match) {
+      match = {
+        matchId: matchId || "default",
+        players: ["Spieler 1"],
+        status: "active",
+      };
+      history.push(match);
+      localStorage.setItem("aerodart_match_history", JSON.stringify(history));
+    }
+    return match;
+  });
+
+  const [scores, setScores] = useState<{ [key: string]: number }>(() => {
+    const initial: { [key: string]: number } = {};
+    const players = matchData?.players || ["Spieler 1"];
+    players.forEach((p: string) => {
+      initial[p] = 27; // Bob's 27 Startscore
+    });
+    return matchData?.scores || initial;
+  });
+
   const [currentTargetIndex, setCurrentTargetIndex] = useState<number>(0);
   const [activePlayerIndex, setActivePlayerIndex] = useState<number>(0);
-  const [winner, setWinner] = useState<string | null>(null);
+  const [winner, setWinner] = useState<string | null>(matchData?.winner || null);
   const [eliminatedPlayers, setEliminatedPlayers] = useState<{ [player: string]: boolean }>({});
 
-  useEffect(() => {
-    if (matchId) {
-      const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
-      let match = history.find((m: any) => m.matchId === matchId);
-
-      // Falls das Match noch nicht existiert, direkt anlegen
-      if (!match) {
-        match = {
-          matchId: matchId,
-          players: ["Spieler 1"],
-          status: "active",
-        };
-        history.push(match);
-        localStorage.setItem("aerodart_match_history", JSON.stringify(history));
-      }
-
-      setMatchData(match);
-      const initialScores: { [key: string]: number } = {};
-      match.players.forEach((p: string) => {
-        initialScores[p] = 27; // Bob's 27 Startscore
-      });
-      setScores(match.scores || initialScores);
-
-      if (match.winner || match.status === "completed") {
-        setWinner(match.winner);
-      }
-    }
-  }, [matchId]);
-
   const currentTarget = BOBS_TARGETS[currentTargetIndex];
-  const currentPlayer = matchData?.players[activePlayerIndex];
+  const players = matchData?.players || ["Spieler 1"];
+  const currentPlayer = players[activePlayerIndex];
   const isBotActive = currentPlayer?.includes("Bot");
 
   useEffect(() => {
-    if (matchData && !winner && isBotActive) {
+    if (!winner && isBotActive) {
       const timer = setTimeout(() => {
         simulateBotThrow();
       }, 1400);
       return () => clearTimeout(timer);
     }
-  }, [matchData, activePlayerIndex, winner, currentTargetIndex]);
+  }, [activePlayerIndex, winner, currentTargetIndex]);
 
   const simulateBotThrow = () => {
-    if (!matchData) return;
     let avg = 60;
     const matchAvg = currentPlayer.match(/\d+/);
     if (matchAvg) avg = Number(matchAvg[0]);
@@ -103,7 +98,7 @@ export default function Bobs27MatchPage() {
   };
 
   const processThrow = (hits: number) => {
-    if (winner || !matchData) return;
+    if (winner) return;
 
     const currentScore = scores[currentPlayer] ?? 27;
     let pointsChange = 0;
@@ -124,11 +119,11 @@ export default function Bobs27MatchPage() {
       setEliminatedPlayers(newEliminated);
     }
 
-    let nextIndex = (activePlayerIndex + 1) % matchData.players.length;
+    let nextIndex = (activePlayerIndex + 1) % players.length;
 
     let loops = 0;
-    while (newEliminated[matchData.players[nextIndex]] && loops < matchData.players.length) {
-      nextIndex = (nextIndex + 1) % matchData.players.length;
+    while (newEliminated[players[nextIndex]] && loops < players.length) {
+      nextIndex = (nextIndex + 1) % players.length;
       loops++;
     }
 
@@ -145,10 +140,10 @@ export default function Bobs27MatchPage() {
   };
 
   const finalizeMatch = (finalScores: { [key: string]: number }) => {
-    let bestPlayer = matchData.players[0];
+    let bestPlayer = players[0];
     let maxScore = -99999;
 
-    matchData.players.forEach((p: string) => {
+    players.forEach((p: string) => {
       if ((finalScores[p] || 0) > maxScore) {
         maxScore = finalScores[p];
         bestPlayer = p;
@@ -171,14 +166,6 @@ export default function Bobs27MatchPage() {
     });
     localStorage.setItem("aerodart_match_history", JSON.stringify(updated));
   };
-
-  if (!matchData) {
-    return (
-      <div className="h-screen bg-[#030408] text-slate-100 flex items-center justify-center font-mono">
-        <span className="w-4 h-4 rounded-full bg-cyan-400 animate-ping mr-3" /> Lade Bob's 27 Training...
-      </div>
-    );
-  }
 
   return (
     <div className="h-screen w-screen bg-[#030408] text-slate-100 font-sans flex flex-col justify-between overflow-hidden relative selection:bg-cyan-500 selection:text-black">
@@ -208,7 +195,7 @@ export default function Bobs27MatchPage() {
 
           <div className="w-full bg-white/[0.03] border border-white/10 rounded-3xl p-5 space-y-3 backdrop-blur-xl">
             <h3 className="text-xs font-mono uppercase tracking-widest text-slate-400 border-b border-white/10 pb-2">Endergebnisse</h3>
-            {matchData.players.map((p: string) => (
+            {players.map((p: string) => (
               <div key={p} className="flex justify-between items-center text-sm font-mono">
                 <span className="text-slate-200">{p}</span>
                 <span className="text-cyan-400 font-bold">{scores[p] ?? 27} Punkte</span>
@@ -224,8 +211,8 @@ export default function Bobs27MatchPage() {
         <main className="flex-1 grid grid-cols-12 gap-6 p-6 max-w-6xl mx-auto w-full items-center z-10 overflow-hidden">
           <div className="col-span-12 lg:col-span-6 flex flex-col gap-3 justify-center h-full">
             <h2 className="text-xs font-mono font-bold uppercase tracking-widest text-slate-400 mb-1">Spielerstand</h2>
-            <div className={`grid gap-3 ${matchData.players.length > 2 ? 'grid-cols-2' : 'grid-cols-1'}`}>
-              {matchData.players.map((player: string, idx: number) => {
+            <div className={`grid gap-3 ${players.length > 2 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+              {players.map((player: string, idx: number) => {
                 const isActive = activePlayerIndex === idx;
                 const isEliminated = eliminatedPlayers[player];
                 return (
