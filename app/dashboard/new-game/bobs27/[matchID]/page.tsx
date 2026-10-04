@@ -34,26 +34,33 @@ export default function Bobs27MatchPage() {
   const params = useParams();
   const matchId = params?.matchId as string;
 
-  // Direktes Initialisieren, damit niemals ein endloser Ladebildschirm erscheint
   const [matchData, setMatchData] = useState(() => {
     if (typeof window === "undefined") return { players: ["Spieler 1"], matchId: matchId || "default" };
     const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
     let match = history.find((m: any) => m.matchId === matchId);
+    
     if (!match) {
       match = {
         matchId: matchId || "default",
         players: ["Spieler 1"],
         status: "active",
+        gameType: "bobs27",
+        rated: false,
       };
       history.push(match);
       localStorage.setItem("aerodart_match_history", JSON.stringify(history));
+    } else {
+      // Sicherstellen, dass die Metadaten für Bob's 27 stimmen
+      match.gameType = "bobs27";
+      match.rated = false;
     }
     return match;
   });
 
+  const players = matchData?.players && matchData.players.length > 0 ? matchData.players : ["Spieler 1"];
+
   const [scores, setScores] = useState<{ [key: string]: number }>(() => {
     const initial: { [key: string]: number } = {};
-    const players = matchData?.players || ["Spieler 1"];
     players.forEach((p: string) => {
       initial[p] = 27; // Bob's 27 Startscore
     });
@@ -66,8 +73,7 @@ export default function Bobs27MatchPage() {
   const [eliminatedPlayers, setEliminatedPlayers] = useState<{ [player: string]: boolean }>({});
 
   const currentTarget = BOBS_TARGETS[currentTargetIndex];
-  const players = matchData?.players || ["Spieler 1"];
-  const currentPlayer = players[activePlayerIndex];
+  const currentPlayer = players[activePlayerIndex] || players[0];
   const isBotActive = currentPlayer?.includes("Bot");
 
   useEffect(() => {
@@ -160,6 +166,8 @@ export default function Bobs27MatchPage() {
           status: "completed",
           winner: bestPlayer,
           scores: finalScores,
+          gameType: "bobs27",
+          rated: false,
         };
       }
       return m;
