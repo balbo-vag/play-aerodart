@@ -4,10 +4,8 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 
-// 🎯 Berechtigte UIDs für Manager-Zugriff
-const MANAGER_UIDS = [
-  "8d61f8c0-5a0c-4558-bc89-4ce0af66aecd",
-];
+// 🎯 UIDs der berechtigten Manager
+const MANAGER_UIDS = ["8d61f8c0-5a0c-4558-bc89-4ce0af66aecd"];
 
 interface Board {
   id: string;
@@ -27,8 +25,9 @@ export default function BoardsPage() {
     async function checkAuthAndFetchBoards() {
       setLoading(true);
 
-      // 1. Session & Aktuellen User abrufen
-      const { data: { session } } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
       const currentUser = session?.user;
 
       if (!currentUser) {
@@ -37,7 +36,6 @@ export default function BoardsPage() {
         return;
       }
 
-      // 2. Prüfen, ob die UID in MANAGER_UIDS enthalten ist
       const hasAccess = MANAGER_UIDS.includes(currentUser.id);
       setIsAuthorized(hasAccess);
 
@@ -46,7 +44,6 @@ export default function BoardsPage() {
         return;
       }
 
-      // 3. Boards aus der Supabase-Datenbank abrufen
       const { data, error } = await supabase
         .from("boards")
         .select("*")
@@ -64,7 +61,6 @@ export default function BoardsPage() {
     checkAuthAndFetchBoards();
   }, []);
 
-  // Lade-Zustand
   if (loading) {
     return (
       <div className="min-h-screen bg-[#030408] text-white flex items-center justify-center">
@@ -76,7 +72,6 @@ export default function BoardsPage() {
     );
   }
 
-  // Nicht autorisiert (Zugriff verweigert)
   if (!isAuthorized) {
     return (
       <div className="min-h-screen bg-[#030408] text-white flex flex-col items-center justify-center p-6 text-center">
@@ -85,11 +80,11 @@ export default function BoardsPage() {
         </div>
         <h1 className="text-2xl font-black text-rose-400 mb-2">Zugriff verweigert</h1>
         <p className="text-slate-400 text-sm max-w-md mb-6">
-          Du besitzt leider keine Berechtigung, um auf die Board-Verwaltung zuzugreifen.
+          Du besitzt keine Berechtigung, um auf die Board-Verwaltung zuzugreifen.
         </p>
         <button
           onClick={() => router.push("/dashboard")}
-          className="px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white font-semibold text-xs transition-all"
+          className="px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white font-semibold text-xs transition-all cursor-pointer"
         >
           Zurück zum Dashboard
         </button>
@@ -97,10 +92,8 @@ export default function BoardsPage() {
     );
   }
 
-  // Hauptseite für autorisierte Manager
   return (
     <div className="min-h-screen bg-[#030408] text-white p-6 lg:p-10">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8 pb-6 border-b border-white/[0.08]">
         <div>
           <div className="flex items-center gap-3 mb-1">
@@ -118,19 +111,18 @@ export default function BoardsPage() {
 
         <button
           onClick={() => router.push("/dashboard")}
-          className="self-start sm:self-auto px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white font-medium text-xs transition-all"
+          className="self-start sm:self-auto px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white font-medium text-xs transition-all cursor-pointer"
         >
           ← Dashboard
         </button>
       </div>
 
-      {/* Grid mit Boards */}
       {boards.length === 0 ? (
         <div className="bg-white/[0.02] border border-white/[0.08] rounded-3xl p-12 text-center max-w-lg mx-auto mt-12">
           <div className="text-4xl mb-3">📺</div>
           <h3 className="text-lg font-bold text-white mb-1">Keine Boards gefunden</h3>
           <p className="text-slate-400 text-xs">
-            Es wurden noch keine Boards in der Supabase-Datenbank registriert.
+            Es wurden noch keine Boards in der Datenbank registriert.
           </p>
         </div>
       ) : (
@@ -156,7 +148,6 @@ export default function BoardsPage() {
                     </div>
                   </div>
 
-                  {/* Status Badge */}
                   <span
                     className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 ${
                       board.is_active
@@ -174,7 +165,6 @@ export default function BoardsPage() {
                 </div>
               </div>
 
-              {/* Action Button */}
               <div className="pt-5 mt-4 border-t border-white/[0.08] flex items-center justify-between">
                 <span className="text-xs text-slate-400 font-medium">Lokale Steuerung</span>
 
