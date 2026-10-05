@@ -24,12 +24,12 @@ export default function NewGamePage() {
   // X01 Konfigurations-States
   const [startScore, setStartScore] = useState<number>(501);
   const [checkoutMode, setCheckoutMode] = useState<string>("Double Out");
-  const [legMode, setLegMode] = useState<"First to" | "Best of">("First to");
+  const [legMode, setLegMode] = useState<"First to" | "Individuelle Legs">("First to");
   const [targetLegs, setTargetLegs] = useState<number>(3);
   const [isManualEnd, setIsManualEnd] = useState<boolean>(false);
   
   // BOB'S 27 Konfigurations-States
-  const [bobStartDouble, setBobStartDouble] = useState<number>(1); // 1 = Doppel 1, etc. oder direkt nach Regeln starten
+  const [bobStartDouble, setBobStartDouble] = useState<number>(1);
 
   // AeroFLY State (Autoscoring)
   const [isAeroFlyEnabled, setIsAeroFlyEnabled] = useState<boolean>(false);
@@ -108,7 +108,6 @@ export default function NewGamePage() {
     const initialWins: { [key: string]: number } = {};
 
     players.forEach((p) => {
-      // Wenn Bob's 27, starten alle Spieler standardmäßig mit 27 Punkten
       initialScores[p] = selectedMode === "bob" ? 27 : startScore;
       initialWins[p] = 0;
     });
@@ -120,8 +119,8 @@ export default function NewGamePage() {
       startScore: selectedMode === "bob" ? 27 : startScore,
       checkoutMode: selectedMode === "x01" ? checkoutMode : null,
       legMode,
-      targetLegs: isManualEnd ? null : targetLegs,
-      isManualEnd,
+      targetLegs: legMode === "Individuelle Legs" ? null : targetLegs,
+      isManualEnd: legMode === "Individuelle Legs",
       isAeroFlyEnabled,
       players,
       scores: initialScores,
@@ -263,6 +262,60 @@ export default function NewGamePage() {
                       </motion.button>
                     ))}
                   </div>
+                </div>
+
+                {/* NEU: LEGS KONFIGURATION */}
+                <div className="space-y-2">
+                  <label className="text-xs font-black text-cyan-400 uppercase tracking-widest block">Leg Modus & Anzahl</label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <motion.button
+                      whileTap={{ scale: 0.95 }}
+                      onClick={() => setLegMode("First to")}
+                      className={`py-3 px-4 rounded-2xl border text-xs font-extrabold transition-all cursor-pointer flex items-center justify-between ${
+                        legMode === "First to"
+                          ? "bg-cyan-500 border-cyan-400 text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.3)]"
+                          : "bg-black/40 border-white/10 text-slate-300 hover:border-white/20"
+                      }`}
+                    >
+                      <span>First to...</span>
+                      <span className="text-[10px] opacity-80">Fester Modus</span>
+                    </motion.button>
+
+                    <motion.button
+                      whileTap={{ scale: 0.95 }}
+                      onClick={() => setLegMode("Individuelle Legs")}
+                      className={`py-3 px-4 rounded-2xl border text-xs font-extrabold transition-all cursor-pointer flex items-center justify-between ${
+                        legMode === "Individuelle Legs"
+                          ? "bg-cyan-500 border-cyan-400 text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.3)]"
+                          : "bg-black/40 border-white/10 text-slate-300 hover:border-white/20"
+                      }`}
+                    >
+                      <span>Individuelle Legs</span>
+                      <span className="text-[10px] opacity-80">Popup nach jedem Leg</span>
+                    </motion.button>
+                  </div>
+
+                  {/* Wenn "First to" gewählt ist, zeige Auswahl für die Anzahl */}
+                  {legMode === "First to" && (
+                    <div className="pt-2 flex gap-2 items-center">
+                      <span className="text-xs text-slate-400 font-medium">Benötigte Legs zum Sieg:</span>
+                      <div className="flex gap-2">
+                        {[1, 2, 3, 5, 7].map((num) => (
+                          <button
+                            key={num}
+                            onClick={() => setTargetLegs(num)}
+                            className={`w-9 h-9 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                              targetLegs === num
+                                ? "bg-cyan-400/20 border-cyan-400 text-cyan-300"
+                                : "bg-black/30 border-white/10 text-slate-400 hover:text-white"
+                            }`}
+                          >
+                            {num}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* SPIELER & BOTS SECTION */}
