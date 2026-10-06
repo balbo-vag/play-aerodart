@@ -203,6 +203,17 @@ export default function X01MatchPage() {
     localStorage.setItem("aerodart_match_history", JSON.stringify(updated));
   };
 
+  // Hilfsfunktion zur Ermittlung der benötigten Leg-Anzahl (berücksichtigt auch "Best of X")
+  const getTargetLegs = () => {
+    if (!matchData || !matchData.legs) return 1;
+    if (typeof matchData.legs === "string" && matchData.legs.toLowerCase().includes("best of")) {
+      const num = parseInt(matchData.legs.replace(/\D/g, ""), 10);
+      return isNaN(num) ? 1 : Math.ceil(num / 2);
+    }
+    const parsed = Number(matchData.legs);
+    return isNaN(parsed) ? 1 : parsed;
+  };
+
   const commitTurn = (scoredValue: number, dartsCount: number, finalTurnDartsArr: number[]) => {
     const currentPlayer = matchData.players[activePlayerIndex];
     const startScore = turnStartScores[currentPlayer] ?? scores[currentPlayer] ?? matchData.startScore;
@@ -255,7 +266,7 @@ export default function X01MatchPage() {
       const newWins = { ...legWins, [currentPlayer]: currentWins };
       setLegWins(newWins);
 
-      const targetLegs = Number(matchData.legs) || 1;
+      const targetLegs = getTargetLegs();
       setLegWinner(currentPlayer);
 
       if (currentWins >= targetLegs) {
@@ -296,7 +307,6 @@ export default function X01MatchPage() {
         }
       }
 
-      // Sofort prüfen, ob das Leg direkt mit diesem Dart gecheckt wurde
       if (tempScore === 0) {
         const dartsThrownNow = currentDartIndex + 1;
         setScores({ ...scores, [currentPlayer]: 0 });
@@ -371,7 +381,7 @@ export default function X01MatchPage() {
       const currentWins = (legWins[botName] || 0) + 1;
       const newWins = { ...legWins, [botName]: currentWins };
       setLegWins(newWins);
-      const targetLegs = Number(matchData.legs) || 1;
+      const targetLegs = getTargetLegs();
 
       setLegWinner(botName);
       if (currentWins >= targetLegs) {
@@ -416,7 +426,7 @@ export default function X01MatchPage() {
 
         <div className="flex items-center gap-3">
           <div className="bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-mono font-bold px-4 py-1.5 rounded-full uppercase">
-            X01 ({matchData.startScore}) • {matchData.checkoutMode} • Ziel: {matchData.legs} Legs
+            X01 ({matchData.startScore}) • {matchData.checkoutMode} • Ziel: {matchData.legs}
           </div>
           <button
             onClick={() => setScoreUpdateMode(scoreUpdateMode === "immediate" ? "end" : "immediate")}
