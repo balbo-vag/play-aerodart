@@ -59,7 +59,6 @@ export default function X01MatchPage() {
   const [turnStartScores, setTurnStartScores] = useState<{ [key: string]: number }>({});
   const [activePlayerIndex, setActivePlayerIndex] = useState<number>(0);
   
-  // Status States
   const [isLegFinished, setIsLegFinished] = useState<boolean>(false);
   const [legWinner, setLegWinner] = useState<string | null>(null);
   const [isMatchFinished, setIsMatchFinished] = useState<boolean>(false);
@@ -68,7 +67,6 @@ export default function X01MatchPage() {
   const [legWins, setLegWins] = useState<{ [key: string]: number }>({});
   const [playerTurnHistory, setPlayerTurnHistory] = useState<{ [key: string]: number[][] }>({});
 
-  // Modi
   const [inputMode, setInputMode] = useState<"darts" | "total">("darts");
   const [scoreUpdateMode, setScoreUpdateMode] = useState<"immediate" | "end">("immediate");
   const [multiplier, setMultiplier] = useState<number>(1);
@@ -261,23 +259,20 @@ export default function X01MatchPage() {
 
     if (newScore === 0) {
       const currentWins = (legWins[currentPlayer] || 0) + 1;
-      const newWins = { ...legWins, [currentPlayer]: currentWins };
+      const newWins: { [key: string]: number } = { ...legWins, [currentPlayer]: currentWins };
       setLegWins(newWins);
 
       const targetLegs = getTargetLegs();
       setLegWinner(currentPlayer);
 
-      // Hier wird geprüft, ob es ein individueller Leg-Modus ist oder Best-of
       const isIndividualLegs = matchData.legMode === "Individuelle Legs" || matchData.isIndividual;
       
       let matchOver = false;
       if (isIndividualLegs) {
-        // Bei individuellen Legs wird das Match erst beendet, wenn alle eingestellten Legs gespielt wurden
         if (currentLegNumber >= targetLegs) {
           matchOver = true;
         }
       } else {
-        // Bei "First to..." gewinnt, wer die Mehrheit hat (z.B. Best of 3 -> 2 Wins)
         const requiredWins = Math.floor(targetLegs / 2) + 1;
         if (currentWins >= requiredWins || currentLegNumber >= targetLegs) {
           matchOver = true;
@@ -285,7 +280,6 @@ export default function X01MatchPage() {
       }
 
       if (matchOver) {
-        // Ermittle den Spieler mit den meisten Leg-Siegen als Match-Gewinner
         let overallWinner = currentPlayer;
         let maxWins = -1;
         matchData.players.forEach((p: string) => {
@@ -404,7 +398,7 @@ export default function X01MatchPage() {
 
     if (newScore === 0) {
       const currentWins = (legWins[botName] || 0) + 1;
-      const newWins = { ...legWins, [botName]: currentWins };
+      const newWins: { [key: string]: number } = { ...legWins, [botName]: currentWins };
       setLegWins(newWins);
       const targetLegs = getTargetLegs();
 
