@@ -141,7 +141,6 @@ export default function X01MatchPage() {
     const startScore = turnStartScores[player] ?? matchData.startScore;
     setBustMessage(`BUST! (${reason})`);
     
-    // Setze Score exakt auf den Wert zurück, den der Spieler vor DIESER Aufnahme hatte
     setScores((prev) => ({ ...prev, [player]: startScore }));
 
     setTimeout(() => {
@@ -252,22 +251,16 @@ export default function X01MatchPage() {
     setStatsHigh({ ...statsHigh, [currentPlayer]: h });
 
     if (newScore === 0) {
-      // Leg gewonnen!
       const currentWins = (legWins[currentPlayer] || 0) + 1;
       const newWins = { ...legWins, [currentPlayer]: currentWins };
       setLegWins(newWins);
 
-      // Prüfe, ob das Match gewonnen wurde (z. B. First to X Legs, z. B. Best of 3 -> 2 Legs nötig)
-      // matchData.legs enthält z. B. den Wert (1, 3, 5, etc. oder als Objekt)
-      const targetLegs = Number(matchData.legs) || 1; 
-
+      const targetLegs = Number(matchData.legs) || 1;
       setLegWinner(currentPlayer);
 
       if (currentWins >= targetLegs) {
-        // Match vorbei
         finishMatch(currentPlayer);
       } else {
-        // Nur Leg vorbei, weiter zum nächsten Leg
         setIsLegFinished(true);
       }
       return;
@@ -294,14 +287,23 @@ export default function X01MatchPage() {
       setCurrentTurnDarts(newDarts);
 
       const startScr = turnStartScores[currentPlayer] ?? scores[currentPlayer] ?? matchData.startScore;
+      const currentSumSoFar = newDarts.slice(0, currentDartIndex + 1).reduce((a, b) => a + b, 0);
+      const tempScore = startScr - currentSumSoFar;
 
-      // Wenn Sofort-Abziehen aktiv ist, Score live anpassen
       if (scoreUpdateMode === "immediate") {
-        const currentSumSoFar = newDarts.slice(0, currentDartIndex + 1).reduce((a, b) => a + b, 0);
-        const tempScore = startScr - currentSumSoFar;
         if (tempScore >= 0 && tempScore !== 1) {
           setScores({ ...scores, [currentPlayer]: tempScore });
         }
+      }
+
+      // Sofort prüfen, ob das Leg direkt mit diesem Dart gecheckt wurde
+      if (tempScore === 0) {
+        const dartsThrownNow = currentDartIndex + 1;
+        setScores({ ...scores, [currentPlayer]: 0 });
+        setTimeout(() => {
+          commitTurn(currentSumSoFar, dartsThrownNow, newDarts);
+        }, 100);
+        return;
       }
 
       const nextIdx = currentDartIndex + 1;
@@ -442,10 +444,10 @@ export default function X01MatchPage() {
         </div>
       )}
 
-      {/* LEG BEENDET OVERLAY (WENN WEITERE LEGS NÖTIG SIND) */}
+      {/* LEG BEENDET OVERLAY */}
       {isLegFinished && !isMatchFinished && (
         <div className="absolute inset-0 bg-black/90 z-50 flex items-center justify-center p-6">
-          <div className="bg-[#090d16] border border-cyan-500/40 rounded-3xl p-8 max-w-md w-full text-center space-y-6 shadow-2xl">
+          <div className="bg-[#090d16] border border-cyan-500/40 rounded-3xl p-8 max-w-md w-full text-center space-y-6 shadow-2xl animate-in zoom-in-95">
             <div className="space-y-2">
               <span className="text-xs font-mono uppercase text-cyan-400 tracking-widest font-bold">Leg Beendet</span>
               <h2 className="text-3xl font-black font-mono text-white">Gewinner: <span className="text-cyan-400">{legWinner}</span></h2>
@@ -470,14 +472,14 @@ export default function X01MatchPage() {
         </div>
       )}
 
-      {/* MATCH BEENDET OVERLAY (FINALE STATISTIK) */}
+      {/* MATCH BEENDET OVERLAY */}
       {isMatchFinished && (
         <div className="absolute inset-0 bg-black/90 z-50 flex items-center justify-center p-6 overflow-y-auto">
           <div className="bg-[#090d16] border border-cyan-500/40 rounded-3xl p-8 max-w-3xl w-full space-y-6 shadow-2xl">
             <div className="text-center space-y-2">
               <span className="text-xs font-mono uppercase text-cyan-400 tracking-widest font-bold">Match Beendet</span>
               <h2 className="text-3xl font-black font-mono text-white">Sieger: <span className="text-cyan-400">{matchWinner}</span></h2>
-              <p className="text-xs text-slate-400 font-mono">X01 ({matchData.startScore}) • Gewonnene Legs</p>
+              <p className="text-xs text-slate-400 font-mono">X01 ({matchData.startScore}) • Endergebnis</p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -485,7 +487,6 @@ export default function X01MatchPage() {
                 const darts = totalDartsMatch[player] || 0;
                 const points = totalPointsMatch[player] || 0;
                 const avg = darts > 0 ? ((points / darts) * 3).toFixed(2) : "0.00";
-                const stats = statsHigh[player] || { s60: 0, s100: 0, s140: 0, s180: 0 };
                 const legsWon = legWins[player] || 0;
 
                 return (
