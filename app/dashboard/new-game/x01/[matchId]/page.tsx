@@ -203,15 +203,19 @@ export default function X01MatchPage() {
     localStorage.setItem("aerodart_match_history", JSON.stringify(updated));
   };
 
-  // Hilfsfunktion zur Ermittlung der benötigten Leg-Anzahl (berücksichtigt auch "Best of X")
+  // Exaktes Auslesen der im Konfigurator festgelegten Legs (matchData.legs)
   const getTargetLegs = () => {
-    if (!matchData || !matchData.legs) return 1;
-    if (typeof matchData.legs === "string" && matchData.legs.toLowerCase().includes("best of")) {
-      const num = parseInt(matchData.legs.replace(/\D/g, ""), 10);
-      return isNaN(num) ? 1 : Math.ceil(num / 2);
+    if (!matchData || matchData.legs === undefined || matchData.legs === null) return 1;
+    
+    // Wenn es direkt als Zahl übergeben wurde (z.B. 1, 3, 5, 7)
+    if (typeof matchData.legs === "number") {
+      return matchData.legs;
     }
-    const parsed = Number(matchData.legs);
-    return isNaN(parsed) ? 1 : parsed;
+
+    // Falls es als String vorliegt (z.B. "3" oder "First to 3")
+    const str = String(matchData.legs).toLowerCase();
+    const num = parseInt(str.replace(/\D/g, ""), 10);
+    return isNaN(num) ? 1 : num;
   };
 
   const commitTurn = (scoredValue: number, dartsCount: number, finalTurnDartsArr: number[]) => {
