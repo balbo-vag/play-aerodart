@@ -4,6 +4,51 @@ import React, { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Image from "next/image";
 
+// Checkout-Tabelle für Restpunkte <= 170
+const CHECKOUT_WAYS: { [key: number]: string } = {
+  170: "T20 T20 Bull", 167: "T20 T19 Bull", 164: "T20 T18 Bull", 161: "T20 T17 Bull",
+  160: "T20 T20 D20", 158: "T20 T20 D19", 157: "T20 T19 D20", 156: "T20 T20 D18",
+  155: "T20 T19 D18", 154: "T20 T18 D20", 153: "T20 T19 D16", 152: "T20 T20 D16",
+  151: "T20 T17 D20", 150: "T50 T20 D20 / T18 T20 D18", 149: "T20 T19 D16",
+  148: "T20 T20 D14", 147: "T20 T19 D15", 146: "T20 T18 D16", 145: "T20 T15 D20",
+  144: "T20 T20 D12", 143: "T20 T17 D16", 142: "T20 T14 D20", 141: "T20 T19 D12",
+  140: "T20 T20 D10", 139: "T20 T13 D20", 138: "T20 T18 D12", 137: "T19 T18 D12",
+  136: "T20 T20 D8",  135: "T25 T20 D20",  134: "T20 T14 D16", 133: "T20 T19 D8",
+  132: "T20 T16 D12", 131: "T20 T13 D16", 130: "T20 T18 D8",  129: "T19 T16 D16",
+  128: "T18 T18 D20", 127: "T20 T17 D8",  126: "T19 T19 D6",  125: "T25 T20 D20",
+  124: "T20 T16 D8",  123: "T19 T16 D10", 122: "T18 T18 D17", 121: "T20 T15 D8",
+  120: "T20 20 D20",   119: "T19 T13 D16", 118: "T20 18 D20",  117: "T20 17 D20",
+  116: "T20 16 D20",  115: "T20 15 D20",  114: "T20 14 D20",  113: "T20 13 D20",
+  112: "T20 12 D20",  111: "T20 11 D20",  110: "T20 10 D20",  109: "T20 9 D20",
+  108: "T20 16 D16",  107: "T19 18 D16",  106: "T20 10 D18",  105: "T20 13 D16",
+  104: "T18 18 D16",  103: "T19 10 D18",  102: "T20 10 D16",  101: "T17 14 D16",
+  100: "T20 D20",      99: "T19 10 D16",   98: "T20 D19",       97: "T19 D20",
+  96: "T20 D18",       95: "T19 D18",       94: "T18 D20",       93: "T19 D18",
+  92: "T20 D16",       91: "T17 D20",       90: "T18 D18",       89: "T19 D16",
+  88: "T16 D20",       87: "T17 D18",       86: "T18 D16",       85: "T15 D20",
+  84: "T20 D12",       83: "T17 D16",       82: "T14 D20",       81: "T19 D12",
+  80: "T20 D10",       79: "T13 D20",       78: "T18 D12",       77: "T19 D10",
+  76: "T20 D8",        75: "T17 D12",       74: "T14 D16",       73: "T19 D8",
+  72: "T16 D12",       71: "T13 D16",       70: "T18 D8",        69: "T19 D6",
+  68: "T20 D4",        67: "T17 D8",        66: "T16 D9",        65: "T19 D4",
+  64: "T16 D8",        63: "T13 D12",       62: "T10 D16",       61: "T15 D8",
+  60: "20 D20",        59: "19 D20",        58: "18 D20",        57: "17 D20",
+  56: "16 D20",        55: "15 D20",        54: "14 D20",        53: "13 D20",
+  52: "12 D20",        51: "19 D16",        50: "10 D20",        49: "9 D20",
+  48: "16 D16",        47: "7 D20",         46: "6 D20",         45: "13 D16",
+  44: "4 D20",         43: "3 D20",         42: "10 D16",        41: "9 D16",
+  40: "D20",           39: "7 D16",         38: "D19",           37: "5 D16",
+  36: "D18",           35: "3 D16",         34: "D17",           33: "1 D16",
+  32: "D16",           31: "15 D8",         30: "D15",           29: "13 D8",
+  28: "D14",           27: "11 D8",         26: "D13",           25: "9 D8",
+  24: "D12",           23: "7 D8",          22: "D11",           21: "5 D8",
+  20: "D10",           19: "3 D8",          18: "D9",            17: "1 D8",
+  16: "D8",            15: "7 D4",          14: "D7",            13: "5 D4",
+  12: "D6",            11: "3 D4",          10: "D5",             9: "1 D4",
+  8: "D4",             7: "3 D2",           6: "D3",             5: "1 D2",
+  4: "D2",             3: "1 D1",           2: "D1"
+};
+
 export default function X01MatchPage() {
   const router = useRouter();
   const params = useParams();
@@ -15,17 +60,13 @@ export default function X01MatchPage() {
   const [activePlayerIndex, setActivePlayerIndex] = useState<number>(0);
   const [winner, setWinner] = useState<string | null>(null);
 
-  // Legs Tracker
   const [legWins, setLegWins] = useState<{ [key: string]: number }>({});
-
-  // Checkout PopUp State
   const [pendingCheckoutPlayer, setPendingCheckoutPlayer] = useState<string | null>(null);
-
-  // Chalkboard Historie
   const [playerTurnHistory, setPlayerTurnHistory] = useState<{ [key: string]: number[][] }>({});
 
-  // Eingabe-Modi
+  // Modi
   const [inputMode, setInputMode] = useState<"darts" | "total">("darts");
+  const [scoreUpdateMode, setScoreUpdateMode] = useState<"immediate" | "end">("immediate"); // Sofort abziehen vs. Am Ende
   const [multiplier, setMultiplier] = useState<number>(1);
   const [currentTurnDarts, setCurrentTurnDarts] = useState<number[]>([0, 0, 0]);
   const [currentDartIndex, setCurrentDartIndex] = useState<number>(0);
@@ -119,12 +160,31 @@ export default function X01MatchPage() {
   const handleCheckout = (winningPlayer: string, updatedScores: any) => {
     const newWins = { ...legWins, [winningPlayer]: (legWins[winningPlayer] || 0) + 1 };
     setLegWins(newWins);
+    saveAndRedirectToStats(winningPlayer, updatedScores, newWins);
+  };
 
-    if (matchData?.isManualEnd) {
-      setPendingCheckoutPlayer(winningPlayer);
-    } else {
-      saveMatchComplete(winningPlayer, updatedScores, newWins);
-    }
+  const saveAndRedirectToStats = (winningPlayer?: string, finalScores?: any, finalLegWins?: any) => {
+    const winnerName = winningPlayer || winner || matchData?.players[0];
+    const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
+    const updated = history.map((m: any) => {
+      if (m.matchId === matchId) {
+        return {
+          ...m,
+          status: "completed",
+          winner: winnerName,
+          scores: finalScores || scores,
+          legWins: finalLegWins || legWins,
+          totalDartsMatch,
+          totalPointsMatch,
+          statsHigh,
+        };
+      }
+      return m;
+    });
+    localStorage.setItem("aerodart_match_history", JSON.stringify(updated));
+    
+    // Weiterleitung auf ausführliche Statistikseite
+    router.push(`/dashboard/match-stats?matchId=${matchId}`);
   };
 
   const startNextLeg = () => {
@@ -142,28 +202,6 @@ export default function X01MatchPage() {
     setTotalInputString("");
     setPendingCheckoutPlayer(null);
     nextTurn();
-  };
-
-  const saveMatchComplete = (winningPlayer: string, finalScores?: any, finalLegWins?: any) => {
-    setWinner(winningPlayer);
-    setPendingCheckoutPlayer(null);
-    const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
-    const updated = history.map((m: any) => {
-      if (m.matchId === matchId) {
-        return {
-          ...m,
-          status: "completed",
-          winner: winningPlayer,
-          scores: finalScores || scores,
-          legWins: finalLegWins || legWins,
-          totalDartsMatch,
-          totalPointsMatch,
-          statsHigh,
-        };
-      }
-      return m;
-    });
-    localStorage.setItem("aerodart_match_history", JSON.stringify(updated));
   };
 
   const commitTurn = (scoredValue: number, dartsCount: number) => {
@@ -238,13 +276,31 @@ export default function X01MatchPage() {
       newDarts[currentDartIndex] = val;
       setCurrentTurnDarts(newDarts);
 
+      const currentScore = scores[currentPlayer] ?? matchData.startScore;
+
+      // Wenn Modus "Sofort abziehen": Score direkt anpassen
+      if (scoreUpdateMode === "immediate") {
+        const tempScore = currentScore - val;
+        if (tempScore >= 0 && tempScore !== 1) {
+          setScores({ ...scores, [currentPlayer]: tempScore });
+        }
+      }
+
       const nextIdx = currentDartIndex + 1;
       setCurrentDartIndex(nextIdx);
       setMultiplier(1);
 
       if (nextIdx === 3) {
         const sum = newDarts.reduce((a, b) => a + b, 0);
-        setTimeout(() => commitTurn(sum, 3), 150);
+        const finalValToCommit = scoreUpdateMode === "immediate" ? sum : sum; // Bei immediate wurde schon abgezogen, aber commitTurn prüft Bust/Checkout final
+        // Wenn immediate aktiv war, müssen wir den temporären Abzug mitberücksichtigen oder turnStartScores nutzen
+        setTimeout(() => {
+          if (scoreUpdateMode === "immediate") {
+            // Setze Score kurz auf Start zurück für saubere commitTurn Logik
+            setScores((prev) => ({ ...prev, [currentPlayer]: turnStartScores[currentPlayer] ?? matchData.startScore }));
+          }
+          commitTurn(sum, 3);
+        }, 150);
       }
     }
   };
@@ -317,10 +373,10 @@ export default function X01MatchPage() {
     );
   }
 
-  const p1 = matchData.players[0] || "Spieler 1";
-  const p2 = matchData.players[1] || "Spieler 2";
   const currentPlayer = matchData.players[activePlayerIndex];
   const isBotActive = currentPlayer?.includes("Bot");
+  const currentScoreVal = scores[currentPlayer] ?? matchData.startScore;
+  const finishWay = currentScoreVal <= 170 ? CHECKOUT_WAYS[currentScoreVal] : null;
 
   return (
     <div className="h-screen w-screen bg-[#06080f] text-white font-sans flex flex-col justify-between overflow-hidden select-none">
@@ -332,14 +388,26 @@ export default function X01MatchPage() {
             <Image src="/logo.png" alt="Logo" fill className="object-contain object-left" priority />
           </div>
         </div>
-        <div className="bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-mono font-bold px-4 py-1.5 rounded-full uppercase">
-          X01 ({matchData.startScore}) • {matchData.checkoutMode}
+
+        <div className="flex items-center gap-3">
+          <div className="bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-mono font-bold px-4 py-1.5 rounded-full uppercase">
+            X01 ({matchData.startScore}) • {matchData.checkoutMode}
+          </div>
+          {/* Score-Anzeige Modus Umschalter */}
+          <button
+            onClick={() => setScoreUpdateMode(scoreUpdateMode === "immediate" ? "end" : "immediate")}
+            className="text-[11px] font-mono bg-white/5 border border-white/10 px-3 py-1.5 rounded-xl text-slate-300 hover:text-white"
+            title="Umschalten: Sofort abziehen vs. Nach Aufnahme"
+          >
+            Mode: <strong className="text-cyan-400">{scoreUpdateMode === "immediate" ? "Sofort" : "Am Ende"}</strong>
+          </button>
         </div>
+
         <button
-          onClick={() => router.push("/dashboard/matches")}
-          className="text-xs font-bold text-slate-300 bg-white/5 border border-white/10 px-3 py-1.5 rounded-xl hover:bg-white/10"
+          onClick={() => saveAndRedirectToStats()}
+          className="text-xs font-bold text-red-300 bg-red-500/10 border border-red-500/30 px-3 py-1.5 rounded-xl hover:bg-red-500/20 cursor-pointer"
         >
-          Matches ➔
+          Match beenden ➔
         </button>
       </header>
 
@@ -353,32 +421,16 @@ export default function X01MatchPage() {
         </div>
       )}
 
-      {/* CHECKOUT POPUP */}
-      {pendingCheckoutPlayer && (
-        <div className="absolute inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
-          <div className="bg-[#0e1422] border border-cyan-500/40 p-8 rounded-3xl max-w-sm w-full text-center space-y-6 shadow-2xl">
-            <h2 className="text-2xl font-black font-mono text-cyan-400">LEG GEWONNEN!</h2>
-            <p className="text-sm text-slate-300"><strong className="text-white">{pendingCheckoutPlayer}</strong> hat das Leg beendet.</p>
-            <div className="space-y-3">
-              <button onClick={startNextLeg} className="w-full py-3.5 bg-cyan-400 text-black font-black rounded-xl text-xs uppercase cursor-pointer">
-                Nächstes Leg starten
-              </button>
-              <button onClick={() => saveMatchComplete(pendingCheckoutPlayer)} className="w-full py-3.5 bg-white/10 text-white font-bold rounded-xl text-xs uppercase cursor-pointer">
-                Match abschließen
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* MAIN CONTENT AREA */}
       <main className="flex-1 grid grid-cols-12 gap-6 p-6 min-h-0 overflow-hidden">
         
-        {/* LINKE SEITE: SPIELER-SCORES & CHALKBOARD */}
+        {/* LINKE SEITE: SPIELER-SCORES & FINISH-WEGE */}
         <div className="col-span-12 lg:col-span-7 flex flex-col gap-4 justify-center h-full">
-          {matchData.players.map((player: string, idx: number) => {
+          {matchData.players.log || matchData.players.map((player: string, idx: number) => {
             const isActive = activePlayerIndex === idx;
             const historyList = playerTurnHistory[player] || [];
+            const playerSc = scores[player] !== undefined ? scores[player] : matchData.startScore;
+            const pFinish = isActive && playerSc <= 170 ? CHECKOUT_WAYS[playerSc] : null;
 
             return (
               <div
@@ -389,9 +441,9 @@ export default function X01MatchPage() {
                     : "bg-[#090d16]/50 border-white/10 opacity-60"
                 }`}
               >
-                {/* LINZES CHALKBOARD: Letzte Würfe */}
+                {/* LETZTE AUFNAHMEN */}
                 <div className="w-24 flex flex-col gap-1 font-mono text-xs text-slate-400 border-r border-white/10 pr-4">
-                  <span className="text-[10px] uppercase text-slate-500 font-bold mb-1">Letzte Aufnahmen</span>
+                  <span className="text-[10px] uppercase text-slate-500 font-bold mb-1">Letzte Würfe</span>
                   {historyList.length === 0 ? (
                     <span className="text-slate-600 italic">-</span>
                   ) : (
@@ -403,18 +455,24 @@ export default function X01MatchPage() {
                   )}
                 </div>
 
-                {/* SPIELER INFO & SCORE */}
+                {/* SPIELER INFO & SCORE & FINISH-WEG */}
                 <div className="flex-1 text-center px-4">
                   <div className="flex items-center justify-center gap-2 mb-1">
                     <span className="font-bold text-sm uppercase tracking-wider text-slate-200">{player}</span>
                     {isActive && <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />}
                   </div>
                   <div className="text-8xl font-black font-mono tracking-tighter text-white">
-                    {scores[player] !== undefined ? scores[player] : matchData.startScore}
+                    {playerSc}
                   </div>
+                  {/* FINISH-WEG ANZEIGE */}
+                  {pFinish && (
+                    <div className="mt-2 inline-block bg-amber-400/10 border border-amber-400/30 text-amber-300 text-xs font-mono font-bold px-3 py-1 rounded-lg">
+                      Finish: {pFinish}
+                    </div>
+                  )}
                 </div>
 
-                {/* RECHTES CHALKBOARD: Legs & AVG */}
+                {/* LEGS & AVG */}
                 <div className="w-28 flex flex-col items-end font-mono text-xs border-l border-white/10 pl-4 text-right">
                   <span className="text-slate-500 text-[10px] uppercase font-bold">Legs</span>
                   <span className="text-xl font-black text-cyan-400 mb-2">{legWins[player] || 0}</span>
@@ -426,7 +484,7 @@ export default function X01MatchPage() {
           })}
         </div>
 
-        {/* RECHTE SEITE: KEYPAD (MAXIMALER PLATZ FÜR EINZELNE DARTS) */}
+        {/* RECHTE SEITE: KEYPAD */}
         <div className="col-span-12 lg:col-span-5 bg-[#090d16] border border-white/10 rounded-3xl p-5 flex flex-col justify-between h-full relative shadow-xl">
           {isBotActive && (
             <div className="absolute inset-0 bg-black/70 backdrop-blur-xs z-20 rounded-3xl flex flex-col items-center justify-center space-y-2">
@@ -435,7 +493,7 @@ export default function X01MatchPage() {
             </div>
           )}
 
-          {/* INPUT MODUS AUSWAHL */}
+          {/* INPUT MODUS */}
           <div className="space-y-3 shrink-0">
             <div className="grid grid-cols-2 gap-2 bg-black/40 p-1 rounded-2xl border border-white/10">
               <button
@@ -456,7 +514,6 @@ export default function X01MatchPage() {
               </button>
             </div>
 
-            {/* ANZEIGE FÜR JEWEILIGEN MODUS */}
             {inputMode === "darts" ? (
               <div className="grid grid-cols-3 gap-2">
                 {currentTurnDarts.map((dVal, dIdx) => (
@@ -480,10 +537,9 @@ export default function X01MatchPage() {
             )}
           </div>
 
-          {/* DYNAMISCHES KEYPAD (FÜLLT DEN GESAMTEN RESTPLATZ AUS) */}
+          {/* DYNAMISCHES KEYPAD */}
           {inputMode === "darts" ? (
             <div className="flex-1 flex flex-col gap-2 justify-center my-2">
-              {/* Multiplikator-Buttons */}
               <div className="grid grid-cols-3 gap-2 bg-black/40 p-1.5 rounded-xl border border-white/10 shrink-0">
                 {[
                   { label: "Single 1x", val: 1 },
@@ -495,7 +551,7 @@ export default function X01MatchPage() {
                     onClick={() => setMultiplier(m.val)}
                     className={`py-2.5 rounded-lg font-bold text-xs uppercase transition-all cursor-pointer ${
                       multiplier === m.val
-                        ? m.val === 3 ? "bg-amber-400 text-black font-black shadow-md shadow-amber-400/20" : m.val === 2 ? "bg-cyan-400 text-black font-black shadow-md shadow-cyan-400/20" : "bg-white/20 text-white"
+                        ? m.val === 3 ? "bg-amber-400 text-black font-black" : m.val === 2 ? "bg-cyan-400 text-black font-black" : "bg-white/20 text-white"
                         : "text-slate-400 hover:text-white"
                     }`}
                   >
@@ -504,7 +560,6 @@ export default function X01MatchPage() {
                 ))}
               </div>
 
-              {/* Zahlenfelder 20 bis 1 (Größere Touch-Flächen für maximale Ausnutzung) */}
               <div className="grid grid-cols-5 gap-1.5 flex-1">
                 {[20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((num) => (
                   <button
@@ -517,15 +572,13 @@ export default function X01MatchPage() {
                 ))}
               </div>
 
-              {/* Sonderfelder: 25, Bull, 0 */}
               <div className="grid grid-cols-3 gap-1.5 shrink-0">
-                <button onClick={() => handleDartSegmentClick(25)} className="py-3 bg-black/50 border border-white/10 hover:border-cyan-400 hover:bg-cyan-500/20 rounded-xl font-mono font-bold text-xs text-white cursor-pointer transition-all">25</button>
-                <button onClick={() => handleDartSegmentClick(50)} className="py-3 bg-black/50 border border-white/10 hover:border-cyan-400 hover:bg-cyan-500/20 rounded-xl font-mono font-bold text-xs text-white cursor-pointer transition-all">Bull</button>
-                <button onClick={() => handleDartSegmentClick(0)} className="py-3 bg-black/50 border border-white/10 hover:border-cyan-400 hover:bg-cyan-500/20 rounded-xl font-mono font-bold text-xs text-white cursor-pointer transition-all">0</button>
+                <button onClick={() => handleDartSegmentClick(25)} className="py-3 bg-black/50 border border-white/10 hover:border-cyan-400 rounded-xl font-mono font-bold text-xs text-white cursor-pointer">25</button>
+                <button onClick={() => handleDartSegmentClick(50)} className="py-3 bg-black/50 border border-white/10 hover:border-cyan-400 rounded-xl font-mono font-bold text-xs text-white cursor-pointer">Bull</button>
+                <button onClick={() => handleDartSegmentClick(0)} className="py-3 bg-black/50 border border-white/10 hover:border-cyan-400 rounded-xl font-mono font-bold text-xs text-white cursor-pointer">0</button>
               </div>
             </div>
           ) : (
-            /* KLASSISCHES NUMMERNFELD FÜR GESAMTEINGABE */
             <div className="grid grid-cols-3 gap-2 my-auto">
               {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
                 <button
