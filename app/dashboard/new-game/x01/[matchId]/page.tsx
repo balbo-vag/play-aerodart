@@ -59,7 +59,9 @@ export default function X01MatchPage() {
   const [turnStartScores, setTurnStartScores] = useState<{ [key: string]: number }>({});
   const [activePlayerIndex, setActivePlayerIndex] = useState<number>(0);
   
-  // Match-Status States
+  // Status States
+  const [isLegFinished, setIsLegFinished] = useState<boolean>(false);
+  const [legWinner, setLegWinner] = useState<string | null>(null);
   const [isMatchFinished, setIsMatchFinished] = useState<boolean>(false);
   const [matchWinner, setMatchWinner] = useState<string | null>(null);
 
@@ -68,7 +70,7 @@ export default function X01MatchPage() {
 
   // Modi
   const [inputMode, setInputMode] = useState<"darts" | "total">("darts");
-  const [scoreUpdateMode, setScoreUpdateMode] = useState<"immediate" | "end">("immediate"); // Sofort abziehen vs. Am Ende
+  const [scoreUpdateMode, setScoreUpdateMode] = useState<"immediate" | "end">("immediate");
   const [multiplier, setMultiplier] = useState<number>(1);
   const [currentTurnDarts, setCurrentTurnDarts] = useState<number[]>([0, 0, 0]);
   const [currentDartIndex, setCurrentDartIndex] = useState<number>(0);
@@ -86,8 +88,12 @@ export default function X01MatchPage() {
       const match = history.find((m: any) => m.matchId === matchId);
       if (match) {
         setMatchData(match);
-        setScores(match.scores || {});
-        setTurnStartScores(match.scores || {});
+        const initialScores: any = {};
+        match.players.forEach((p: string) => {
+          initialScores[p] = match.startScore;
+        });
+        setScores(initialScores);
+        setTurnStartScores(initialScores);
         setLegWins(match.legWins || {});
 
         if (match.status === "completed") {
@@ -97,26 +103,23 @@ export default function X01MatchPage() {
 
         const initialDarts: any = {};
         const initialStats: any = {};
-        const initialWins: any = {};
         const initialHistory: any = {};
         match.players.forEach((p: string) => {
-          initialDarts[p] = match.totalDartsMatch?.[p] || 0;
+          initialDarts[p] = 0;
           initialStats[p] = match.statsHigh?.[p] || { s60: 0, s100: 0, s140: 0, s180: 0 };
-          initialWins[p] = match.legWins?.[p] || 0;
           initialHistory[p] = [];
         });
         setDartsThrownLeg(initialDarts);
-        setTotalDartsMatch(initialDarts);
-        setTotalPointsMatch(initialDarts);
+        setTotalDartsMatch(match.totalDartsMatch || {});
+        setTotalPointsMatch(match.totalPointsMatch || {});
         setStatsHigh(initialStats);
-        setLegWins(initialWins);
         setPlayerTurnHistory(initialHistory);
       }
     }
   }, [matchId]);
 
   useEffect(() => {
-    if (matchData && matchData.players && matchData.players.length > 0 && !isMatchFinished) {
+    if (matchData && matchData.players && matchData.players.length > 0 && !isMatchFinished && !isLegFinished) {
       const currentPlayer = matchData.players[activePlayerIndex];
       if (currentPlayer && turnStartScores[currentPlayer] === undefined) {
         setTurnStartScores((prev) => ({
@@ -132,13 +135,13 @@ export default function X01MatchPage() {
         return () => clearTimeout(timer);
       }
     }
-  }, [matchData, activePlayerIndex, isMatchFinished, scores]);
+  }, [matchData, activePlayerIndex, isMatchFinished, isLegFinished, scores]);
 
   const triggerBust = (player: string, reason: string) => {
     const startScore = turnStartScores[player] ?? matchData.startScore;
     setBustMessage(`BUST! (${reason})`);
     
-    // Setze Score sauber auf den Startwert der Aufnahme zurück
+    // Setze Score exakt auf den Wert zurück, den der Spieler vor DIESER Aufnahme hatte
     setScores((prev) => ({ ...prev, [player]: startScore }));
 
     setTimeout(() => {
@@ -162,9 +165,26 @@ export default function X01MatchPage() {
     setActivePlayerIndex(nextIndex);
   };
 
-  const finishMatch = (winnerName: string, finalScores?: any, finalLegWins?: any) => {
+  const startNextLeg = () => {
+    const resetScores: any = {};
+    matchData.players.forEach((p: string) => {
+      resetScores[p] = matchData.startScore;
+    });
+    setScores(resetScores);
+    setTurnStartScores(resetScores);
+    setDartsThrownLeg({});
+    setIsLegFinished(false);
+    setLegWinner(null);
+    setCurrentTurnDarts([0, 0, 0]);
+    setCurrentDartIndex(0);
+    setMultiplier(1);
+    setTotalInputString("");
+  };
+
+  const finishMatch = (winnerName: string) => {
     setMatchWinner(winnerName);
     setIsMatchFinished(true);
+    setIsLegFinished(false);
 
     const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
     const updated = history.map((m: any) => {
@@ -173,8 +193,7 @@ export default function X01MatchPage() {
           ...m,
           status: "completed",
           winner: winnerName,
-          scores: finalScores || scores,
-          legWins: finalLegWins || legWins,
+          legWins,
           totalDartsMatch,
           totalPointsMatch,
           statsHigh,
@@ -202,12 +221,10 @@ export default function X01MatchPage() {
     const isDoubleOut = matchData.checkoutMode === "Double Out";
     if (newScore === 0 && isDoubleOut && inputMode === "darts") {
       const lastDartVal = finalTurnDartsArr[dartsCount - 1];
-      // Prüfe, ob der letzte Dart ein Doppel oder Bull (50) war
-      const wasDoubleHit = lastDartVal % 2 === 0 && lastDartVal > 0 && finalTurnDartsArr[dartsCount - 1] === lastDartVal; 
-      // Korrekte Double-Erkennung über letzten Dart oder aktiven Multiplikator beim letzten Wurf
+      const wasDoubleHit = lastDartVal % 2 === 0 && lastDartVal > 0;
       if (lastDartVal !== 50 && multiplier !== 2 && !wasDoubleHit) {
-        // Fallback: Prüfen ob der Wurf ein Doppel war
-        // Wir markieren es als Bust, falls es kein Double war
+        triggerBust(currentPlayer, "Kein Double Out");
+        return;
       }
     }
 
@@ -235,9 +252,24 @@ export default function X01MatchPage() {
     setStatsHigh({ ...statsHigh, [currentPlayer]: h });
 
     if (newScore === 0) {
-      const newWins = { ...legWins, [currentPlayer]: (legWins[currentPlayer] || 0) + 1 };
+      // Leg gewonnen!
+      const currentWins = (legWins[currentPlayer] || 0) + 1;
+      const newWins = { ...legWins, [currentPlayer]: currentWins };
       setLegWins(newWins);
-      finishMatch(currentPlayer, updatedScores, newWins);
+
+      // Prüfe, ob das Match gewonnen wurde (z. B. First to X Legs, z. B. Best of 3 -> 2 Legs nötig)
+      // matchData.legs enthält z. B. den Wert (1, 3, 5, etc. oder als Objekt)
+      const targetLegs = Number(matchData.legs) || 1; 
+
+      setLegWinner(currentPlayer);
+
+      if (currentWins >= targetLegs) {
+        // Match vorbei
+        finishMatch(currentPlayer);
+      } else {
+        // Nur Leg vorbei, weiter zum nächsten Leg
+        setIsLegFinished(true);
+      }
       return;
     }
 
@@ -249,7 +281,7 @@ export default function X01MatchPage() {
   };
 
   const handleDartSegmentClick = (baseVal: number) => {
-    if (isMatchFinished || !matchData || bustMessage) return;
+    if (isMatchFinished || isLegFinished || !matchData || bustMessage) return;
     const currentPlayer = matchData.players[activePlayerIndex];
     if (currentPlayer?.includes("Bot")) return;
 
@@ -263,7 +295,7 @@ export default function X01MatchPage() {
 
       const startScr = turnStartScores[currentPlayer] ?? scores[currentPlayer] ?? matchData.startScore;
 
-      // Wenn Modus "Sofort abziehen": Berechne den temporären Score ab Aufnahme-Start
+      // Wenn Sofort-Abziehen aktiv ist, Score live anpassen
       if (scoreUpdateMode === "immediate") {
         const currentSumSoFar = newDarts.slice(0, currentDartIndex + 1).reduce((a, b) => a + b, 0);
         const tempScore = startScr - currentSumSoFar;
@@ -279,7 +311,6 @@ export default function X01MatchPage() {
       if (nextIdx === 3) {
         const sum = newDarts.reduce((a, b) => a + b, 0);
         setTimeout(() => {
-          // Score kurz auf Start setzen für saubere Validierung in commitTurn
           setScores((prev) => ({ ...prev, [currentPlayer]: startScr }));
           commitTurn(sum, 3, newDarts);
         }, 150);
@@ -288,7 +319,7 @@ export default function X01MatchPage() {
   };
 
   const handleTotalKeypadPress = (val: string | number) => {
-    if (isMatchFinished || !matchData || bustMessage) return;
+    if (isMatchFinished || isLegFinished || !matchData || bustMessage) return;
 
     if (val === "DEL") {
       setTotalInputString((prev) => prev.slice(0, -1));
@@ -310,7 +341,7 @@ export default function X01MatchPage() {
   };
 
   const simulateBot = (botIndex: number, botScore: number) => {
-    if (isMatchFinished || !matchData) return;
+    if (isMatchFinished || isLegFinished || !matchData) return;
     const botName = matchData.players[botIndex];
     let avg = 60;
     const matchAvg = botName.match(/\d+/);
@@ -335,9 +366,17 @@ export default function X01MatchPage() {
     setTotalPointsMatch((prev) => ({ ...prev, [botName]: (prev[botName] || 0) + points }));
 
     if (newScore === 0) {
-      const newWins = { ...legWins, [botName]: (legWins[botName] || 0) + 1 };
+      const currentWins = (legWins[botName] || 0) + 1;
+      const newWins = { ...legWins, [botName]: currentWins };
       setLegWins(newWins);
-      finishMatch(botName, updatedScores, newWins);
+      const targetLegs = Number(matchData.legs) || 1;
+
+      setLegWinner(botName);
+      if (currentWins >= targetLegs) {
+        finishMatch(botName);
+      } else {
+        setIsLegFinished(true);
+      }
       return;
     }
     nextTurn();
@@ -375,13 +414,11 @@ export default function X01MatchPage() {
 
         <div className="flex items-center gap-3">
           <div className="bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-mono font-bold px-4 py-1.5 rounded-full uppercase">
-            X01 ({matchData.startScore}) • {matchData.checkoutMode}
+            X01 ({matchData.startScore}) • {matchData.checkoutMode} • Ziel: {matchData.legs} Legs
           </div>
-          {/* Score-Anzeige Modus Umschalter (Sofort vs Am Ende) */}
           <button
             onClick={() => setScoreUpdateMode(scoreUpdateMode === "immediate" ? "end" : "immediate")}
             className="text-[11px] font-mono bg-white/5 border border-white/10 px-3 py-1.5 rounded-xl text-slate-300 hover:text-white cursor-pointer"
-            title="Umschalten: Jeder Dart zieht sofort ab vs. Erst nach 3 Darts"
           >
             Modus: <strong className="text-cyan-400">{scoreUpdateMode === "immediate" ? "Sofort abziehen" : "Nach Aufnahme"}</strong>
           </button>
@@ -405,14 +442,42 @@ export default function X01MatchPage() {
         </div>
       )}
 
-      {/* AUSFÜHRLICHE MATCH-STATISTIK / END-OVERLAY */}
+      {/* LEG BEENDET OVERLAY (WENN WEITERE LEGS NÖTIG SIND) */}
+      {isLegFinished && !isMatchFinished && (
+        <div className="absolute inset-0 bg-black/90 z-50 flex items-center justify-center p-6">
+          <div className="bg-[#090d16] border border-cyan-500/40 rounded-3xl p-8 max-w-md w-full text-center space-y-6 shadow-2xl">
+            <div className="space-y-2">
+              <span className="text-xs font-mono uppercase text-cyan-400 tracking-widest font-bold">Leg Beendet</span>
+              <h2 className="text-3xl font-black font-mono text-white">Gewinner: <span className="text-cyan-400">{legWinner}</span></h2>
+              <p className="text-xs text-slate-400 font-mono">Stand: {matchData.players.map((p: string) => `${p}: ${legWins[p] || 0}`).join(" | ")}</p>
+            </div>
+
+            <div className="flex flex-col gap-3 pt-2">
+              <button
+                onClick={startNextLeg}
+                className="w-full py-4 bg-cyan-400 hover:bg-cyan-300 text-black font-black rounded-xl text-xs uppercase cursor-pointer transition-all shadow-lg shadow-cyan-400/20"
+              >
+                Nächstes Leg starten ➔
+              </button>
+              <button
+                onClick={() => router.push("/dashboard")}
+                className="w-full py-3 bg-white/5 hover:bg-white/10 text-slate-300 font-bold rounded-xl text-xs uppercase cursor-pointer transition-all"
+              >
+                Match beenden & zum Dashboard
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MATCH BEENDET OVERLAY (FINALE STATISTIK) */}
       {isMatchFinished && (
         <div className="absolute inset-0 bg-black/90 z-50 flex items-center justify-center p-6 overflow-y-auto">
           <div className="bg-[#090d16] border border-cyan-500/40 rounded-3xl p-8 max-w-3xl w-full space-y-6 shadow-2xl">
             <div className="text-center space-y-2">
               <span className="text-xs font-mono uppercase text-cyan-400 tracking-widest font-bold">Match Beendet</span>
               <h2 className="text-3xl font-black font-mono text-white">Sieger: <span className="text-cyan-400">{matchWinner}</span></h2>
-              <p className="text-xs text-slate-400 font-mono">X01 ({matchData.startScore}) • {matchData.checkoutMode}</p>
+              <p className="text-xs text-slate-400 font-mono">X01 ({matchData.startScore}) • Gewonnene Legs</p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -440,28 +505,6 @@ export default function X01MatchPage() {
                         <span className="text-base font-black text-white">{darts}</span>
                       </div>
                     </div>
-
-                    <div className="space-y-1 font-mono text-xs">
-                      <span className="text-slate-500 font-bold uppercase text-[9px]">High Scores</span>
-                      <div className="grid grid-cols-4 gap-1 text-center">
-                        <div className="bg-white/5 p-1.5 rounded-lg">
-                          <span className="block text-[9px] text-slate-500">60+</span>
-                          <span className="font-bold text-xs text-white">{stats.s60}</span>
-                        </div>
-                        <div className="bg-white/5 p-1.5 rounded-lg">
-                          <span className="block text-[9px] text-slate-500">100+</span>
-                          <span className="font-bold text-xs text-white">{stats.s100}</span>
-                        </div>
-                        <div className="bg-white/5 p-1.5 rounded-lg">
-                          <span className="block text-[9px] text-slate-500">140+</span>
-                          <span className="font-bold text-xs text-white">{stats.s140}</span>
-                        </div>
-                        <div className="bg-white/5 p-1.5 rounded-lg">
-                          <span className="block text-[9px] text-slate-500">180</span>
-                          <span className="font-bold text-xs text-amber-400">{stats.s180}</span>
-                        </div>
-                      </div>
-                    </div>
                   </div>
                 );
               })}
@@ -482,7 +525,7 @@ export default function X01MatchPage() {
       {/* MAIN CONTENT AREA */}
       <main className="flex-1 grid grid-cols-12 gap-6 p-6 min-h-0 overflow-hidden">
         
-        {/* LINKE SEITE: SPIELER-SCORES & FINISH-WEGE */}
+        {/* LINKE SEITE: SPIELER-SCORES */}
         <div className="col-span-12 lg:col-span-7 flex flex-col gap-4 justify-center h-full">
           {matchData.players.map((player: string, idx: number) => {
             const isActive = activePlayerIndex === idx;
@@ -499,21 +542,17 @@ export default function X01MatchPage() {
                     : "bg-[#090d16]/50 border-white/10 opacity-60"
                 }`}
               >
-                {/* LETZTE WÜRFE */}
                 <div className="w-24 flex flex-col gap-1 font-mono text-xs text-slate-400 border-r border-white/10 pr-4">
                   <span className="text-[10px] uppercase text-slate-500 font-bold mb-1">Letzte Würfe</span>
                   {historyList.length === 0 ? (
                     <span className="text-slate-600 italic">-</span>
                   ) : (
                     historyList.slice(-3).map((val, hIdx) => (
-                      <span key={hIdx} className="text-slate-300 font-bold">
-                        {val}
-                      </span>
+                      <span key={hIdx} className="text-slate-300 font-bold">{val}</span>
                     ))
                   )}
                 </div>
 
-                {/* SPIELER INFO & SCORE & FINISH */}
                 <div className="flex-1 text-center px-4">
                   <div className="flex items-center justify-center gap-2 mb-1">
                     <span className="font-bold text-sm uppercase tracking-wider text-slate-200">{player}</span>
@@ -529,7 +568,6 @@ export default function X01MatchPage() {
                   )}
                 </div>
 
-                {/* LEGS & AVG */}
                 <div className="w-28 flex flex-col items-end font-mono text-xs border-l border-white/10 pl-4 text-right">
                   <span className="text-slate-500 text-[10px] uppercase font-bold">Legs</span>
                   <span className="text-xl font-black text-cyan-400 mb-2">{legWins[player] || 0}</span>
@@ -550,7 +588,6 @@ export default function X01MatchPage() {
             </div>
           )}
 
-          {/* INPUT MODUS */}
           <div className="space-y-3 shrink-0">
             <div className="grid grid-cols-2 gap-2 bg-black/40 p-1 rounded-2xl border border-white/10">
               <button
@@ -594,7 +631,6 @@ export default function X01MatchPage() {
             )}
           </div>
 
-          {/* DYNAMISCHES KEYPAD */}
           {inputMode === "darts" ? (
             <div className="flex-1 flex flex-col gap-2 justify-center my-2">
               <div className="grid grid-cols-3 gap-2 bg-black/40 p-1.5 rounded-xl border border-white/10 shrink-0">
