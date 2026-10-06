@@ -21,11 +21,12 @@ export default function X01MatchPage() {
   // Checkout PopUp State
   const [pendingCheckoutPlayer, setPendingCheckoutPlayer] = useState<string | null>(null);
 
-  // Historie der letzten Aufnahmen pro Spieler für das Chalkboard links/rechts neben dem Score
+  // Chalkboard Historie
   const [playerTurnHistory, setPlayerTurnHistory] = useState<{ [key: string]: number[][] }>({});
 
-  // Eingabe-Modi: "darts" (3 Einzeldarts hintereinander) oder "total" (Aufnahme gesamt)
+  // Eingabe-Modi: "darts" (mit Segmenten/Multiplier) oder "total" (Gesamteingabe über Nummernfeld)
   const [inputMode, setInputMode] = useState<"darts" | "total">("darts");
+  const [multiplier, setMultiplier] = useState<number>(1);
   const [currentTurnDarts, setCurrentTurnDarts] = useState<number[]>([0, 0, 0]);
   const [currentDartIndex, setCurrentDartIndex] = useState<number>(0);
   const [totalInputString, setTotalInputString] = useState<string>("");
@@ -98,6 +99,7 @@ export default function X01MatchPage() {
       setBustMessage(null);
       setCurrentTurnDarts([0, 0, 0]);
       setCurrentDartIndex(0);
+      setMultiplier(1);
       setTotalInputString("");
       nextTurn();
     }, 1500);
@@ -136,6 +138,7 @@ export default function X01MatchPage() {
     setTurnStartScores(resetScores);
     setCurrentTurnDarts([0, 0, 0]);
     setCurrentDartIndex(0);
+    setMultiplier(1);
     setTotalInputString("");
     setPendingCheckoutPlayer(null);
     nextTurn();
@@ -168,8 +171,6 @@ export default function X01MatchPage() {
     const currentScore = scores[currentPlayer] ?? matchData.startScore;
     const newScore = currentScore - scoredValue;
 
-    const isDoubleOut = matchData.checkoutMode === "Double Out";
-    // Bei Gesamteingabe nehmen wir an, dass korrekt gecheckt wurde, sofern es 0 ist
     if (newScore < 0) {
       triggerBust(currentPlayer, "Restpunkte im Minus");
       return;
@@ -179,13 +180,24 @@ export default function X01MatchPage() {
       return;
     }
 
+    const isDoubleOut = matchData.checkoutMode === "Double Out";
+    // Check Double Out Logik bei Einzeldarts (wenn letzter Dart den Score auf 0 bringt)
+    if (newScore === 0 && isDoubleOut && inputMode === "darts") {
+      const lastDartVal = currentTurnDarts[dartsCount - 1];
+      // multiplier war aktiv als der letzte Dart geworfen wurde oder es war Bull (50)
+      const wasDoubleHit = multiplier === 2 || lastDartVal === 50;
+      if (!wasDoubleHit) {
+        triggerBust(currentPlayer, "Kein Doppel-Treffer");
+        return;
+      }
+    }
+
     const updatedScores = { ...scores, [currentPlayer]: newScore };
     setScores(updatedScores);
 
-    // Update History für Chalkboard
     setPlayerTurnHistory((prev) => ({
       ...prev,
-      [currentPlayer]: [...(prev[currentPlayer] || []), scoredValue].slice(-4), // Letzte 4 Aufnahmen
+      [currentPlayer]: [...(prev[currentPlayer] || []), scoredValue].slice(-4),
     }));
 
     const newLegDarts = (dartsThrownLeg[currentPlayer] || 0) + dartsCount;
@@ -196,7 +208,6 @@ export default function X01MatchPage() {
     setTotalDartsMatch({ ...totalDartsMatch, [currentPlayer]: newMatchDarts });
     setTotalPointsMatch({ ...totalPointsMatch, [currentPlayer]: newMatchPoints });
 
-    // Stats
     let h = { ...statsHigh[currentPlayer] };
     if (scoredValue >= 180) h.s180++;
     else if (scoredValue >= 140) h.s140++;
@@ -211,61 +222,52 @@ export default function X01MatchPage() {
 
     setCurrentTurnDarts([0, 0, 0]);
     setCurrentDartIndex(0);
+    setMultiplier(1);
     setTotalInputString("");
     nextTurn();
   };
 
-  const handleKeypadPress = (val: string | number) => {
+  const handleDartSegmentClick = (baseVal: number) => {
     if (winner || pendingCheckoutPlayer || !matchData || bustMessage) return;
     const currentPlayer = matchData.players[activePlayerIndex];
     if (currentPlayer?.includes("Bot")) return;
 
-    if (val === "DEL") {
-      if (inputMode === "total") {
-        setTotalInputString((prev) => prev.slice(0, -1));
-      } else if (currentDartIndex > 0) {
-        const targetIdx = currentDartIndex - 1;
-        const newDarts = [...currentTurnDarts];
-        newDarts[targetIdx] = 0;
-        setCurrentTurnDarts(newDarts);
-        setCurrentDartIndex(targetIdx);
-      }
-    } else if (val === "ENTER") {
-      if (inputMode === "total") {
-        const total = Number(totalInputString);
-        if (isNaN(total) || total < 0 || total > 180) {
-          alert("Bitte einen gültigen Wert zwischen 0 und 180 eingeben.");
-          return;
-        }
-        commitTurn(total, 3);
-      } else {
-        if (currentDartIndex > 0) {
-          const sum = currentTurnDarts.reduce((a, b) => a + b, 0);
-          commitTurn(sum, currentDartIndex);
-        }
-      }
-    } else {
-      // Zahlen-Input
-      const num = Number(val);
-      if (inputMode === "total") {
-        if (totalInputString.length < 3) {
-          const nextStr = totalInputString + num;
-          if (Number(nextStr) <= 180) {
-            setTotalInputString(nextStr);
-          }
-        }
-      } else {
-        if (currentDartIndex < 3) {
-          const newDarts = [...currentTurnDarts];
-          newDarts[currentDartIndex] = num;
-          setCurrentTurnDarts(newDarts);
-          const nextIdx = currentDartIndex + 1;
-          setCurrentDartIndex(nextIdx);
+    let val = baseVal * multiplier;
+    if ((baseVal === 25 || baseVal === 50) && multiplier === 3) val = 50; // Triple Bull gibt es nicht
 
-          if (nextIdx === 3) {
-            const sum = newDarts.reduce((a, b) => a + b, 0);
-            setTimeout(() => commitTurn(sum, 3), 150);
-          }
+    if (currentDartIndex < 3) {
+      const newDarts = [...currentTurnDarts];
+      newDarts[currentDartIndex] = val;
+      setCurrentTurnDarts(newDarts);
+
+      const nextIdx = currentDartIndex + 1;
+      setCurrentDartIndex(nextIdx);
+      setMultiplier(1); // Multiplier nach Wurf zurücksetzen
+
+      if (nextIdx === 3) {
+        const sum = newDarts.reduce((a, b) => a + b, 0);
+        setTimeout(() => commitTurn(sum, 3), 150);
+      }
+    }
+  };
+
+  const handleTotalKeypadPress = (val: string | number) => {
+    if (winner || pendingCheckoutPlayer || !matchData || bustMessage) return;
+
+    if (val === "DEL") {
+      setTotalInputString((prev) => prev.slice(0, -1));
+    } else if (val === "ENTER") {
+      const total = Number(totalInputString);
+      if (isNaN(total) || total < 0 || total > 180) {
+        alert("Bitte einen Wert zwischen 0 und 180 eingeben.");
+        return;
+      }
+      commitTurn(total, 3);
+    } else {
+      if (totalInputString.length < 3) {
+        const nextStr = totalInputString + val;
+        if (Number(nextStr) <= 180) {
+          setTotalInputString(nextStr);
         }
       }
     }
@@ -426,7 +428,7 @@ export default function X01MatchPage() {
           })}
         </div>
 
-        {/* RECHTE SEITE: KLARER, EINFACHER NUMMERN-KEYPAD */}
+        {/* RECHTE SEITE: KEYPAD (DIFFERENZIERT NACH MODUS) */}
         <div className="col-span-12 lg:col-span-5 bg-[#090d16] border border-white/10 rounded-3xl p-5 flex flex-col justify-between h-full relative shadow-xl">
           {isBotActive && (
             <div className="absolute inset-0 bg-black/70 backdrop-blur-xs z-20 rounded-3xl flex flex-col items-center justify-center space-y-2">
@@ -456,59 +458,106 @@ export default function X01MatchPage() {
               </button>
             </div>
 
-            {/* ANZEIGE DES AKTUELLEN EINGABE-WERTES */}
+            {/* ANZEIGE FÜR JEWEILIGEN MODUS */}
             {inputMode === "darts" ? (
               <div className="grid grid-cols-3 gap-2">
                 {currentTurnDarts.map((dVal, dIdx) => (
                   <div
                     key={dIdx}
-                    className={`h-12 rounded-xl border flex items-center justify-center font-mono font-black text-lg ${
+                    className={`h-11 rounded-xl border flex items-center justify-between px-3 font-mono font-black text-base ${
                       currentDartIndex === dIdx
                         ? "bg-cyan-500/10 border-cyan-400 text-cyan-300 ring-1 ring-cyan-400/50"
                         : "bg-black/40 border-white/10 text-white"
                     }`}
                   >
+                    <span className="text-[9px] uppercase text-slate-500 font-sans">D{dIdx + 1}</span>
                     {dVal}
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="h-12 rounded-xl border bg-black/40 border-cyan-400 text-cyan-300 flex items-center justify-center font-mono font-black text-2xl">
+              <div className="h-11 rounded-xl border bg-black/40 border-cyan-400 text-cyan-300 flex items-center justify-center font-mono font-black text-xl">
                 {totalInputString || "0"}
               </div>
             )}
           </div>
 
-          {/* NUMMERNBLOCK (Ziffern 1 bis 9, 0, DEL, ENTER) */}
-          <div className="grid grid-cols-3 gap-2 my-2">
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
+          {/* DYNAMISCHES KEYPAD */}
+          {inputMode === "darts" ? (
+            <div className="flex flex-col gap-2 my-1">
+              {/* Multiplikator-Buttons (Single, Double, Triple) */}
+              <div className="grid grid-cols-3 gap-2 bg-black/40 p-1 rounded-xl border border-white/10">
+                {[
+                  { label: "Single 1x", val: 1 },
+                  { label: "Double 2x", val: 2 },
+                  { label: "Triple 3x", val: 3 },
+                ].map((m) => (
+                  <button
+                    key={m.val}
+                    onClick={() => setMultiplier(m.val)}
+                    className={`py-1.5 rounded-lg font-bold text-xs uppercase transition-all cursor-pointer ${
+                      multiplier === m.val
+                        ? m.val === 3 ? "bg-amber-400 text-black font-black" : m.val === 2 ? "bg-cyan-400 text-black font-black" : "bg-white/20 text-white"
+                        : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Zahlenfelder 20 bis 1 */}
+              <div className="grid grid-cols-5 gap-1">
+                {[20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((num) => (
+                  <button
+                    key={num}
+                    onClick={() => handleDartSegmentClick(num)}
+                    className="py-2.5 bg-black/40 border border-white/10 hover:border-cyan-400 hover:bg-cyan-500/10 rounded-xl font-mono font-bold text-xs text-white transition-all cursor-pointer active:scale-95"
+                  >
+                    {multiplier > 1 ? `${multiplier === 3 ? 'T' : 'D'}${num}` : num}
+                  </button>
+                ))}
+              </div>
+
+              {/* Sonderfelder: 25, Bull, 0 */}
+              <div className="grid grid-cols-3 gap-1">
+                <button onClick={() => handleDartSegmentClick(25)} className="py-2 bg-black/40 border border-white/10 hover:border-cyan-400 rounded-xl font-mono font-bold text-xs text-white cursor-pointer">25</button>
+                <button onClick={() => handleDartSegmentClick(50)} className="py-2 bg-black/40 border border-white/10 hover:border-cyan-400 rounded-xl font-mono font-bold text-xs text-white cursor-pointer">Bull</button>
+                <button onClick={() => handleDartSegmentClick(0)} className="py-2 bg-black/40 border border-white/10 hover:border-cyan-400 rounded-xl font-mono font-bold text-xs text-white cursor-pointer">0</button>
+              </div>
+            </div>
+          ) : (
+            /* KLASSISCHES NUMMERNFELD FÜR GESAMTEINGABE */
+            <div className="grid grid-cols-3 gap-2 my-2">
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
+                <button
+                  key={num}
+                  onClick={() => handleTotalKeypadPress(num)}
+                  className="py-4 bg-[#121929] hover:bg-cyan-500/20 border border-white/10 hover:border-cyan-400 rounded-2xl font-mono font-bold text-lg text-white transition-all cursor-pointer active:scale-95"
+                >
+                  {num}
+                </button>
+              ))}
               <button
-                key={num}
-                onClick={() => handleKeypadPress(num)}
+                onClick={() => handleTotalKeypadPress("DEL")}
+                className="py-4 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-300 rounded-2xl font-mono font-bold text-xs uppercase cursor-pointer"
+              >
+                DEL
+              </button>
+              <button
+                onClick={() => handleTotalKeypadPress(0)}
                 className="py-4 bg-[#121929] hover:bg-cyan-500/20 border border-white/10 hover:border-cyan-400 rounded-2xl font-mono font-bold text-lg text-white transition-all cursor-pointer active:scale-95"
               >
-                {num}
+                0
               </button>
-            ))}
-            <button
-              onClick={() => handleKeypadPress("DEL")}
-              className="py-4 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-300 rounded-2xl font-mono font-bold text-xs uppercase cursor-pointer"
-            >
-              DEL
-            </button>
-            <button
-              onClick={() => handleKeypadPress(0)}
-              className="py-4 bg-[#121929] hover:bg-cyan-500/20 border border-white/10 hover:border-cyan-400 rounded-2xl font-mono font-bold text-lg text-white transition-all cursor-pointer active:scale-95"
-            >
-              0
-            </button>
-            <button
-              onClick={() => handleKeypadPress("ENTER")}
-              className="py-4 bg-cyan-400 hover:bg-cyan-300 text-black rounded-2xl font-mono font-black text-xs uppercase tracking-wider cursor-pointer shadow-lg shadow-cyan-400/10"
-            >
-              ENTER ↵
-            </button>
-          </div>
+              <button
+                onClick={() => handleTotalKeypadPress("ENTER")}
+                className="py-4 bg-cyan-400 hover:bg-cyan-300 text-black rounded-2xl font-mono font-black text-xs uppercase tracking-wider cursor-pointer shadow-lg shadow-cyan-400/10"
+              >
+                ENTER ↵
+              </button>
+            </div>
+          )}
         </div>
 
       </main>
