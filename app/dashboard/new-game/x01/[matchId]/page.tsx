@@ -24,7 +24,7 @@ export default function X01MatchPage() {
   // Chalkboard Historie
   const [playerTurnHistory, setPlayerTurnHistory] = useState<{ [key: string]: number[][] }>({});
 
-  // Eingabe-Modi: "darts" (mit Segmenten/Multiplier) oder "total" (Gesamteingabe über Nummernfeld)
+  // Eingabe-Modi
   const [inputMode, setInputMode] = useState<"darts" | "total">("darts");
   const [multiplier, setMultiplier] = useState<number>(1);
   const [currentTurnDarts, setCurrentTurnDarts] = useState<number[]>([0, 0, 0]);
@@ -181,10 +181,8 @@ export default function X01MatchPage() {
     }
 
     const isDoubleOut = matchData.checkoutMode === "Double Out";
-    // Check Double Out Logik bei Einzeldarts (wenn letzter Dart den Score auf 0 bringt)
     if (newScore === 0 && isDoubleOut && inputMode === "darts") {
       const lastDartVal = currentTurnDarts[dartsCount - 1];
-      // multiplier war aktiv als der letzte Dart geworfen wurde oder es war Bull (50)
       const wasDoubleHit = multiplier === 2 || lastDartVal === 50;
       if (!wasDoubleHit) {
         triggerBust(currentPlayer, "Kein Doppel-Treffer");
@@ -233,7 +231,7 @@ export default function X01MatchPage() {
     if (currentPlayer?.includes("Bot")) return;
 
     let val = baseVal * multiplier;
-    if ((baseVal === 25 || baseVal === 50) && multiplier === 3) val = 50; // Triple Bull gibt es nicht
+    if ((baseVal === 25 || baseVal === 50) && multiplier === 3) val = 50;
 
     if (currentDartIndex < 3) {
       const newDarts = [...currentTurnDarts];
@@ -242,7 +240,7 @@ export default function X01MatchPage() {
 
       const nextIdx = currentDartIndex + 1;
       setCurrentDartIndex(nextIdx);
-      setMultiplier(1); // Multiplier nach Wurf zurücksetzen
+      setMultiplier(1);
 
       if (nextIdx === 3) {
         const sum = newDarts.reduce((a, b) => a + b, 0);
@@ -428,7 +426,7 @@ export default function X01MatchPage() {
           })}
         </div>
 
-        {/* RECHTE SEITE: KEYPAD (DIFFERENZIERT NACH MODUS) */}
+        {/* RECHTE SEITE: KEYPAD (MAXIMALER PLATZ FÜR EINZELNE DARTS) */}
         <div className="col-span-12 lg:col-span-5 bg-[#090d16] border border-white/10 rounded-3xl p-5 flex flex-col justify-between h-full relative shadow-xl">
           {isBotActive && (
             <div className="absolute inset-0 bg-black/70 backdrop-blur-xs z-20 rounded-3xl flex flex-col items-center justify-center space-y-2">
@@ -438,7 +436,7 @@ export default function X01MatchPage() {
           )}
 
           {/* INPUT MODUS AUSWAHL */}
-          <div className="space-y-3">
+          <div className="space-y-3 shrink-0">
             <div className="grid grid-cols-2 gap-2 bg-black/40 p-1 rounded-2xl border border-white/10">
               <button
                 onClick={() => setInputMode("darts")}
@@ -482,11 +480,11 @@ export default function X01MatchPage() {
             )}
           </div>
 
-          {/* DYNAMISCHES KEYPAD */}
+          {/* DYNAMISCHES KEYPAD (FÜLLT DEN GESAMTEN RESTPLATZ AUS) */}
           {inputMode === "darts" ? (
-            <div className="flex flex-col gap-2 my-1">
-              {/* Multiplikator-Buttons (Single, Double, Triple) */}
-              <div className="grid grid-cols-3 gap-2 bg-black/40 p-1 rounded-xl border border-white/10">
+            <div className="flex-1 flex flex-col gap-2 justify-center my-2">
+              {/* Multiplikator-Buttons */}
+              <div className="grid grid-cols-3 gap-2 bg-black/40 p-1.5 rounded-xl border border-white/10 shrink-0">
                 {[
                   { label: "Single 1x", val: 1 },
                   { label: "Double 2x", val: 2 },
@@ -495,9 +493,9 @@ export default function X01MatchPage() {
                   <button
                     key={m.val}
                     onClick={() => setMultiplier(m.val)}
-                    className={`py-1.5 rounded-lg font-bold text-xs uppercase transition-all cursor-pointer ${
+                    className={`py-2.5 rounded-lg font-bold text-xs uppercase transition-all cursor-pointer ${
                       multiplier === m.val
-                        ? m.val === 3 ? "bg-amber-400 text-black font-black" : m.val === 2 ? "bg-cyan-400 text-black font-black" : "bg-white/20 text-white"
+                        ? m.val === 3 ? "bg-amber-400 text-black font-black shadow-md shadow-amber-400/20" : m.val === 2 ? "bg-cyan-400 text-black font-black shadow-md shadow-cyan-400/20" : "bg-white/20 text-white"
                         : "text-slate-400 hover:text-white"
                     }`}
                   >
@@ -506,13 +504,13 @@ export default function X01MatchPage() {
                 ))}
               </div>
 
-              {/* Zahlenfelder 20 bis 1 */}
-              <div className="grid grid-cols-5 gap-1">
+              {/* Zahlenfelder 20 bis 1 (Größere Touch-Flächen für maximale Ausnutzung) */}
+              <div className="grid grid-cols-5 gap-1.5 flex-1">
                 {[20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((num) => (
                   <button
                     key={num}
                     onClick={() => handleDartSegmentClick(num)}
-                    className="py-2.5 bg-black/40 border border-white/10 hover:border-cyan-400 hover:bg-cyan-500/10 rounded-xl font-mono font-bold text-xs text-white transition-all cursor-pointer active:scale-95"
+                    className="bg-black/50 border border-white/10 hover:border-cyan-400 hover:bg-cyan-500/20 rounded-xl font-mono font-bold text-sm text-white transition-all cursor-pointer active:scale-95 flex items-center justify-center"
                   >
                     {multiplier > 1 ? `${multiplier === 3 ? 'T' : 'D'}${num}` : num}
                   </button>
@@ -520,39 +518,39 @@ export default function X01MatchPage() {
               </div>
 
               {/* Sonderfelder: 25, Bull, 0 */}
-              <div className="grid grid-cols-3 gap-1">
-                <button onClick={() => handleDartSegmentClick(25)} className="py-2 bg-black/40 border border-white/10 hover:border-cyan-400 rounded-xl font-mono font-bold text-xs text-white cursor-pointer">25</button>
-                <button onClick={() => handleDartSegmentClick(50)} className="py-2 bg-black/40 border border-white/10 hover:border-cyan-400 rounded-xl font-mono font-bold text-xs text-white cursor-pointer">Bull</button>
-                <button onClick={() => handleDartSegmentClick(0)} className="py-2 bg-black/40 border border-white/10 hover:border-cyan-400 rounded-xl font-mono font-bold text-xs text-white cursor-pointer">0</button>
+              <div className="grid grid-cols-3 gap-1.5 shrink-0">
+                <button onClick={() => handleDartSegmentClick(25)} className="py-3 bg-black/50 border border-white/10 hover:border-cyan-400 hover:bg-cyan-500/20 rounded-xl font-mono font-bold text-xs text-white cursor-pointer transition-all">25</button>
+                <button onClick={() => handleDartSegmentClick(50)} className="py-3 bg-black/50 border border-white/10 hover:border-cyan-400 hover:bg-cyan-500/20 rounded-xl font-mono font-bold text-xs text-white cursor-pointer transition-all">Bull</button>
+                <button onClick={() => handleDartSegmentClick(0)} className="py-3 bg-black/50 border border-white/10 hover:border-cyan-400 hover:bg-cyan-500/20 rounded-xl font-mono font-bold text-xs text-white cursor-pointer transition-all">0</button>
               </div>
             </div>
           ) : (
             /* KLASSISCHES NUMMERNFELD FÜR GESAMTEINGABE */
-            <div className="grid grid-cols-3 gap-2 my-2">
+            <div className="grid grid-cols-3 gap-2 my-auto">
               {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
                 <button
                   key={num}
                   onClick={() => handleTotalKeypadPress(num)}
-                  className="py-4 bg-[#121929] hover:bg-cyan-500/20 border border-white/10 hover:border-cyan-400 rounded-2xl font-mono font-bold text-lg text-white transition-all cursor-pointer active:scale-95"
+                  className="py-5 bg-[#121929] hover:bg-cyan-500/20 border border-white/10 hover:border-cyan-400 rounded-2xl font-mono font-bold text-lg text-white transition-all cursor-pointer active:scale-95"
                 >
                   {num}
                 </button>
               ))}
               <button
                 onClick={() => handleTotalKeypadPress("DEL")}
-                className="py-4 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-300 rounded-2xl font-mono font-bold text-xs uppercase cursor-pointer"
+                className="py-5 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-300 rounded-2xl font-mono font-bold text-xs uppercase cursor-pointer"
               >
                 DEL
               </button>
               <button
                 onClick={() => handleTotalKeypadPress(0)}
-                className="py-4 bg-[#121929] hover:bg-cyan-500/20 border border-white/10 hover:border-cyan-400 rounded-2xl font-mono font-bold text-lg text-white transition-all cursor-pointer active:scale-95"
+                className="py-5 bg-[#121929] hover:bg-cyan-500/20 border border-white/10 hover:border-cyan-400 rounded-2xl font-mono font-bold text-lg text-white transition-all cursor-pointer active:scale-95"
               >
                 0
               </button>
               <button
                 onClick={() => handleTotalKeypadPress("ENTER")}
-                className="py-4 bg-cyan-400 hover:bg-cyan-300 text-black rounded-2xl font-mono font-black text-xs uppercase tracking-wider cursor-pointer shadow-lg shadow-cyan-400/10"
+                className="py-5 bg-cyan-400 hover:bg-cyan-300 text-black rounded-2xl font-mono font-black text-xs uppercase tracking-wider cursor-pointer shadow-lg shadow-cyan-400/10"
               >
                 ENTER ↵
               </button>
