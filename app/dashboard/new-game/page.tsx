@@ -119,7 +119,8 @@ export default function NewGamePage() {
       startScore: selectedMode === "bob" ? 27 : startScore,
       checkoutMode: selectedMode === "x01" ? checkoutMode : null,
       legMode,
-      targetLegs: legMode === "Individuelle Legs" ? null : targetLegs,
+      // Korrektur: Wenn "First to" gewählt ist, nehmen wir explizit targetLegs, ansonsten Standard oder null
+      targetLegs: legMode === "Individuelle Legs" ? 99 : targetLegs,
       isManualEnd: legMode === "Individuelle Legs",
       isAeroFlyEnabled,
       players,
@@ -264,7 +265,7 @@ export default function NewGamePage() {
                   </div>
                 </div>
 
-                {/* NEU: LEGS KONFIGURATION */}
+                {/* LEGS KONFIGURATION */}
                 <div className="space-y-2">
                   <label className="text-xs font-black text-cyan-400 uppercase tracking-widest block">Leg Modus & Anzahl</label>
                   <div className="grid grid-cols-2 gap-3">
@@ -295,7 +296,6 @@ export default function NewGamePage() {
                     </motion.button>
                   </div>
 
-                  {/* Wenn "First to" gewählt ist, zeige Auswahl für die Anzahl */}
                   {legMode === "First to" && (
                     <div className="pt-2 flex gap-2 items-center">
                       <span className="text-xs text-slate-400 font-medium">Benötigte Legs zum Sieg:</span>
