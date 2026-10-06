@@ -81,6 +81,7 @@ export default function X01MatchPage() {
   const [totalPointsMatch, setTotalPointsMatch] = useState<{ [key: string]: number }>({});
   const [statsHigh, setStatsHigh] = useState<{ [key: string]: { s60: number; s100: number; s140: number; s180: number } }>({});
   const [bustMessage, setBustMessage] = useState<string | null>(null);
+  const [currentLegNumber, setCurrentLegNumber] = useState<number>(1);
 
   useEffect(() => {
     if (matchId) {
@@ -178,6 +179,7 @@ export default function X01MatchPage() {
     setCurrentDartIndex(0);
     setMultiplier(1);
     setTotalInputString("");
+    setCurrentLegNumber((prev) => prev + 1);
   };
 
   const finishMatch = (winnerName: string) => {
@@ -203,19 +205,11 @@ export default function X01MatchPage() {
     localStorage.setItem("aerodart_match_history", JSON.stringify(updated));
   };
 
-  // Exaktes Auslesen der im Konfigurator festgelegten Legs (matchData.legs)
   const getTargetLegs = () => {
-    if (!matchData || matchData.legs === undefined || matchData.legs === null) return 1;
-    
-    // Wenn es direkt als Zahl übergeben wurde (z.B. 1, 3, 5, 7)
-    if (typeof matchData.legs === "number") {
-      return matchData.legs;
-    }
-
-    // Falls es als String vorliegt (z.B. "3" oder "First to 3")
-    const str = String(matchData.legs).toLowerCase();
-    const num = parseInt(str.replace(/\D/g, ""), 10);
-    return isNaN(num) ? 1 : num;
+    if (!matchData || matchData.legs === undefined || matchData.legs === null) return 3;
+    if (typeof matchData.legs === "number") return matchData.legs;
+    const num = parseInt(String(matchData.legs).replace(/\D/g, ""), 10);
+    return isNaN(num) ? 3 : num;
   };
 
   const commitTurn = (scoredValue: number, dartsCount: number, finalTurnDartsArr: number[]) => {
@@ -273,8 +267,35 @@ export default function X01MatchPage() {
       const targetLegs = getTargetLegs();
       setLegWinner(currentPlayer);
 
-      if (currentWins >= targetLegs) {
-        finishMatch(currentPlayer);
+      // Hier wird geprüft, ob es ein individueller Leg-Modus ist oder Best-of
+      const isIndividualLegs = matchData.legMode === "Individuelle Legs" || matchData.isIndividual;
+      
+      let matchOver = false;
+      if (isIndividualLegs) {
+        // Bei individuellen Legs wird das Match erst beendet, wenn alle eingestellten Legs gespielt wurden
+        if (currentLegNumber >= targetLegs) {
+          matchOver = true;
+        }
+      } else {
+        // Bei "First to..." gewinnt, wer die Mehrheit hat (z.B. Best of 3 -> 2 Wins)
+        const requiredWins = Math.floor(targetLegs / 2) + 1;
+        if (currentWins >= requiredWins || currentLegNumber >= targetLegs) {
+          matchOver = true;
+        }
+      }
+
+      if (matchOver) {
+        // Ermittle den Spieler mit den meisten Leg-Siegen als Match-Gewinner
+        let overallWinner = currentPlayer;
+        let maxWins = -1;
+        matchData.players.forEach((p: string) => {
+          const wins = newWins[p] || 0;
+          if (wins > maxWins) {
+            maxWins = wins;
+            overallWinner = p;
+          }
+        });
+        finishMatch(overallWinner);
       } else {
         setIsLegFinished(true);
       }
@@ -388,8 +409,31 @@ export default function X01MatchPage() {
       const targetLegs = getTargetLegs();
 
       setLegWinner(botName);
-      if (currentWins >= targetLegs) {
-        finishMatch(botName);
+
+      const isIndividualLegs = matchData.legMode === "Individuelle Legs" || matchData.isIndividual;
+      let matchOver = false;
+      if (isIndividualLegs) {
+        if (currentLegNumber >= targetLegs) {
+          matchOver = true;
+        }
+      } else {
+        const requiredWins = Math.floor(targetLegs / 2) + 1;
+        if (currentWins >= requiredWins || currentLegNumber >= targetLegs) {
+          matchOver = true;
+        }
+      }
+
+      if (matchOver) {
+        let overallWinner = botName;
+        let maxWins = -1;
+        matchData.players.forEach((p: string) => {
+          const wins = newWins[p] || 0;
+          if (wins > maxWins) {
+            maxWins = wins;
+            overallWinner = p;
+          }
+        });
+        finishMatch(overallWinner);
       } else {
         setIsLegFinished(true);
       }
@@ -430,7 +474,7 @@ export default function X01MatchPage() {
 
         <div className="flex items-center gap-3">
           <div className="bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-mono font-bold px-4 py-1.5 rounded-full uppercase">
-            X01 ({matchData.startScore}) • {matchData.checkoutMode} • Ziel: {matchData.legs}
+            X01 ({matchData.startScore}) • Leg {currentLegNumber} von {getTargetLegs()}
           </div>
           <button
             onClick={() => setScoreUpdateMode(scoreUpdateMode === "immediate" ? "end" : "immediate")}
@@ -463,7 +507,7 @@ export default function X01MatchPage() {
         <div className="absolute inset-0 bg-black/90 z-50 flex items-center justify-center p-6">
           <div className="bg-[#090d16] border border-cyan-500/40 rounded-3xl p-8 max-w-md w-full text-center space-y-6 shadow-2xl animate-in zoom-in-95">
             <div className="space-y-2">
-              <span className="text-xs font-mono uppercase text-cyan-400 tracking-widest font-bold">Leg Beendet</span>
+              <span className="text-xs font-mono uppercase text-cyan-400 tracking-widest font-bold">Leg {currentLegNumber} Beendet</span>
               <h2 className="text-3xl font-black font-mono text-white">Gewinner: <span className="text-cyan-400">{legWinner}</span></h2>
               <p className="text-xs text-slate-400 font-mono">Stand: {matchData.players.map((p: string) => `${p}: ${legWins[p] || 0}`).join(" | ")}</p>
             </div>
@@ -473,7 +517,7 @@ export default function X01MatchPage() {
                 onClick={startNextLeg}
                 className="w-full py-4 bg-cyan-400 hover:bg-cyan-300 text-black font-black rounded-xl text-xs uppercase cursor-pointer transition-all shadow-lg shadow-cyan-400/20"
               >
-                Nächstes Leg starten ➔
+                Nächstes Leg starten (Leg {currentLegNumber + 1}) ➔
               </button>
               <button
                 onClick={() => router.push("/dashboard")}
