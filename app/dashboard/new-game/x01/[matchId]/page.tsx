@@ -192,7 +192,7 @@ export default function X01MatchPage() {
           ...m,
           status: "completed",
           winner: winnerName,
-          legWins,
+                    legWins,
           totalDartsMatch,
           totalPointsMatch,
           statsHigh,
@@ -206,8 +206,23 @@ export default function X01MatchPage() {
   const getTargetLegs = () => {
     if (!matchData || matchData.legs === undefined || matchData.legs === null) return 3;
     if (typeof matchData.legs === "number") return matchData.legs;
-    const num = parseInt(String(matchData.legs).replace(/\D/g, ""), 10);
+    const matchStr = String(matchData.legs);
+    const num = parseInt(matchStr.replace(/\D/g, ""), 10);
     return isNaN(num) ? 3 : num;
+  };
+
+  const checkMatchOver = (currentWins: number) => {
+    const targetLegs = getTargetLegs();
+    const isIndividualLegs = matchData.legMode === "Individuelle Legs" || matchData.isIndividual;
+
+    if (isIndividualLegs) {
+      // Bei individuellen Legs wird gespielt, bis alle Legs absolviert sind
+      return currentLegNumber >= targetLegs;
+    } else {
+       // Bei Best of X gewinnt, wer die Mehrheit hat (z.B. 2 von 3, 3 von 5)
+       const requiredWins = Math.floor(targetLegs / 2) + 1;
+       return currentWins >= requiredWins || currentLegNumber >= targetLegs;
+    }
   };
 
   const commitTurn = (scoredValue: number, dartsCount: number, finalTurnDartsArr: number[]) => {
@@ -261,25 +276,9 @@ export default function X01MatchPage() {
       const currentWins = (legWins[currentPlayer] || 0) + 1;
       const newWins: { [key: string]: number } = { ...legWins, [currentPlayer]: currentWins };
       setLegWins(newWins);
-
-      const targetLegs = getTargetLegs();
       setLegWinner(currentPlayer);
 
-      const isIndividualLegs = matchData.legMode === "Individuelle Legs" || matchData.isIndividual;
-      
-      let matchOver = false;
-      if (isIndividualLegs) {
-        if (currentLegNumber >= targetLegs) {
-          matchOver = true;
-        }
-      } else {
-        const requiredWins = Math.floor(targetLegs / 2) + 1;
-        if (currentWins >= requiredWins || currentLegNumber >= targetLegs) {
-          matchOver = true;
-        }
-      }
-
-      if (matchOver) {
+      if (checkMatchOver(currentWins)) {
         let overallWinner = currentPlayer;
         let maxWins = -1;
         matchData.players.forEach((p: string) => {
@@ -400,24 +399,9 @@ export default function X01MatchPage() {
       const currentWins = (legWins[botName] || 0) + 1;
       const newWins: { [key: string]: number } = { ...legWins, [botName]: currentWins };
       setLegWins(newWins);
-      const targetLegs = getTargetLegs();
-
       setLegWinner(botName);
 
-      const isIndividualLegs = matchData.legMode === "Individuelle Legs" || matchData.isIndividual;
-      let matchOver = false;
-      if (isIndividualLegs) {
-        if (currentLegNumber >= targetLegs) {
-          matchOver = true;
-        }
-      } else {
-        const requiredWins = Math.floor(targetLegs / 2) + 1;
-        if (currentWins >= requiredWins || currentLegNumber >= targetLegs) {
-          matchOver = true;
-        }
-      }
-
-      if (matchOver) {
+      if (checkMatchOver(currentWins)) {
         let overallWinner = botName;
         let maxWins = -1;
         matchData.players.forEach((p: string) => {
