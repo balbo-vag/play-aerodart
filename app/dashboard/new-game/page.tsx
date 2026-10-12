@@ -10,6 +10,224 @@ import Sidebar from "@/components/Sidebar";
 import UserProfileModal from "@/components/UserProfileModal";
 import { supabase } from "@/lib/supabase";
 
+/* ------------------------------------------------------------------ */
+/*  Kleine UI-Bausteine (nur Darstellung, keine Spiellogik)            */
+/* ------------------------------------------------------------------ */
+
+function SectionLabel({ step, children }: { step?: number; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-2.5">
+      {step !== undefined && (
+        <span className="grid h-5 w-5 place-items-center rounded-md border border-cyan-400/40 bg-cyan-400/10 text-[10px] font-black text-cyan-300">
+          {step}
+        </span>
+      )}
+      <label className="block text-[11px] font-black uppercase tracking-[0.22em] text-cyan-300">
+        {children}
+      </label>
+      <span className="h-px flex-1 bg-gradient-to-r from-cyan-400/30 to-transparent" />
+    </div>
+  );
+}
+
+function OptionButton({
+  active,
+  onClick,
+  children,
+  className = "",
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <motion.button
+      type="button"
+      whileHover={{ y: -2 }}
+      whileTap={{ scale: 0.95 }}
+      onClick={onClick}
+      className={`relative cursor-pointer overflow-hidden rounded-2xl border font-extrabold transition-all duration-300 ${
+        active
+          ? "border-cyan-300/80 bg-gradient-to-br from-cyan-400 to-blue-500 text-slate-950 shadow-[0_0_28px_rgba(34,211,238,0.4)]"
+          : "border-white/10 bg-white/[0.03] text-slate-300 backdrop-blur-xl hover:border-cyan-400/30 hover:bg-white/[0.06]"
+      } ${className}`}
+    >
+      {children}
+    </motion.button>
+  );
+}
+
+function CloseButton({ onClick }: { onClick: () => void }) {
+  return (
+    <motion.button
+      type="button"
+      whileHover={{ rotate: 90 }}
+      whileTap={{ scale: 0.9 }}
+      onClick={onClick}
+      className="cursor-pointer rounded-xl border border-white/10 bg-white/5 px-3.5 py-1.5 text-xs text-slate-400 transition-colors hover:border-rose-400/40 hover:text-white"
+    >
+      Schließen ✕
+    </motion.button>
+  );
+}
+
+function PrimaryCta({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <motion.button
+      type="button"
+      whileHover={{ scale: 1.015 }}
+      whileTap={{ scale: 0.97 }}
+      onClick={onClick}
+      className="group relative mt-2 w-full cursor-pointer overflow-hidden rounded-2xl bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-500 py-4 text-xs font-black uppercase tracking-[0.18em] text-slate-950 shadow-[0_0_40px_rgba(34,211,238,0.35)] transition-shadow hover:shadow-[0_0_60px_rgba(34,211,238,0.55)]"
+    >
+      <span className="relative z-10">{children}</span>
+      <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/40 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
+    </motion.button>
+  );
+}
+
+interface PlayerPanelProps {
+  players: string[];
+  playerNameInput: string;
+  setPlayerNameInput: (v: string) => void;
+  botAvg: number;
+  setBotAvg: (v: number) => void;
+  onAddPlayer: () => void;
+  onAddBot: () => void;
+  onRemovePlayer: (index: number) => void;
+}
+
+function PlayerPanel({
+  players,
+  playerNameInput,
+  setPlayerNameInput,
+  botAvg,
+  setBotAvg,
+  onAddPlayer,
+  onAddBot,
+  onRemovePlayer,
+}: PlayerPanelProps) {
+  return (
+    <div className="space-y-4">
+      <div className="flex gap-2">
+        <input
+          type="text"
+          placeholder="Spielername eingeben..."
+          value={playerNameInput}
+          onChange={(e) => setPlayerNameInput(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && onAddPlayer()}
+          className="flex-1 rounded-xl border border-white/10 bg-black/50 px-4 py-3 text-xs font-medium text-white placeholder-slate-600 transition-all focus:border-cyan-400/60 focus:shadow-[0_0_25px_rgba(34,211,238,0.15)] focus:outline-none"
+        />
+        <motion.button
+          type="button"
+          whileHover={{ scale: 1.03 }}
+          whileTap={{ scale: 0.95 }}
+          onClick={onAddPlayer}
+          className="cursor-pointer rounded-xl border border-white/10 bg-white/10 px-5 py-3 text-xs font-bold text-white transition-all hover:bg-white/20"
+        >
+          Hinzufügen
+        </motion.button>
+      </div>
+
+      <div className="space-y-3.5 rounded-2xl border border-white/10 bg-black/30 p-4 backdrop-blur-xl">
+        <div className="flex items-center justify-between text-xs font-bold">
+          <span className="text-slate-300">
+            Bot Stärke (AVG):{" "}
+            <strong className="rounded-md bg-cyan-400/10 px-2 py-0.5 text-cyan-300 tabular-nums">{botAvg}</strong>
+          </span>
+          <span className="text-[10px] text-slate-500">20 - 120</span>
+        </div>
+
+        <input
+          type="range"
+          min="20"
+          max="120"
+          step="5"
+          value={botAvg}
+          onChange={(e) => setBotAvg(Number(e.target.value))}
+          className="w-full cursor-pointer accent-cyan-400"
+        />
+
+        <motion.button
+          type="button"
+          whileHover={{ scale: 1.01 }}
+          whileTap={{ scale: 0.97 }}
+          onClick={onAddBot}
+          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-cyan-500/40 bg-cyan-950/60 py-3 text-xs font-bold text-cyan-300 transition-all hover:bg-cyan-900/60 hover:shadow-[0_0_25px_rgba(34,211,238,0.2)]"
+        >
+          🤖 Bot hinzufügen ({botAvg} AVG)
+        </motion.button>
+      </div>
+
+      <div className="flex min-h-[72px] flex-wrap items-center gap-2 rounded-2xl border border-dashed border-white/10 bg-black/40 p-4">
+        {players.length === 0 ? (
+          <p className="w-full text-center text-xs text-slate-500">Noch keine Spieler hinzugefügt.</p>
+        ) : (
+          players.map((player, idx) => (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.8 }}
+              key={idx}
+              className="flex items-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-1.5 text-xs font-bold text-cyan-200 shadow-[0_0_18px_rgba(34,211,238,0.1)]"
+            >
+              <span>{player.includes("Bot") ? `🤖 ${player}` : `👤 ${player}`}</span>
+              <button
+                type="button"
+                onClick={() => onRemovePlayer(idx)}
+                className="ml-1 cursor-pointer text-sm text-slate-400 transition-colors hover:text-rose-400"
+              >
+                ✕
+              </button>
+            </motion.div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ConfigShell({
+  title,
+  subtitle,
+  onClose,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, height: 0, scale: 0.98 }}
+      animate={{ opacity: 1, height: "auto", scale: 1 }}
+      exit={{ opacity: 0, height: 0, scale: 0.98 }}
+      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+      className="overflow-hidden"
+    >
+      <div className="relative rounded-[1.75rem] bg-gradient-to-br from-cyan-400/50 via-white/[0.06] to-indigo-500/50 p-px shadow-[0_0_60px_rgba(34,211,238,0.15)]">
+        <div className="relative space-y-7 overflow-hidden rounded-[1.7rem] bg-[#070b14]/95 p-6 backdrop-blur-2xl sm:p-8">
+          <div className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-cyan-500/10 blur-[90px]" />
+          <div className="relative flex items-center justify-between gap-4 border-b border-white/[0.08] pb-5">
+            <div>
+              <h2 className="text-xl font-black tracking-tight text-white">{title}</h2>
+              <p className="mt-1 text-xs text-slate-400">{subtitle}</p>
+            </div>
+            <CloseButton onClick={onClose} />
+          </div>
+          <div className="relative space-y-7">{children}</div>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Seite                                                              */
+/* ------------------------------------------------------------------ */
+
 export default function NewGamePage() {
   const router = useRouter();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -20,14 +238,14 @@ export default function NewGamePage() {
 
   // Modus-Konfigurations-States
   const [selectedMode, setSelectedMode] = useState<string | null>(null);
-  
+
   // X01 Konfigurations-States
   const [startScore, setStartScore] = useState<number>(501);
   const [checkoutMode, setCheckoutMode] = useState<string>("Double Out");
   const [legMode, setLegMode] = useState<"First to" | "Individuelle Legs">("First to");
   const [targetLegs, setTargetLegs] = useState<number>(3);
   const [isManualEnd, setIsManualEnd] = useState<boolean>(false);
-  
+
   // BOB'S 27 Konfigurations-States
   const [bobStartDouble, setBobStartDouble] = useState<number>(1);
 
@@ -157,416 +375,313 @@ export default function NewGamePage() {
     }
   };
 
+  const handleCardMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
+    e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
+  };
+
+  const playerPanelProps: PlayerPanelProps = {
+    players,
+    playerNameInput,
+    setPlayerNameInput,
+    botAvg,
+    setBotAvg,
+    onAddPlayer: handleAddPlayer,
+    onAddBot: handleAddBot,
+    onRemovePlayer: handleRemovePlayer,
+  };
+
   return (
-    <div className="min-h-screen bg-[#030408] text-slate-100 font-sans pb-36 lg:pl-64 relative overflow-hidden selection:bg-cyan-500 selection:text-black">
-      
-      {/* 🌊 Liquid Glass Ambient Background Blobs */}
-      <div className="absolute -top-32 left-1/4 w-[700px] h-[700px] bg-cyan-600/10 rounded-full blur-[180px] pointer-events-none animate-pulse duration-1000" />
-      <div className="absolute top-1/4 right-[-10%] w-[600px] h-[600px] bg-indigo-600/10 rounded-full blur-[180px] pointer-events-none" />
+    <div className="relative min-h-screen overflow-hidden bg-[#02030a] pb-36 font-sans text-slate-100 selection:bg-cyan-400 selection:text-black lg:pl-64">
+      <style>{`
+        @keyframes ng-aurora { 0%,100% { transform: translate(0,0) scale(1) } 33% { transform: translate(50px,-30px) scale(1.12) } 66% { transform: translate(-40px,25px) scale(.95) } }
+        @keyframes ng-shimmer { to { background-position: 200% center } }
+        @keyframes ng-ping { 0% { transform: scale(1); opacity: .7 } 100% { transform: scale(2.6); opacity: 0 } }
+        .ng-card::before {
+          content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+          background: radial-gradient(340px circle at var(--mx,50%) var(--my,50%), rgba(34,211,238,.16), transparent 60%);
+          opacity: 0; transition: opacity .3s;
+        }
+        .ng-card.ng-live:hover::before { opacity: 1 }
+        .ng-card::after {
+          content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+          background: radial-gradient(240px circle at var(--mx,50%) var(--my,50%), rgba(34,211,238,.85), transparent 65%);
+          -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+          -webkit-mask-composite: xor; mask-composite: exclude;
+          opacity: 0; transition: opacity .3s;
+        }
+        .ng-card.ng-live:hover::after { opacity: 1 }
+        @media (prefers-reduced-motion: reduce) {
+          *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important }
+        }
+      `}</style>
+
+      {/* Hintergrund: Grid + Aurora + Vignette */}
+      <div
+        className="pointer-events-none absolute inset-0 opacity-[0.35]"
+        style={{
+          backgroundImage:
+            "linear-gradient(rgba(148,163,184,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,.08) 1px, transparent 1px)",
+          backgroundSize: "56px 56px",
+          maskImage: "radial-gradient(ellipse at 50% 0%, black 20%, transparent 75%)",
+          WebkitMaskImage: "radial-gradient(ellipse at 50% 0%, black 20%, transparent 75%)",
+        }}
+      />
+      <div className="pointer-events-none absolute -top-40 left-1/4 h-[680px] w-[680px] rounded-full bg-cyan-500/15 blur-[170px]" style={{ animation: "ng-aurora 20s ease-in-out infinite" }} />
+      <div className="pointer-events-none absolute right-[-10%] top-1/4 h-[620px] w-[620px] rounded-full bg-indigo-600/15 blur-[170px]" style={{ animation: "ng-aurora 25s ease-in-out infinite reverse" }} />
+      <div className="pointer-events-none absolute bottom-0 left-1/3 h-[460px] w-[460px] rounded-full bg-fuchsia-600/[0.07] blur-[160px]" style={{ animation: "ng-aurora 30s ease-in-out infinite" }} />
+      <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.6) 100%)" }} />
 
       {/* Seitenleiste */}
       <Sidebar onOpenProfile={() => setIsProfileOpen(true)} />
 
-      {/* 🌟 Liquid Glass Header */}
-      <header className="px-8 py-5 flex items-center justify-between border-b border-white/[0.08] bg-[#030408]/60 sticky top-0 z-40 backdrop-blur-3xl shadow-[0_4px_30px_rgba(0,0,0,0.3)]">
-        <Link href="/dashboard" prefetch={true} className="flex items-center cursor-pointer">
-          <div className="relative w-36 h-10">
-            <Image 
-              src="/logo.png" 
-              alt="AeroDart Logo" 
-              fill 
-              className="object-contain object-left" 
-              priority 
+      {/* Header */}
+      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-white/[0.08] bg-[#02030a]/60 px-6 py-4 shadow-[0_4px_30px_rgba(0,0,0,0.35)] backdrop-blur-3xl sm:px-8 sm:py-5">
+        <Link href="/dashboard" prefetch={true} className="flex cursor-pointer items-center">
+          <div className="relative h-10 w-36">
+            <Image
+              src="/logo.png"
+              alt="AeroDart Logo"
+              fill
+              className="object-contain object-left drop-shadow-[0_0_14px_rgba(34,211,238,0.35)]"
+              priority
             />
           </div>
         </Link>
-        <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.95 }}>
-          <Link 
+        <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.95 }}>
+          <Link
             href="/dashboard"
-            prefetch={true} 
-            className="text-xs font-semibold text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 px-4 py-2.5 rounded-2xl hover:bg-cyan-500/20 transition-all shadow-[0_0_20px_rgba(34,211,238,0.15)] backdrop-blur-xl inline-block"
+            prefetch={true}
+            className="inline-block rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2.5 text-xs font-semibold text-cyan-300 shadow-[0_0_20px_rgba(34,211,238,0.15)] backdrop-blur-xl transition-all hover:bg-cyan-500/20 hover:shadow-[0_0_30px_rgba(34,211,238,0.3)]"
           >
             ← Dashboard
           </Link>
         </motion.div>
       </header>
 
-      {/* 🚀 Main Content */}
-      <main className="max-w-5xl mx-auto px-6 py-10 space-y-8 relative z-10">
-        <div>
-          <h1 className="text-3xl font-black text-white tracking-tight">Wähle deinen Spielmodus</h1>
-          <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">Klicke auf einen Modus, um ihn im nächsten Schritt anzupassen.</p>
-        </div>
+      {/* Main Content */}
+      <main className="relative z-10 mx-auto max-w-5xl space-y-9 px-6 py-10">
+        {/* Titel */}
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+          className="space-y-3"
+        >
+          <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.25em] text-slate-300 backdrop-blur-xl">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full rounded-full bg-cyan-400" style={{ animation: "ng-ping 1.8s ease-out infinite" }} />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-cyan-300" />
+            </span>
+            Neues Spiel
+          </div>
+          <h1 className="text-4xl font-black tracking-tight text-white sm:text-5xl">
+            Wähle deinen{" "}
+            <span
+              className="bg-clip-text text-transparent"
+              style={{
+                backgroundImage: "linear-gradient(90deg,#67e8f9,#3b82f6,#a78bfa,#67e8f9)",
+                backgroundSize: "200% auto",
+                animation: "ng-shimmer 6s linear infinite",
+              }}
+            >
+              Spielmodus
+            </span>
+          </h1>
+          <p className="max-w-xl text-sm leading-relaxed text-slate-400">
+            Klicke auf einen Modus, um ihn im nächsten Schritt anzupassen.
+          </p>
+        </motion.div>
 
-        {/* X01 KONFIGURATOR MODAL */}
+        {/* X01 KONFIGURATOR */}
         <AnimatePresence>
           {selectedMode === "x01" && (
-            <motion.div 
-              initial={{ opacity: 0, height: 0, scale: 0.98 }}
-              animate={{ opacity: 1, height: "auto", scale: 1 }}
-              exit={{ opacity: 0, height: 0, scale: 0.98 }}
-              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-              className="overflow-hidden"
+            <ConfigShell
+              key="x01-config"
+              title="X01 Match Konfigurator"
+              subtitle="Konfiguriere Legs, Sets und Bot-Stärken für die Datenbank."
+              onClose={() => setSelectedMode(null)}
             >
-              <div className="bg-[#090d16]/90 backdrop-blur-2xl border border-cyan-500/30 rounded-3xl p-7 space-y-6 shadow-[0_0_40px_rgba(34,211,238,0.12)]">
-                <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
-                  <div>
-                    <h2 className="text-xl font-black text-white tracking-tight">X01 Match Konfigurator</h2>
-                    <p className="text-xs text-slate-400">Konfiguriere Legs, Sets und Bot-Stärken für die Datenbank.</p>
-                  </div>
-                  <motion.button 
-                    whileTap={{ scale: 0.9 }}
-                    onClick={() => setSelectedMode(null)}
-                    className="text-xs text-slate-400 hover:text-white bg-white/5 px-3.5 py-1.5 rounded-xl border border-white/10 transition-all"
-                  >
-                    Schließen ✕
-                  </motion.button>
+              {/* START SCORE */}
+              <div className="space-y-3">
+                <SectionLabel step={1}>Start Score</SectionLabel>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {[301, 501, 701, 1001].map((score) => (
+                    <OptionButton key={score} active={startScore === score} onClick={() => setStartScore(score)} className="py-3.5 text-sm tabular-nums">
+                      {score}
+                    </OptionButton>
+                  ))}
                 </div>
-
-                {/* START SCORE */}
-                <div className="space-y-2">
-                  <label className="text-xs font-black text-cyan-400 uppercase tracking-widest block">Start Score</label>
-                  <div className="grid grid-cols-4 gap-3">
-                    {[301, 501, 701, 1001].map((score) => (
-                      <motion.button
-                        key={score}
-                        whileTap={{ scale: 0.95 }}
-                        onClick={() => setStartScore(score)}
-                        className={`py-3 rounded-2xl border text-sm font-extrabold transition-all cursor-pointer ${
-                          startScore === score
-                            ? "bg-cyan-500 border-cyan-400 text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.3)]"
-                            : "bg-black/40 border-white/10 text-slate-300 hover:border-white/20"
-                        }`}
-                      >
-                        {score}
-                      </motion.button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* CHECKOUT MODUS */}
-                <div className="space-y-2">
-                  <label className="text-xs font-black text-cyan-400 uppercase tracking-widest block">Checkout Modus</label>
-                  <div className="grid grid-cols-3 gap-3">
-                    {["Straight Out", "Double Out", "Master Out"].map((mode) => (
-                      <motion.button
-                        key={mode}
-                        whileTap={{ scale: 0.95 }}
-                        onClick={() => setCheckoutMode(mode)}
-                        className={`py-3 rounded-2xl border text-xs font-extrabold transition-all cursor-pointer ${
-                          checkoutMode === mode
-                            ? "bg-cyan-500 border-cyan-400 text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.3)]"
-                            : "bg-black/40 border-white/10 text-slate-300 hover:border-white/20"
-                        }`}
-                      >
-                        {mode}
-                      </motion.button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* LEGS KONFIGURATION */}
-                <div className="space-y-2">
-                  <label className="text-xs font-black text-cyan-400 uppercase tracking-widest block">Leg Modus & Anzahl</label>
-                  <div className="grid grid-cols-2 gap-3">
-                    <motion.button
-                      whileTap={{ scale: 0.95 }}
-                      onClick={() => setLegMode("First to")}
-                      className={`py-3 px-4 rounded-2xl border text-xs font-extrabold transition-all cursor-pointer flex items-center justify-between ${
-                        legMode === "First to"
-                          ? "bg-cyan-500 border-cyan-400 text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.3)]"
-                          : "bg-black/40 border-white/10 text-slate-300 hover:border-white/20"
-                      }`}
-                    >
-                      <span>First to...</span>
-                      <span className="text-[10px] opacity-80">Fester Modus</span>
-                    </motion.button>
-
-                    <motion.button
-                      whileTap={{ scale: 0.95 }}
-                      onClick={() => setLegMode("Individuelle Legs")}
-                      className={`py-3 px-4 rounded-2xl border text-xs font-extrabold transition-all cursor-pointer flex items-center justify-between ${
-                        legMode === "Individuelle Legs"
-                          ? "bg-cyan-500 border-cyan-400 text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.3)]"
-                          : "bg-black/40 border-white/10 text-slate-300 hover:border-white/20"
-                      }`}
-                    >
-                      <span>Individuelle Legs</span>
-                      <span className="text-[10px] opacity-80">Popup nach jedem Leg</span>
-                    </motion.button>
-                  </div>
-
-                  {legMode === "First to" && (
-                    <div className="pt-2 flex gap-2 items-center">
-                      <span className="text-xs text-slate-400 font-medium">Benötigte Legs zum Sieg:</span>
-                      <div className="flex gap-2">
-                        {[1, 2, 3, 5, 7].map((num) => (
-                          <button
-                            key={num}
-                            onClick={() => setTargetLegs(num)}
-                            className={`w-9 h-9 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
-                              targetLegs === num
-                                ? "bg-cyan-400/20 border-cyan-400 text-cyan-300"
-                                : "bg-black/30 border-white/10 text-slate-400 hover:text-white"
-                            }`}
-                          >
-                            {num}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* SPIELER & BOTS SECTION */}
-                <div className="space-y-4 pt-2">
-                  <label className="text-xs font-black text-cyan-400 uppercase tracking-widest block">
-                    Spieler & Bots hinzufügen
-                  </label>
-
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      placeholder="Spielername eingeben..."
-                      value={playerNameInput}
-                      onChange={(e) => setPlayerNameInput(e.target.value)}
-                      onKeyDown={(e) => e.key === "Enter" && handleAddPlayer()}
-                      className="flex-1 bg-black/50 border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-cyan-400 font-medium"
-                    />
-                    <motion.button
-                      whileTap={{ scale: 0.95 }}
-                      onClick={handleAddPlayer}
-                      className="bg-white/10 hover:bg-white/20 text-white border border-white/10 px-5 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer"
-                    >
-                      Hinzufügen
-                    </motion.button>
-                  </div>
-
-                  <div className="bg-black/30 border border-white/10 rounded-2xl p-4 space-y-3">
-                    <div className="flex items-center justify-between text-xs font-bold">
-                      <span className="text-slate-300">Bot Stärke (AVG): <strong className="text-cyan-300">{botAvg}</strong></span>
-                      <span className="text-slate-500 text-[10px]">20 - 120</span>
-                    </div>
-
-                    <input
-                      type="range"
-                      min="20"
-                      max="120"
-                      step="5"
-                      value={botAvg}
-                      onChange={(e) => setBotAvg(Number(e.target.value))}
-                      className="w-full accent-cyan-400 cursor-pointer"
-                    />
-
-                    <motion.button
-                      whileTap={{ scale: 0.97 }}
-                      onClick={handleAddBot}
-                      className="w-full py-2.5 bg-cyan-950/60 hover:bg-cyan-900/60 border border-cyan-500/40 text-cyan-300 font-bold text-xs rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2"
-                    >
-                      🤖 Bot hinzufügen ({botAvg} AVG)
-                    </motion.button>
-                  </div>
-
-                  <div className="bg-black/40 border border-white/10 rounded-2xl p-4 min-h-[70px] flex flex-wrap gap-2 items-center">
-                    {players.length === 0 ? (
-                      <p className="text-xs text-slate-500 text-center w-full">Noch keine Spieler hinzugefügt.</p>
-                    ) : (
-                      players.map((player, idx) => (
-                        <motion.div
-                          initial={{ opacity: 0, scale: 0.8 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          exit={{ opacity: 0, scale: 0.8 }}
-                          key={idx}
-                          className="bg-cyan-500/10 border border-cyan-500/30 text-cyan-200 text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-2"
-                        >
-                          <span>{player.includes("Bot") ? `🤖 ${player}` : `👤 ${player}`}</span>
-                          <button
-                            onClick={() => handleRemovePlayer(idx)}
-                            className="text-slate-400 hover:text-rose-400 text-sm ml-1 transition-colors cursor-pointer"
-                          >
-                            ✕
-                          </button>
-                        </motion.div>
-                      ))
-                    )}
-                  </div>
-                </div>
-
-                {/* MATCH STARTEN BUTTON */}
-                <motion.button
-                  whileHover={{ scale: 1.01 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={handleStartMatch}
-                  className="w-full py-4 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black rounded-2xl uppercase tracking-wider transition-all text-xs shadow-lg hover:shadow-cyan-500/20 cursor-pointer mt-4"
-                >
-                  X01 Match Speichern & Starten 🎯
-                </motion.button>
               </div>
-            </motion.div>
+
+              {/* CHECKOUT MODUS */}
+              <div className="space-y-3">
+                <SectionLabel step={2}>Checkout Modus</SectionLabel>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  {["Straight Out", "Double Out", "Master Out"].map((mode) => (
+                    <OptionButton key={mode} active={checkoutMode === mode} onClick={() => setCheckoutMode(mode)} className="py-3.5 text-xs">
+                      {mode}
+                    </OptionButton>
+                  ))}
+                </div>
+              </div>
+
+              {/* LEGS KONFIGURATION */}
+              <div className="space-y-3">
+                <SectionLabel step={3}>Leg Modus & Anzahl</SectionLabel>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <OptionButton active={legMode === "First to"} onClick={() => setLegMode("First to")} className="flex items-center justify-between px-4 py-3.5 text-xs">
+                    <span>First to...</span>
+                    <span className="text-[10px] opacity-80">Fester Modus</span>
+                  </OptionButton>
+                  <OptionButton active={legMode === "Individuelle Legs"} onClick={() => setLegMode("Individuelle Legs")} className="flex items-center justify-between px-4 py-3.5 text-xs">
+                    <span>Individuelle Legs</span>
+                    <span className="text-[10px] opacity-80">Popup nach jedem Leg</span>
+                  </OptionButton>
+                </div>
+
+                <AnimatePresence initial={false}>
+                  {legMode === "First to" && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      className="overflow-hidden"
+                    >
+                      <div className="flex flex-wrap items-center gap-3 pt-2">
+                        <span className="text-xs font-medium text-slate-400">Benötigte Legs zum Sieg:</span>
+                        <div className="flex gap-2">
+                          {[1, 2, 3, 5, 7].map((num) => (
+                            <button
+                              type="button"
+                              key={num}
+                              onClick={() => setTargetLegs(num)}
+                              className={`h-10 w-10 cursor-pointer rounded-xl border text-xs font-bold transition-all ${
+                                targetLegs === num
+                                  ? "border-cyan-400 bg-cyan-400/20 text-cyan-300 shadow-[0_0_20px_rgba(34,211,238,0.3)]"
+                                  : "border-white/10 bg-black/30 text-slate-400 hover:border-cyan-400/30 hover:text-white"
+                              }`}
+                            >
+                              {num}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {/* SPIELER & BOTS */}
+              <div className="space-y-4">
+                <SectionLabel step={4}>Spieler & Bots hinzufügen</SectionLabel>
+                <PlayerPanel {...playerPanelProps} />
+              </div>
+
+              <PrimaryCta onClick={handleStartMatch}>X01 Match Speichern & Starten 🎯</PrimaryCta>
+            </ConfigShell>
           )}
         </AnimatePresence>
 
-        {/* BOB'S 27 KONFIGURATOR MODAL */}
+        {/* BOB'S 27 KONFIGURATOR */}
         <AnimatePresence>
           {selectedMode === "bob" && (
-            <motion.div 
-              initial={{ opacity: 0, height: 0, scale: 0.98 }}
-              animate={{ opacity: 1, height: "auto", scale: 1 }}
-              exit={{ opacity: 0, height: 0, scale: 0.98 }}
-              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-              className="overflow-hidden"
+            <ConfigShell
+              key="bob-config"
+              title="Bob's 27 Konfigurator"
+              subtitle="Trainiere deine Doppel von Doppel 1 bis Doppel 20 inklusive Bullseye."
+              onClose={() => setSelectedMode(null)}
             >
-              <div className="bg-[#090d16]/90 backdrop-blur-2xl border border-cyan-500/30 rounded-3xl p-7 space-y-6 shadow-[0_0_40px_rgba(34,211,238,0.12)]">
-                <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
-                  <div>
-                    <h2 className="text-xl font-black text-white tracking-tight">Bob's 27 Konfigurator</h2>
-                    <p className="text-xs text-slate-400">Trainiere deine Doppel von Doppel 1 bis Doppel 20 inklusive Bullseye.</p>
-                  </div>
-                  <motion.button 
-                    whileTap={{ scale: 0.9 }}
-                    onClick={() => setSelectedMode(null)}
-                    className="text-xs text-slate-400 hover:text-white bg-white/5 px-3.5 py-1.5 rounded-xl border border-white/10 transition-all"
-                  >
-                    Schließen ✕
-                  </motion.button>
-                </div>
-
-                {/* INFO BOX */}
-                <div className="bg-cyan-500/10 border border-cyan-500/20 rounded-2xl p-4 text-xs text-slate-300 leading-relaxed">
-                  <strong className="text-cyan-300 block mb-1">Regeln:</strong>
-                  Du startest mit 27 Punkten. Reihum wirfst du 3 Darts auf die jeweiligen Doppel (D1 bis D20, zum Schluss Bull). Triffst du kein Doppel, wird der doppelte Wert des Ziels von deiner Punktzahl abgezogen.
-                </div>
-
-                {/* SPIELER & BOTS SECTION */}
-                <div className="space-y-4">
-                  <label className="text-xs font-black text-cyan-400 uppercase tracking-widest block">
-                    Spieler & Bots hinzufügen
-                  </label>
-
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      placeholder="Spielername eingeben..."
-                      value={playerNameInput}
-                      onChange={(e) => setPlayerNameInput(e.target.value)}
-                      onKeyDown={(e) => e.key === "Enter" && handleAddPlayer()}
-                      className="flex-1 bg-black/50 border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-cyan-400 font-medium"
-                    />
-                    <motion.button
-                      whileTap={{ scale: 0.95 }}
-                      onClick={handleAddPlayer}
-                      className="bg-white/10 hover:bg-white/20 text-white border border-white/10 px-5 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer"
-                    >
-                      Hinzufügen
-                    </motion.button>
-                  </div>
-
-                  <div className="bg-black/30 border border-white/10 rounded-2xl p-4 space-y-3">
-                    <div className="flex items-center justify-between text-xs font-bold">
-                      <span className="text-slate-300">Bot Stärke (AVG): <strong className="text-cyan-300">{botAvg}</strong></span>
-                      <span className="text-slate-500 text-[10px]">20 - 120</span>
-                    </div>
-
-                    <input
-                      type="range"
-                      min="20"
-                      max="120"
-                      step="5"
-                      value={botAvg}
-                      onChange={(e) => setBotAvg(Number(e.target.value))}
-                      className="w-full accent-cyan-400 cursor-pointer"
-                    />
-
-                    <motion.button
-                      whileTap={{ scale: 0.97 }}
-                      onClick={handleAddBot}
-                      className="w-full py-2.5 bg-cyan-950/60 hover:bg-cyan-900/60 border border-cyan-500/40 text-cyan-300 font-bold text-xs rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2"
-                    >
-                      🤖 Bot hinzufügen ({botAvg} AVG)
-                    </motion.button>
-                  </div>
-
-                  <div className="bg-black/40 border border-white/10 rounded-2xl p-4 min-h-[70px] flex flex-wrap gap-2 items-center">
-                    {players.length === 0 ? (
-                      <p className="text-xs text-slate-500 text-center w-full">Noch keine Spieler hinzugefügt.</p>
-                    ) : (
-                      players.map((player, idx) => (
-                        <motion.div
-                          initial={{ opacity: 0, scale: 0.8 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          exit={{ opacity: 0, scale: 0.8 }}
-                          key={idx}
-                          className="bg-cyan-500/10 border border-cyan-500/30 text-cyan-200 text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-2"
-                        >
-                          <span>{player.includes("Bot") ? `🤖 ${player}` : `👤 ${player}`}</span>
-                          <button
-                            onClick={() => handleRemovePlayer(idx)}
-                            className="text-slate-400 hover:text-rose-400 text-sm ml-1 transition-colors cursor-pointer"
-                          >
-                            ✕
-                          </button>
-                        </motion.div>
-                      ))
-                    )}
-                  </div>
-                </div>
-
-                {/* MATCH STARTEN BUTTON */}
-                <motion.button
-                  whileHover={{ scale: 1.01 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={handleStartMatch}
-                  className="w-full py-4 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black rounded-2xl uppercase tracking-wider transition-all text-xs shadow-lg hover:shadow-cyan-500/20 cursor-pointer mt-4"
-                >
-                  Bob's 27 Training starten 🎯
-                </motion.button>
+              {/* INFO BOX */}
+              <div className="relative overflow-hidden rounded-2xl border border-cyan-500/20 bg-cyan-500/[0.08] p-5 text-xs leading-relaxed text-slate-300">
+                <span className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-cyan-300 to-blue-500" />
+                <strong className="mb-1 block text-cyan-300">Regeln:</strong>
+                Du startest mit 27 Punkten. Reihum wirfst du 3 Darts auf die jeweiligen Doppel (D1 bis D20, zum Schluss Bull). Triffst du kein Doppel, wird der doppelte Wert des Ziels von deiner Punktzahl abgezogen.
               </div>
-            </motion.div>
+
+              {/* SPIELER & BOTS */}
+              <div className="space-y-4">
+                <SectionLabel>Spieler & Bots hinzufügen</SectionLabel>
+                <PlayerPanel {...playerPanelProps} />
+              </div>
+
+              <PrimaryCta onClick={handleStartMatch}>Bob's 27 Training starten 🎯</PrimaryCta>
+            </ConfigShell>
           )}
         </AnimatePresence>
 
         {/* MODUS LISTE */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {gameModes.map((mode) => (
-            <motion.div
-              key={mode.id}
-              whileHover={mode.active ? { y: -3, scale: 1.01 } : {}}
-              whileTap={mode.active ? { scale: 0.98 } : {}}
-              onClick={() => {
-                if (mode.active) {
-                  if (mode.id === "x01") {
-                    setSelectedMode(selectedMode === "x01" ? null : "x01");
-                  } else if (mode.id === "bob") {
-                    setSelectedMode(selectedMode === "bob" ? null : "bob");
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+          {gameModes.map((mode, i) => {
+            const isSelected = selectedMode === mode.id;
+            return (
+              <motion.div
+                key={mode.id}
+                initial={{ opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.08 * i, duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+                whileHover={mode.active ? { y: -4, scale: 1.01 } : {}}
+                whileTap={mode.active ? { scale: 0.98 } : {}}
+                onMouseMove={handleCardMove}
+                onClick={() => {
+                  if (mode.active) {
+                    if (mode.id === "x01") {
+                      setSelectedMode(selectedMode === "x01" ? null : "x01");
+                    } else if (mode.id === "bob") {
+                      setSelectedMode(selectedMode === "bob" ? null : "bob");
+                    }
                   }
-                }
-              }}
-              className={`bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-7 transition-all shadow-xl flex flex-col justify-between ${
-                mode.active
-                  ? "hover:border-cyan-400/40 hover:shadow-[0_8px_32px_0_rgba(34,211,238,0.15)] cursor-pointer group hover:bg-white/[0.05]"
-                  : "opacity-60 cursor-not-allowed"
-              }`}
-            >
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-base font-bold text-white group-hover:text-cyan-300 transition-colors tracking-tight">
-                    {mode.title}
-                  </h3>
-                  <span className="text-[10px] font-semibold bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 px-3 py-1 rounded-xl uppercase tracking-wider">
-                    {mode.tag}
+                }}
+                className={`ng-card group relative flex flex-col justify-between overflow-hidden rounded-3xl border p-7 shadow-xl backdrop-blur-2xl transition-colors duration-300 ${
+                  mode.active
+                    ? `ng-live cursor-pointer ${
+                        isSelected
+                          ? "border-cyan-400/60 bg-cyan-400/[0.07] shadow-[0_0_45px_rgba(34,211,238,0.2)]"
+                          : "border-white/[0.08] bg-white/[0.035] hover:border-cyan-400/30"
+                      }`
+                    : "cursor-not-allowed border-white/[0.06] bg-white/[0.02] opacity-55"
+                }`}
+              >
+                {/* Große Hintergrundnummer */}
+                <span className="pointer-events-none absolute -right-2 -top-4 select-none text-7xl font-black text-white/[0.03] transition-colors group-hover:text-cyan-300/[0.07]">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+
+                <div className="relative space-y-3.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="text-base font-bold tracking-tight text-white transition-colors group-hover:text-cyan-300">
+                      {mode.title}
+                    </h3>
+                    <span className="rounded-xl border border-cyan-500/20 bg-cyan-500/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-cyan-300">
+                      {mode.tag}
+                    </span>
+                  </div>
+                  <p className="text-xs leading-relaxed text-slate-400">{mode.desc}</p>
+                </div>
+
+                <div className="relative mt-6 flex items-center justify-between border-t border-white/[0.06] pt-4 text-xs font-medium">
+                  <span className="flex items-center gap-2 text-slate-500">
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        mode.active ? "bg-emerald-400 shadow-[0_0_10px_#34d399]" : "bg-slate-600"
+                      }`}
+                    />
+                    {mode.active ? "Verfügbar" : "Demnächst"}
+                  </span>
+                  <span
+                    className={
+                      mode.active
+                        ? "font-semibold text-cyan-400 transition-transform duration-300 group-hover:translate-x-1.5"
+                        : "text-slate-600"
+                    }
+                  >
+                    {mode.active ? "Konfigurieren →" : "Gesperrt"}
                   </span>
                 </div>
-                <p className="text-xs text-slate-400 leading-relaxed">{mode.desc}</p>
-              </div>
-
-              <div className="mt-6 pt-4 border-t border-white/[0.06] flex items-center justify-between text-xs font-medium">
-                <span className="text-slate-500">{mode.active ? "Verfügbar" : "Demnächst"}</span>
-                <span className={mode.active ? "text-cyan-400 font-semibold group-hover:translate-x-1.5 transition-transform duration-300" : "text-slate-600"}>
-                  {mode.active ? "Konfigurieren →" : "Gesperrt"}
-                </span>
-              </div>
-            </motion.div>
-          ))}
+              </motion.div>
+            );
+          })}
         </div>
       </main>
 
