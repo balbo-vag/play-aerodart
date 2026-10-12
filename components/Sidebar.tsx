@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Image from "next/image";
+import { motion } from "framer-motion";
 import UserProfileModal from "./UserProfileModal";
 import CreateTournamentModal from "./CreateTournamentModal";
 import { supabase } from "@/lib/supabase";
@@ -29,7 +30,7 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(user?.id || null);
   const [loading, setLoading] = useState(true);
-  
+
   const [userData, setUserData] = useState<any>({
     username: "Lade...",
     elo: "-",
@@ -123,108 +124,162 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
   return (
     <>
       {/* Sidebar */}
-      <aside className="fixed left-0 top-0 h-full w-64 bg-[#030408]/90 border-r border-white/[0.08] backdrop-blur-3xl z-50 flex flex-col justify-between p-5 shadow-2xl select-none hidden lg:flex">
+      <aside className="fixed left-0 top-0 z-50 hidden h-full w-64 select-none flex-col justify-between overflow-hidden border-r border-white/[0.08] bg-[#02030a]/90 p-5 shadow-2xl backdrop-blur-3xl lg:flex">
+        <style>{`
+          @keyframes sb-ping { 0% { transform: scale(1); opacity: .7 } 100% { transform: scale(2.4); opacity: 0 } }
+          @keyframes sb-scan { 0% { transform: translateY(-100%) } 100% { transform: translateY(100vh) } }
+          @keyframes sb-glow { 0%,100% { opacity: .5 } 50% { opacity: 1 } }
+          .sb-scroll::-webkit-scrollbar { width: 4px }
+          .sb-scroll::-webkit-scrollbar-thumb { background: rgba(34,211,238,.25); border-radius: 999px }
+          @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important }
+          }
+        `}</style>
+
+        {/* Ambient: Glows, Scanline, Kantenlinie */}
+        <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-cyan-500/15 blur-[90px]" style={{ animation: "sb-glow 5s ease-in-out infinite" }} />
+        <div className="pointer-events-none absolute -bottom-28 -left-16 h-64 w-64 rounded-full bg-indigo-600/15 blur-[90px]" style={{ animation: "sb-glow 7s ease-in-out infinite" }} />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-transparent via-cyan-400/[0.04] to-transparent" style={{ animation: "sb-scan 10s linear infinite" }} />
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-transparent via-cyan-400/40 to-transparent" />
+
         {/* Oberer Bereich */}
-        <div className="space-y-5 overflow-y-auto pr-1">
+        <div className="sb-scroll relative space-y-5 overflow-y-auto pr-1">
           {/* Logo */}
           <div className="flex items-center px-2 py-1">
             <div
-              className="relative w-36 h-10 cursor-pointer"
+              className="relative h-10 w-36 cursor-pointer transition-transform duration-300 hover:scale-105"
               onClick={() => router.push("/dashboard")}
             >
               <Image
                 src="/logo.png"
                 alt="AeroDart Logo"
                 fill
-                className="object-contain object-left"
+                className="object-contain object-left drop-shadow-[0_0_14px_rgba(34,211,238,0.35)]"
                 priority
               />
             </div>
           </div>
 
           {/* Profil-Card */}
-          <div
+          <motion.div
+            whileHover={{ y: -2 }}
+            whileTap={{ scale: 0.98 }}
             onClick={handleProfileClick}
-            className="p-3.5 bg-white/[0.03] hover:bg-cyan-500/10 border border-white/[0.08] hover:border-cyan-500/40 rounded-2xl transition-all cursor-pointer group shadow-lg"
+            className="group relative cursor-pointer overflow-hidden rounded-2xl bg-gradient-to-br from-white/[0.12] via-white/[0.03] to-cyan-400/20 p-px shadow-lg transition-shadow duration-300 hover:shadow-[0_0_35px_rgba(34,211,238,0.2)]"
           >
-            <div className="flex items-center gap-3">
-              <div className="relative shrink-0">
-                <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-cyan-600 to-blue-500 flex items-center justify-center text-white font-black text-xs uppercase shadow-md">
-                  {loading ? "..." : userData.username?.[0]?.toUpperCase() || "U"}
-                </div>
-                <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-400 border-2 border-[#030408] rounded-full" />
-              </div>
+            <div className="relative rounded-[15px] bg-[#070b14]/95 p-3.5 backdrop-blur-xl">
+              <div className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-cyan-500/10 blur-2xl transition-all duration-500 group-hover:bg-cyan-500/25" />
 
-              <div className="overflow-hidden flex-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-base font-black text-white group-hover:text-cyan-300 transition-colors truncate leading-snug">
-                    {loading ? "Lade..." : userData.username}
-                  </span>
-                  <span className="text-xs font-bold text-cyan-400 font-mono flex items-center gap-1">
-                    View ➔
+              <div className="relative flex items-center gap-3">
+                <div className="relative shrink-0">
+                  <div className="absolute -inset-1 rounded-full bg-gradient-to-tr from-cyan-400 to-indigo-500 opacity-60 blur-sm transition-opacity group-hover:opacity-100" />
+                  <div className="relative flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-cyan-500 to-blue-600 text-xs font-black uppercase text-white shadow-md">
+                    {loading ? "..." : userData.username?.[0]?.toUpperCase() || "U"}
+                  </div>
+                  <span className="absolute -bottom-0.5 -right-0.5 flex h-3 w-3">
+                    <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400" style={{ animation: "sb-ping 2s ease-out infinite" }} />
+                    <span className="relative inline-flex h-3 w-3 rounded-full border-2 border-[#070b14] bg-emerald-400" />
                   </span>
                 </div>
-                <span className="text-xs font-semibold text-emerald-400 block leading-none mt-0.5">
-                  Verbunden
-                </span>
-              </div>
-            </div>
 
-            {/* Quick Stats */}
-            <div className="grid grid-cols-3 gap-1.5 mt-3 pt-2.5 border-t border-white/[0.08] text-center font-mono">
-              <div className="bg-black/40 p-1.5 rounded-xl border border-white/5">
-                <span className="text-[10px] text-slate-400 font-bold uppercase block mb-0.5">ELO</span>
-                <span className="text-xs font-black text-cyan-300 block truncate">
-                  {loading ? "-" : userData.elo}
-                </span>
+                <div className="flex-1 overflow-hidden">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-base font-black leading-snug text-white transition-colors group-hover:text-cyan-300">
+                      {loading ? "Lade..." : userData.username}
+                    </span>
+                    <span className="flex items-center gap-1 whitespace-nowrap font-mono text-[11px] font-bold text-cyan-400 transition-transform duration-300 group-hover:translate-x-0.5">
+                      View ➔
+                    </span>
+                  </div>
+                  <span className="mt-0.5 block text-xs font-semibold leading-none text-emerald-400">
+                    Verbunden
+                  </span>
+                </div>
               </div>
-              <div className="bg-black/40 p-1.5 rounded-xl border border-white/5">
-                <span className="text-[10px] text-slate-400 font-bold uppercase block mb-0.5">3-DART</span>
-                <span className="text-xs font-black text-white block truncate">
-                  {loading ? "-" : userData.avg}
-                </span>
-              </div>
-              <div className="bg-black/40 p-1.5 rounded-xl border border-white/5">
-                <span className="text-[10px] text-slate-400 font-bold uppercase block mb-0.5">CHECKOUT</span>
-                <span className="text-xs font-black text-emerald-400 block truncate">
-                  {loading ? "-" : userData.checkout}
-                </span>
+
+              {/* Quick Stats */}
+              <div className="relative mt-3.5 grid grid-cols-3 gap-1.5 border-t border-white/[0.08] pt-3 text-center font-mono">
+                <div className="rounded-xl border border-cyan-400/10 bg-black/40 p-1.5 transition-colors group-hover:border-cyan-400/25">
+                  <span className="mb-0.5 block text-[9px] font-bold uppercase tracking-wider text-slate-500">ELO</span>
+                  <span className="block truncate text-xs font-black tabular-nums text-cyan-300">
+                    {loading ? "-" : userData.elo}
+                  </span>
+                </div>
+                <div className="rounded-xl border border-white/5 bg-black/40 p-1.5">
+                  <span className="mb-0.5 block text-[9px] font-bold uppercase tracking-wider text-slate-500">3-DART</span>
+                  <span className="block truncate text-xs font-black tabular-nums text-white">
+                    {loading ? "-" : userData.avg}
+                  </span>
+                </div>
+                <div className="rounded-xl border border-emerald-400/10 bg-black/40 p-1.5">
+                  <span className="mb-0.5 block text-[9px] font-bold uppercase tracking-wider text-slate-500">CHECKOUT</span>
+                  <span className="block truncate text-xs font-black tabular-nums text-emerald-400">
+                    {loading ? "-" : userData.checkout}
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* Navigation Links */}
           <nav className="space-y-1">
+            <p className="px-3 pb-1 text-[9px] font-semibold uppercase tracking-[0.28em] text-slate-600">
+              Navigation
+            </p>
             {menuItems.map((item) => {
               const isActive = pathname === item.path;
               return (
-                <button
+                <motion.button
                   key={item.path}
+                  whileHover={{ x: 3 }}
+                  whileTap={{ scale: 0.97 }}
                   onClick={() => router.push(item.path)}
-                  className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-2xl font-medium text-xs transition-all duration-300 cursor-pointer ${
+                  className={`group relative flex w-full cursor-pointer items-center gap-3 rounded-2xl border px-3 py-2.5 text-xs font-medium transition-colors duration-300 ${
                     isActive
-                      ? "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shadow-[0_0_20px_rgba(34,211,238,0.15)] font-bold"
-                      : "text-slate-400 hover:text-white hover:bg-white/[0.04] border border-transparent"
+                      ? "border-cyan-500/30 font-bold text-cyan-300"
+                      : "border-transparent text-slate-400 hover:bg-white/[0.04] hover:text-white"
                   }`}
                 >
-                  <span className="text-base">{item.icon}</span>
-                  <span>{item.label}</span>
-                </button>
+                  {isActive && (
+                    <motion.span
+                      layoutId="sidebar-active-pill"
+                      transition={{ type: "spring", stiffness: 400, damping: 32 }}
+                      className="absolute inset-0 rounded-2xl bg-gradient-to-r from-cyan-500/20 to-cyan-500/[0.04] shadow-[0_0_25px_rgba(34,211,238,0.15)]"
+                    />
+                  )}
+                  {isActive && (
+                    <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-cyan-300 shadow-[0_0_12px_#22d3ee]" />
+                  )}
+                  <span
+                    className={`relative grid h-8 w-8 shrink-0 place-items-center rounded-xl border text-base transition-all duration-300 ${
+                      isActive
+                        ? "border-cyan-400/40 bg-cyan-400/10 shadow-[0_0_15px_rgba(34,211,238,0.3)]"
+                        : "border-white/[0.06] bg-white/[0.03] group-hover:border-cyan-400/25 group-hover:bg-cyan-400/[0.06]"
+                    }`}
+                  >
+                    {item.icon}
+                  </span>
+                  <span className="relative">{item.label}</span>
+                  {isActive && (
+                    <span className="relative ml-auto h-1.5 w-1.5 rounded-full bg-cyan-300 shadow-[0_0_8px_#22d3ee]" />
+                  )}
+                </motion.button>
               );
             })}
           </nav>
         </div>
 
         {/* Unterer Bereich */}
-        <div className="mt-auto pt-4 border-t border-white/[0.08] space-y-3">
+        <div className="relative mt-auto space-y-3 border-t border-white/[0.08] pt-4">
           {/* 🏆 TURNIER ERSTELLEN (Nur für Manager & Influencer) */}
           {canCreate && (
             <div className="px-1">
               <button
                 onClick={() => setIsCreateModalOpen(true)}
-                className="w-full py-2.5 px-3 rounded-2xl bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-amber-500/20 border border-amber-500/40 text-amber-300 font-mono text-xs font-bold flex items-center justify-center gap-2 hover:from-amber-500/30 hover:to-orange-500/30 transition-all shadow-[0_0_15px_rgba(251,191,36,0.15)] cursor-pointer"
+                className="group relative flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl border border-amber-500/40 bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-amber-500/20 px-3 py-2.5 font-mono text-xs font-bold text-amber-300 shadow-[0_0_15px_rgba(251,191,36,0.15)] transition-all hover:from-amber-500/30 hover:to-orange-500/30 hover:shadow-[0_0_28px_rgba(251,191,36,0.35)] active:scale-[0.98]"
               >
-                🏆 Eigenes Turnier erstellen
+                <span className="relative z-10">🏆 Eigenes Turnier erstellen</span>
+                <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
               </button>
             </div>
           )}
@@ -232,19 +287,19 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
           {/* 👑 MANAGER BUTTON */}
           {isManager && (
             <div className="relative px-1">
-              <div className="absolute inset-x-2 bottom-1 top-1 bg-amber-500/15 rounded-2xl blur-xl pointer-events-none animate-pulse" />
+              <div className="pointer-events-none absolute inset-x-2 bottom-1 top-1 animate-pulse rounded-2xl bg-amber-500/15 blur-xl" />
 
               <button
                 onClick={() => router.push("/dashboard/manager")}
-                className="group relative w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-500/20 via-yellow-500/15 to-amber-600/20 border border-amber-400/40 text-amber-300 font-bold text-xs tracking-wider uppercase shadow-[0_0_20px_rgba(251,191,36,0.25)] hover:shadow-[0_0_30px_rgba(251,191,36,0.45)] hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 cursor-pointer"
+                className="group relative flex w-full cursor-pointer items-center justify-between rounded-2xl border border-amber-400/40 bg-gradient-to-r from-amber-500/20 via-yellow-500/15 to-amber-600/20 px-4 py-3 text-xs font-bold uppercase tracking-wider text-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.25)] transition-all duration-300 hover:scale-[1.02] hover:shadow-[0_0_30px_rgba(251,191,36,0.45)] active:scale-[0.98]"
               >
                 <div className="flex items-center gap-2.5">
                   <span className="text-base leading-none">👑</span>
-                  <span className="font-extrabold text-amber-200 tracking-widest">
+                  <span className="font-extrabold tracking-widest text-amber-200">
                     MANAGER
                   </span>
                 </div>
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]" />
               </button>
             </div>
           )}
@@ -252,31 +307,31 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
           {/* 💎 INFLUENCER BUTTON */}
           {isInfluencer && !isManager && (
             <div className="relative px-1">
-              <div className="absolute inset-x-2 bottom-1 top-1 bg-slate-300/15 rounded-2xl blur-xl pointer-events-none animate-pulse" />
+              <div className="pointer-events-none absolute inset-x-2 bottom-1 top-1 animate-pulse rounded-2xl bg-slate-300/15 blur-xl" />
 
               <button
                 onClick={() => router.push("/dashboard/influencer")}
-                className="group relative w-full flex items-center justify-between px-4 py-3 rounded-2xl bg-gradient-to-r from-slate-300/20 via-slate-100/15 to-slate-400/20 border border-slate-300/40 text-slate-200 font-bold text-xs tracking-wider uppercase shadow-[0_0_20px_rgba(226,232,240,0.2)] hover:shadow-[0_0_30px_rgba(226,232,240,0.35)] hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 cursor-pointer"
+                className="group relative flex w-full cursor-pointer items-center justify-between rounded-2xl border border-slate-300/40 bg-gradient-to-r from-slate-300/20 via-slate-100/15 to-slate-400/20 px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-200 shadow-[0_0_20px_rgba(226,232,240,0.2)] transition-all duration-300 hover:scale-[1.02] hover:shadow-[0_0_30px_rgba(226,232,240,0.35)] active:scale-[0.98]"
               >
                 <div className="flex items-center gap-2.5">
                   <span className="text-base leading-none">💎</span>
-                  <span className="font-extrabold text-slate-100 tracking-widest">
+                  <span className="font-extrabold tracking-widest text-slate-100">
                     INFLUENCER
                   </span>
                 </div>
-                <span className="w-2.5 h-2.5 rounded-full bg-slate-200 shadow-[0_0_8px_rgba(226,232,240,0.9)]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-slate-200 shadow-[0_0_8px_rgba(226,232,240,0.9)]" />
               </button>
             </div>
           )}
 
           {/* Footer */}
-          <div className="text-center pt-1">
-            <span className="text-[10px] font-mono text-slate-600 block">
-              <a 
-                href="https://aerodart.de" 
-                target="_blank" 
+          <div className="pt-1 text-center">
+            <span className="block font-mono text-[10px] text-slate-600">
+              <a
+                href="https://aerodart.de"
+                target="_blank"
                 rel="noopener noreferrer"
-                className="hover:text-cyan-400 hover:underline transition-colors cursor-pointer"
+                className="cursor-pointer transition-colors hover:text-cyan-400 hover:underline"
               >
                 AeroDart
               </a>{" "}
