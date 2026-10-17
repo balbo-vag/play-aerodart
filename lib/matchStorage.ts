@@ -22,7 +22,7 @@ export function saveMatch(match: Omit<StoredMatch, "id" | "date">): StoredMatch 
   const matches = getStoredMatches();
   const newMatch: StoredMatch = {
     ...match,
-    id: Math.random().toString(36.substring(2, 9)),
+    id: Math.random().toString(36).substring(2, 9),
     date: new Date().toISOString(),
   };
 
