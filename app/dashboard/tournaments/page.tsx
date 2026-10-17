@@ -209,15 +209,6 @@ export default function TournamentsPage() {
             Tritt einem Turnier bei oder verwalte bestehende Räume.
           </p>
         </div>
-
-        <div className="flex items-center gap-3">
-          <Link
-            href="/dashboard/tournaments/create"
-            className="bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs px-4 py-2.5 rounded-2xl shadow-[0_0_20px_rgba(245,158,11,0.2)] transition-all cursor-pointer font-mono"
-          >
-            + Turnier Erstellen
-          </Link>
-        </div>
       </header>
 
       {/* Main Content */}
@@ -232,7 +223,6 @@ export default function TournamentsPage() {
           ) : (
             tournaments.map((t) => {
               const isJoined = joinedTournaments.includes(t.id);
-              const isCreator = user && (t.created_by === user.id || t.user_id === user.id);
 
               return (
                 <Link

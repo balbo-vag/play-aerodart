@@ -8,15 +8,6 @@ import UserProfileModal from "./UserProfileModal";
 import CreateTournamentModal from "./CreateTournamentModal";
 import { supabase } from "@/lib/supabase";
 
-// 🎯 UIDs der berechtigten User
-const MANAGER_UIDS = [
-  "8d61f8c0-5a0c-4558-bc89-4ce0af66aecd",
-];
-
-const INFLUENCER_UIDS = [
-  "46d38136-9bfb-4fd6-b17f-41eeab0294e8",
-];
-
 interface SidebarProps {
   user?: any; // <-- Löst den TypeScript Build-Fehler
   onOpenProfile?: () => void;
@@ -31,6 +22,11 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
   const [currentUserId, setCurrentUserId] = useState<string | null>(user?.id || null);
   const [loading, setLoading] = useState(true);
 
+  // Rollen-States aus der Datenbank
+  const [isManager, setIsManager] = useState(false);
+  const [isInfluencer, setIsInfluencer] = useState(false);
+  const [isEventUser, setIsEventUser] = useState(false);
+
   const [userData, setUserData] = useState<any>({
     username: "Lade...",
     elo: "-",
@@ -39,7 +35,7 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
   });
 
   useEffect(() => {
-    async function fetchCurrentUserData() {
+    async function fetchUserDataAndRoles() {
       setLoading(true);
 
       let activeUser = user;
@@ -49,17 +45,19 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
       }
 
       if (activeUser) {
-        setCurrentUserId(activeUser.id);
+        const userId = activeUser.id;
+        setCurrentUserId(userId);
 
+        // 1. Profil-Daten laden
         const { data: profile, error } = await supabase
           .from("profiles")
           .select("*")
-          .eq("id", activeUser.id)
+          .eq("id", userId)
           .maybeSingle();
 
         if (!error && profile) {
           setUserData({
-            id: activeUser.id,
+            id: userId,
             username:
               profile.username ||
               activeUser.user_metadata?.username ||
@@ -77,7 +75,7 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
           });
         } else {
           setUserData({
-            id: activeUser.id,
+            id: userId,
             username:
               activeUser.user_metadata?.username ||
               activeUser.email?.split("@")[0] ||
@@ -87,18 +85,29 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
             checkout: "-",
           });
         }
+
+        // 2. Datenbank-Rollen abfragen via user_roles Tabelle
+        const { data: rolesData, error: rolesError } = await supabase
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", userId);
+
+        if (!rolesError && rolesData) {
+          const roles = rolesData.map((r: any) => r.role);
+          setIsManager(roles.includes("admin") || roles.includes("manager"));
+          setIsInfluencer(roles.includes("influencer"));
+          setIsEventUser(roles.includes("event_user"));
+        }
       }
 
       setLoading(false);
     }
 
-    fetchCurrentUserData();
+    fetchUserDataAndRoles();
   }, [user]);
 
-  const isManager = currentUserId ? MANAGER_UIDS.includes(currentUserId) : false;
-  const isInfluencer = currentUserId ? INFLUENCER_UIDS.includes(currentUserId) : false;
-  const canCreate = isManager || isInfluencer;
-  const role = isManager ? "manager" : isInfluencer ? "influencer" : null;
+  const canCreate = isManager || isInfluencer || isEventUser;
+  const role = isManager ? "manager" : isInfluencer ? "influencer" : isEventUser ? "event_user" : "user";
 
   const handleProfileClick = () => {
     if (onOpenProfile) {
@@ -115,7 +124,7 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
     { label: "Matches", path: "/dashboard/matches", icon: "📜" },
     { label: "Freunde", path: "/dashboard/friends", icon: "👥" },
     { label: "Turniere", path: "/dashboard/tournaments", icon: "🏆" },
-    // 🎯 "Boards" wird nur eingefügt, wenn die UID des Users in MANAGER_UIDS hinterlegt ist
+    // 🎯 "Boards" wird nur angezeigt, wenn der User Manager-Rechte hat
     ...(isManager ? [{ label: "Boards", path: "/dashboard/boards", icon: "📺" }] : []),
     { label: "Statistiken", path: "/dashboard/stats", icon: "📊" },
     { label: "Einstellungen", path: "/dashboard/settings", icon: "⚙️" },
@@ -271,7 +280,7 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
 
         {/* Unterer Bereich */}
         <div className="relative mt-auto space-y-3 border-t border-white/[0.08] pt-4">
-          {/* 🏆 TURNIER ERSTELLEN (Nur für Manager & Influencer) */}
+          {/* 🏆 TURNIER ERSTELLEN (Für Manager, Influencer & Event-User) */}
           {canCreate && (
             <div className="px-1">
               <button
@@ -321,6 +330,15 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
                 </div>
                 <span className="h-2.5 w-2.5 rounded-full bg-slate-200 shadow-[0_0_8px_rgba(226,232,240,0.9)]" />
               </button>
+            </div>
+          )}
+
+          {/* 🎯 EVENT USER ANZEIGE (Optional falls gewünscht) */}
+          {isEventUser && !isManager && !isInfluencer && (
+            <div className="relative px-1">
+              <div className="rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2.5 text-center font-mono text-xs font-bold text-cyan-300">
+                🎯 Event-Modus aktiv
+              </div>
             </div>
           )}
 
