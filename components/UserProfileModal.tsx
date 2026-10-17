@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { supabase } from "@/lib/supabase";
 import { computePlayerStats, readMatchHistory, type PlayerStats } from "@/lib/stats";
+import { hydrateHistoryFromSupabase } from "@/lib/matchStorage";
 
 interface UserProfileModalProps {
   isOpen: boolean;
@@ -71,6 +72,7 @@ export function UserProfileModal({
         // die von der Statistik-Seite synchronisiert werden.
         const authUser = (await supabase.auth.getUser()).data.user;
         if (authUser?.id === activeUserId) {
+          await hydrateHistoryFromSupabase(activeUserId);
           const uname =
             data?.username ||
             activeUserData?.user_metadata?.username ||
@@ -117,7 +119,9 @@ export function UserProfileModal({
     ? profile.average
     : "-";
   const checkoutRate =
-    profile?.checkout_rate !== null && profile?.checkout_rate !== undefined
+    live && live.checkoutRate !== null
+      ? `${live.checkoutRate.toFixed(1)}%`
+      : profile?.checkout_rate !== null && profile?.checkout_rate !== undefined
       ? `${profile.checkout_rate}%`
       : "-";
 

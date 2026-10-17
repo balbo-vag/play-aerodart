@@ -8,6 +8,7 @@ import BottomNav from "@/components/BottomNav";
 import Sidebar from "@/components/Sidebar";
 import UserProfileModal from "@/components/UserProfileModal";
 import { supabase } from "@/lib/supabase";
+import { hydrateHistoryFromSupabase } from "@/lib/matchStorage";
 import {
   computePlayerStats,
   readMatchHistory,
@@ -67,12 +68,20 @@ export default function StatsPage() {
   const [ready, setReady] = useState(false);
   const [synced, setSynced] = useState<boolean | null>(null);
   const [completedMatchesCount, setCompletedMatchesCount] = useState(0);
-  const [statsData, setStatsData] = useState({
+  const [statsData, setStatsData] = useState<{
+    totalDarts: number;
+    totalPoints: number;
+    s180: number;
+    s140: number;
+    s100: number;
+    checkoutRate: number | null;
+  }>({
     totalDarts: 0,
     totalPoints: 0,
     s180: 0,
     s140: 0,
     s100: 0,
+    checkoutRate: null,
   });
 
   useEffect(() => {
@@ -101,6 +110,8 @@ export default function StatsPage() {
         "";
 
       // 2. Statistiken aus den gespielten Matches berechnen
+      // Beendete Matches aus Supabase nachladen (z. B. von anderen Geräten)
+      await hydrateHistoryFromSupabase(uid);
       const history = readMatchHistory();
       const stats = computePlayerStats(history, username);
 
@@ -111,6 +122,7 @@ export default function StatsPage() {
         s180: stats.s180,
         s140: stats.s140,
         s100: stats.s100,
+        checkoutRate: stats.checkoutRate,
       });
       setReady(true);
 
@@ -380,11 +392,12 @@ export default function StatsPage() {
                 <h3 className="text-sm font-bold uppercase tracking-wider text-cyan-300">Details</h3>
                 <span className="h-px flex-1 bg-gradient-to-r from-cyan-400/30 to-transparent" />
               </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {[
                   { label: "Darts pro Match", value: String(dartsPerMatch) },
                   { label: "Punkte pro Dart", value: pointsPerDart.toFixed(2) },
                   { label: "180er pro Match", value: s180PerMatch.toFixed(2) },
+                  { label: "Checkout-Quote", value: statsData.checkoutRate !== null ? `${statsData.checkoutRate.toFixed(1)}%` : "-" },
                 ].map((d) => (
                   <div key={d.label} className="rounded-2xl border border-white/[0.08] bg-black/40 p-4 text-center">
                     <span className="mb-1 block text-xs text-slate-400">{d.label}</span>

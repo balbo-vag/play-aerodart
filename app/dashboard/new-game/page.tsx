@@ -9,6 +9,7 @@ import BottomNav from "@/components/BottomNav";
 import Sidebar from "@/components/Sidebar";
 import UserProfileModal from "@/components/UserProfileModal";
 import { supabase } from "@/lib/supabase";
+import { saveMatchRemoteNow } from "@/lib/matchStorage";
 
 /* ------------------------------------------------------------------ */
 /*  Kleine UI-Bausteine (nur Darstellung, keine Spiellogik)            */
@@ -352,20 +353,8 @@ export default function NewGamePage() {
     localStorage.setItem("aerodart_match_history", JSON.stringify([...history, newMatch]));
 
     if (currentUserId) {
-      try {
-        await supabase.from("matches").insert([
-          {
-            match_id: matchId,
-            user_id: currentUserId,
-            players: players,
-            status: "active",
-            is_aerofly_enabled: isAeroFlyEnabled,
-            created_at: newMatch.createdAt,
-          },
-        ]);
-      } catch (err) {
-        console.error("Fehler beim Speichern in Supabase:", err);
-      }
+      // Match vollständig in Supabase sichern (Fehler werden geloggt und später automatisch wiederholt)
+      await saveMatchRemoteNow(newMatch);
     }
 
     if (selectedMode === "bob") {
