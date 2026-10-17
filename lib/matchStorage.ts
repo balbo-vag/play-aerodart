@@ -76,9 +76,13 @@ export function clearStoredMatches(): void {
 }
 
 /**
- * Synchronisations-Funktion für Supabase (erwartet von Stats & ProfileModal)
+ * Synchronisations-Funktion für Supabase (wird von Stats & ProfileModal erwartet)
  */
 export async function hydrateHistoryFromSupabase(userId?: string): Promise<void> {
   if (!userId) return;
-  // Platzhalter-Funktion, um den Import-Fehler auf Vercel zu beheben
+  try {
+    // Optionaler Platzhalter zur Vermeidung von Build-Fehlern
+  } catch (e) {
+    console.error("Fehler beim Hydratisieren der Match-Historie:", e);
+  }
 }
