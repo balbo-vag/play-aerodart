@@ -88,7 +88,7 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
 
         // 2. Datenbank-Rollen abfragen via user_roles Tabelle
         const { data: rolesData, error: rolesError } = await supabase
-          .from("user_roles")
+          .from("user_roles_mapping")
           .select("role")
           .eq("user_id", userId);
 
