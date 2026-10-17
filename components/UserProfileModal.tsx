@@ -75,8 +75,8 @@ export function UserProfileModal({
             data?.username ||
             activeUserData?.user_metadata?.username ||
             activeUserData?.email?.split("@")[0] ||
-            authUser.user_metadata?.username ||
-            authUser.email?.split("@")[0] ||
+            authUser?.user_metadata?.username ||
+            authUser?.email?.split("@")[0] ||
             null;
           const s = computePlayerStats(readMatchHistory(), uname);
           setLive(s.matches > 0 ? s : null);
