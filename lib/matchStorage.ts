@@ -74,3 +74,11 @@ export function clearStoredMatches(): void {
     console.error("Fehler beim Leeren des Speichers:", e);
   }
 }
+
+/**
+ * Synchronisations-Funktion für Supabase (erwartet von Stats & ProfileModal)
+ */
+export async function hydrateHistoryFromSupabase(userId?: string): Promise<void> {
+  if (!userId) return;
+  // Platzhalter-Funktion, um den Import-Fehler auf Vercel zu beheben
+}
