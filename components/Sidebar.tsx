@@ -9,7 +9,7 @@ import CreateTournamentModal from "./CreateTournamentModal";
 import { supabase } from "@/lib/supabase";
 
 interface SidebarProps {
-  user?: any; // <-- Löst den TypeScript Build-Fehler
+  user?: any;
   onOpenProfile?: () => void;
 }
 
@@ -107,7 +107,13 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
   }, [user]);
 
   const canCreate = isManager || isInfluencer || isEventUser;
-  const role = isManager ? "manager" : isInfluencer ? "influencer" : isEventUser ? "event_user" : "user";
+  
+  // Exakter Typen-Cast oder strikte Zuweisung, damit TypeScript nicht meckert
+  const role: "manager" | "influencer" | null | undefined = isManager 
+    ? "manager" 
+    : isInfluencer 
+    ? "influencer" 
+    : null;
 
   const handleProfileClick = () => {
     if (onOpenProfile) {
@@ -124,7 +130,6 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
     { label: "Matches", path: "/dashboard/matches", icon: "📜" },
     { label: "Freunde", path: "/dashboard/friends", icon: "👥" },
     { label: "Turniere", path: "/dashboard/tournaments", icon: "🏆" },
-    // 🎯 "Boards" wird nur angezeigt, wenn der User Manager-Rechte hat
     ...(isManager ? [{ label: "Boards", path: "/dashboard/boards", icon: "📺" }] : []),
     { label: "Statistiken", path: "/dashboard/stats", icon: "📊" },
     { label: "Einstellungen", path: "/dashboard/settings", icon: "⚙️" },
@@ -280,7 +285,7 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
 
         {/* Unterer Bereich */}
         <div className="relative mt-auto space-y-3 border-t border-white/[0.08] pt-4">
-          {/* 🏆 TURNIER ERSTELLEN (Für Manager, Influencer & Event-User) */}
+          {/* 🏆 TURNIER ERSTELLEN */}
           {canCreate && (
             <div className="px-1">
               <button
@@ -333,7 +338,7 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
             </div>
           )}
 
-          {/* 🎯 EVENT USER ANZEIGE (Optional falls gewünscht) */}
+          {/* 🎯 EVENT USER ANZEIGE */}
           {isEventUser && !isManager && !isInfluencer && (
             <div className="relative px-1">
               <div className="rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2.5 text-center font-mono text-xs font-bold text-cyan-300">
