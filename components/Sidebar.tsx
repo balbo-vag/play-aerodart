@@ -86,14 +86,12 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
           });
         }
 
-        // 2. Datenbank-Rollen abfragen via user_roles Tabelle
+        // 2. Datenbank-Rollen sicher über die RPC-Funktion abfragen (vermeidet RLS-Rekursion 42P17)
         const { data: rolesData, error: rolesError } = await supabase
-          .from("user_roles_mapping")
-          .select("role")
-          .eq("user_id", userId);
+          .rpc("get_user_roles", { target_user_id: userId });
 
         if (!rolesError && rolesData) {
-          const roles = rolesData.map((r: any) => r.role);
+          const roles = rolesData; // rolesData ist bereits ein Array von Strings (z.B. ["manager"])
           setIsManager(roles.includes("admin") || roles.includes("manager"));
           setIsInfluencer(roles.includes("influencer"));
           setIsEventUser(roles.includes("event_user"));
@@ -108,7 +106,7 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
 
   const canCreate = isManager || isInfluencer || isEventUser;
   
-  // Exakter Typen-Cast oder strikte Zuweisung, damit TypeScript nicht meckert
+  // Exakter Typen-Cast für das Turnier-Modal
   const role: "manager" | "influencer" | null | undefined = isManager 
     ? "manager" 
     : isInfluencer 
