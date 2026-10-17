@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { supabase } from "@/lib/supabase";
+import { computePlayerStats, readMatchHistory, type PlayerStats } from "@/lib/stats";
 
 interface UserProfileModalProps {
   isOpen: boolean;
@@ -30,6 +31,8 @@ export function UserProfileModal({
 }: UserProfileModalProps) {
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+  // Live-Statistiken aus den eigenen gespielten Matches (nur beim eigenen Profil)
+  const [live, setLive] = useState<PlayerStats | null>(null);
 
   // Verwende 'user' falls 'userData' nicht übergeben wurde
   const activeUserData = userData || user;
@@ -62,6 +65,24 @@ export function UserProfileModal({
         if (!error && data) {
           setProfile(data);
         }
+
+        // Eigenes Profil: Statistiken live aus den gespielten Matches ziehen.
+        // Fremde Profile (Freunde): Werte kommen aus der Tabelle "profiles",
+        // die von der Statistik-Seite synchronisiert werden.
+        const authUser = (await supabase.auth.getUser()).data.user;
+        if (authUser?.id === activeUserId) {
+          const uname =
+            data?.username ||
+            activeUserData?.user_metadata?.username ||
+            activeUserData?.email?.split("@")[0] ||
+            authUser.user_metadata?.username ||
+            authUser.email?.split("@")[0] ||
+            null;
+          const s = computePlayerStats(readMatchHistory(), uname);
+          setLive(s.matches > 0 ? s : null);
+        } else {
+          setLive(null);
+        }
       }
 
       setLoading(false);
@@ -90,19 +111,21 @@ export function UserProfileModal({
     "Spieler";
 
   const elo = profile?.elo ?? profile?.elo_rating ?? 1000;
-  const average =
-    profile?.average !== null && profile?.average !== undefined
-      ? profile.average
-      : "-";
+  const average = live
+    ? live.average.toFixed(2)
+    : profile?.average !== null && profile?.average !== undefined
+    ? profile.average
+    : "-";
   const checkoutRate =
     profile?.checkout_rate !== null && profile?.checkout_rate !== undefined
       ? `${profile.checkout_rate}%`
       : "-";
 
-  const score60 = profile?.scores_60plus || profile?.stat_60plus || 0;
-  const score100 = profile?.scores_100plus || profile?.stat_100plus || 0;
-  const score140 = profile?.scores_140plus || profile?.stat_140plus || 0;
-  const score180 = profile?.scores_180s || profile?.stat_180s || 0;
+  const score60 =
+    live && live.s60 > 0 ? live.s60 : profile?.scores_60plus || profile?.stat_60plus || 0;
+  const score100 = live ? live.s100 : profile?.scores_100plus || profile?.stat_100plus || 0;
+  const score140 = live ? live.s140 : profile?.scores_140plus || profile?.stat_140plus || 0;
+  const score180 = live ? live.s180 : profile?.scores_180s || profile?.stat_180s || 0;
 
   // Nur Darstellung
   const tier = getTier(Number(elo) || 1000);
@@ -125,7 +148,6 @@ export function UserProfileModal({
       <style>{`
         @keyframes pm-ping { 0% { transform: scale(1); opacity: .7 } 100% { transform: scale(2.4); opacity: 0 } }
         @keyframes pm-spin { to { transform: rotate(360deg) } }
-        @keyframes pm-shimmer { to { background-position: 200% center } }
         @keyframes pm-pulse { 0%,100% { opacity: .5 } 50% { opacity: 1 } }
         @media (prefers-reduced-motion: reduce) {
           *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important }
@@ -158,7 +180,6 @@ export function UserProfileModal({
           <div className="relative flex items-center justify-between gap-4 border-b border-white/10 pb-6">
             <div className="flex min-w-0 items-center gap-4">
               <div className="relative shrink-0">
-                {/* rotierender Ring */}
                 <div
                   className="absolute -inset-1.5 rounded-[1.15rem] opacity-80"
                   style={{
@@ -282,10 +303,16 @@ export function UserProfileModal({
                 );
               })}
             </div>
+
+            <p className="pt-1 text-center font-mono text-[10px] text-slate-600">
+              {live
+                ? `Live aus deinen ${live.matches} gewerteten X501 Matches`
+                : "Stand: Profil-Statistiken"}
+            </p>
           </div>
 
           {/* Schließen Button */}
-          <div className="relative mt-8 flex justify-end">
+          <div className="relative mt-6 flex justify-end">
             <motion.button
               whileHover={{ scale: 1.04 }}
               whileTap={{ scale: 0.96 }}
