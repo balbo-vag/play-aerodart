@@ -222,7 +222,7 @@ export default function X01MatchPage() {
       completedAt: new Date().toISOString(),
     };
 
-    // 1. Im LocalStorage für die App-Oberfläche aktualisieren
+    // 1. LocalStorage als Fallback/Schnellzugriff aktualisieren
     const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
     const updated = history.map((m: any) => {
       if (m.matchId === matchId) {
@@ -232,25 +232,37 @@ export default function X01MatchPage() {
     });
     localStorage.setItem("aerodart_match_history", JSON.stringify(updated));
 
-    // 2. Direkt in Supabase in die match_data Spalte schreiben!
+    // 2. DIREKT UND VERBINDLICH IN SUPABASE SPEICHERN (public.matches)
     if (matchId) {
       try {
         const { data: { session } } = await supabase.auth.getSession();
-        const userId = session?.user?.id;
+        let userId = session?.user?.id;
+
+        // Falls kein Auth-User da ist, nutzen wir die userId aus den matchData (falls vorhanden)
+        if (!userId && matchData.userId) {
+          userId = matchData.userId;
+        }
 
         if (userId) {
-          // Prüfen, ob das Match schon in der DB existiert, ansonsten upsert/insert
-          await supabase.from("matches").upsert([
+          const { error: sbError } = await supabase.from("matches").upsert([
             {
-              id: matchId, // Entspricht deiner UUID/Match-ID
+              id: matchId, // UUID der Match-ID
               user_id: userId,
-              match_data: matchResultData, // Alles landet sauber im JSONB-Format!
+              match_data: matchResultData, // Speichert das gesamte Match als JSONB
               created_at: matchData.createdAt || new Date().toISOString(),
             }
           ], { onConflict: "id" });
+
+          if (sbError) {
+            console.error("Supabase Fehler beim Speichern des Matches:", sbError.message);
+          } else {
+            console.log("Match erfolgreich in Supabase gespeichert!");
+          }
+        } else {
+            console.warn("Keine User-ID gefunden, Match konnte nicht in Supabase gespeichert werden.");
         }
       } catch (err) {
-        console.error("Fehler beim Speichern des Matches in Supabase:", err);
+        console.error("Unerwarteter Fehler beim Supabase-Speichern:", err);
       }
     }
   };
