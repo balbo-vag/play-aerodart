@@ -22,111 +22,110 @@ export interface PlayerStats {
   s140: number;
   s100: number;
   s60: number;
+  checkoutRate: number | null;
   average: number;
-  checkoutChances: number;
-  checkoutHits: number;
-  checkoutRate: number | null; // in Prozent, null = noch keine Checkout-Chance
+  totalLegsPlayed: number;
 }
 
-export function emptyStats(): PlayerStats {
-  return {
-    matches: 0,
-    totalDarts: 0,
-    totalPoints: 0,
-    s180: 0,
-    s140: 0,
-    s100: 0,
-    s60: 0,
-    average: 0,
-    checkoutChances: 0,
-    checkoutHits: 0,
-    checkoutRate: null,
-  };
-}
-
+/**
+ * Liest die Match-Historie aus dem localStorage aus.
+ */
 export function readMatchHistory(): any[] {
   if (typeof window === "undefined") return [];
   try {
-    const parsed = JSON.parse(localStorage.getItem(MATCH_HISTORY_KEY) || "[]");
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
+    const raw = localStorage.getItem("aerodart_match_history");
+    return raw ? JSON.parse(raw) : [];
+  } catch (err) {
+    console.error("Fehler beim Lesen der Match-Historie:", err);
+    return []
   }
 }
 
 /**
- * Berechnet die Statistiken eines Spielers aus der Match-Historie.
- * Ohne username werden alle Spieler zusammengezählt.
+ * Berechnet die Spielerstatistiken aus der Historie (filtert nur beendete Matches).
  */
-export function computePlayerStats(history: any[], username?: string | null): PlayerStats {
-  const out = emptyStats();
-  const wanted = username ? username.trim().toLowerCase() : null;
+export function computePlayerStats(history: any[], playerName: string): PlayerStats {
+  let matches = 0;
+  let totalDarts = 0;
+  let totalPoints = 0;
+  let s180 = 0;
+  let s140 = 0;
+  let s100 = 0;
+  let s60 = 0;
+  let totalLegsPlayed = 0;
+  let totalCheckoutsAttempted = 0;
+  let totalCheckoutsSuccess = 0;
 
-  history.forEach((m: any) => {
-    if (m.status === "completed" && m.startScore === 501 && m.totalDartsMatch) {
-      const names = Object.keys(m.totalDartsMatch).filter(
-        (p) => !wanted || p.toLowerCase() === wanted
-      );
-      if (names.length === 0) return;
+  history.forEach((m) => {
+    // Nur gewertete, beendete Matches und wenn der Spieler teilgenommen hat
+    if (m.status === "completed" && m.players?.includes(playerName)) {
+      matches++;
+      
+      const legsInMatch = m.totalLegsPlayed || m.targetLegs || 1;
+      totalLegsPlayed += Number(legsInMatch);
 
-      out.matches++;
-      names.forEach((p) => {
-        out.totalDarts += m.totalDartsMatch[p] || 0;
-        out.totalPoints += (m.totalPointsMatch && m.totalPointsMatch[p]) || 0;
-        out.checkoutChances += (m.checkoutChances && m.checkoutChances[p]) || 0;
-        out.checkoutHits += (m.checkoutHits && m.checkoutHits[p]) || 0;
-        const hi = m.statsHigh && m.statsHigh[p];
-        if (hi) {
-          out.s180 += hi.s180 || 0;
-          out.s140 += hi.s140 || 0;
-          out.s100 += hi.s100 || 0;
-          out.s60 += hi.s60 || 0;
-        }
-      });
+      const darts = m.totalDartsMatch?.[playerName] || 0;
+      const points = m.totalPointsMatch?.[playerName] || 0;
+      totalDarts += darts;
+      totalPoints += points;
+
+      const stats = m.statsHigh?.[playerName];
+      if (stats) {
+        s180 += stats.s180 || 0;
+        s140 += stats.s140 || 0;
+        s100 += stats.s100 || 0;
+        s60 += stats.s60 || 0;
+      }
     }
   });
 
-  out.average = out.totalDarts > 0 ? (out.totalPoints / out.totalDarts) * 3 : 0;
-  out.checkoutRate =
-    out.checkoutChances > 0 ? (out.checkoutHits / out.checkoutChances) * 100 : null;
-  return out;
+  const average = totalDarts > 0 ? (totalPoints / totalDarts) * 3 : 0;
+  const checkoutRate = totalCheckoutsAttempted > 0 ? (totalCheckoutsSuccess / totalCheckoutsAttempted) * 100 : null;
+
+  return {
+    matches,
+    totalDarts,
+    totalPoints,
+    s180,
+    s140,
+    s100,
+    s60,
+    checkoutRate,
+    average,
+    totalLegsPlayed,
+  };
 }
 
 /**
- * Schreibt die berechneten Werte in die Tabelle "profiles" (Career),
- * damit Freunde sie im UserProfileModal sehen.
- * Gibt true zurück, wenn mindestens ein Feld gespeichert werden konnte.
+ * Synchronisiert die berechneten Statistiken mit der Supabase-Profil-Tabelle.
  */
-export async function syncProfileStats(userId: string, username?: string | null): Promise<boolean> {
+export async function syncProfileStats(userId: string, username: string): Promise<boolean> {
   try {
-    const stats = computePlayerStats(readMatchHistory(), username);
+    const history = readMatchHistory();
+    const stats = computePlayerStats(history, username);
+
     if (stats.matches === 0) return false;
 
-    const payload: Record<string, number> = {
-      average: Number(stats.average.toFixed(2)),
-      scores_180s: stats.s180,
-      scores_140plus: stats.s140,
-      scores_100plus: stats.s100,
-    };
-    if (stats.checkoutRate !== null) {
-      payload.checkout_rate = Number(stats.checkoutRate.toFixed(1));
+    const { error } = await supabase
+      .from("profiles")
+      .update({
+        average: parseFloat(stats.average.toFixed(2)),
+        scores_180s: stats.s180,
+        scores_140plus: stats.s140,
+        scores_100plus: stats.s100,
+        scores_60plus: stats.s60,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", userId);
+
+    if (error) {
+      console.error("Fehler beim Synchronisieren der Profil-Stats:", error);
+      return false;
     }
 
-    const { error } = await supabase.from("profiles").update(payload).eq("id", userId);
-    if (!error) return true;
-
-    console.error("Profil-Statistiken konnten nicht gespeichert werden:", error);
-
-    // Einzelne Felder retten, falls eine Spalte in der Tabelle fehlt
-    let saved = false;
-    for (const [key, value] of Object.entries(payload)) {
-      const res = await supabase.from("profiles").update({ [key]: value }).eq("id", userId);
-      if (res.error) console.error(`Profil-Feld "${key}" fehlgeschlagen:`, res.error);
-      else saved = true;
-    }
-    return saved;
+    return true;
   } catch (err) {
-    console.error("Profil-Statistiken konnten nicht gespeichert werden:", err);
+    console.error("Unerwarteter Fehler beim Sync:", err);
     return false;
   }
 }
