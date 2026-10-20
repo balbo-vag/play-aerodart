@@ -192,7 +192,6 @@ export default function X01MatchPage() {
   const finishMatch = async (winnerName?: string) => {
     let finalWinner = winnerName;
 
-    // Falls kein expliziter Sieger übergeben wurde (z.B. Abbruch im Header)
     if (!finalWinner && matchData?.players) {
       let maxWins = -1;
       let topPlayer = matchData.players[0];
@@ -213,17 +212,17 @@ export default function X01MatchPage() {
 
     const matchResultData = {
       ...matchData,
-      status: "completed", // Garantiert als BEENDET markiert
+      status: "completed",
       winner: determinedWinner,
       legWins,
-      totalLegsPlayed: totalLegsPlayed, // Speichert die gesamt absolvierten Legs für Stats-Relation
+      totalLegsPlayed: totalLegsPlayed,
       totalDartsMatch,
       totalPointsMatch,
       statsHigh,
       completedAt: new Date().toISOString(),
     };
 
-    // 1. LocalStorage aktualisieren
+    // 1. Im LocalStorage für die App-Oberfläche aktualisieren
     const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
     const updated = history.map((m: any) => {
       if (m.matchId === matchId) {
@@ -233,22 +232,25 @@ export default function X01MatchPage() {
     });
     localStorage.setItem("aerodart_match_history", JSON.stringify(updated));
 
-    // 2. In Supabase aktualisieren (falls online & eingeloggt)
+    // 2. Direkt in Supabase in die match_data Spalte schreiben!
     if (matchId) {
       try {
-        await supabase
-          .from("matches")
-          .update({
-            status: "completed",
-            winner: determinedWinner,
-            leg_wins: legWins,
-            total_legs_played: totalLegsPlayed,
-            total_darts_match: totalDartsMatch,
-            total_points_match: totalPointsMatch,
-          })
-          .eq("match_id", matchId);
+        const { data: { session } } = await supabase.auth.getSession();
+        const userId = session?.user?.id;
+
+        if (userId) {
+          // Prüfen, ob das Match schon in der DB existiert, ansonsten upsert/insert
+          await supabase.from("matches").upsert([
+            {
+              id: matchId, // Entspricht deiner UUID/Match-ID
+              user_id: userId,
+              match_data: matchResultData, // Alles landet sauber im JSONB-Format!
+              created_at: matchData.createdAt || new Date().toISOString(),
+            }
+          ], { onConflict: "id" });
+        }
       } catch (err) {
-        console.error("Fehler beim Speichern in Supabase:", err);
+        console.error("Fehler beim Speichern des Matches in Supabase:", err);
       }
     }
   };
