@@ -353,27 +353,24 @@ export default function NewGamePage() {
       createdAt: new Date().toISOString(),
     };
 
+    // 1. LocalStorage als Fallback aktualisieren
     const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
     localStorage.setItem("aerodart_match_history", JSON.stringify([...history, newMatch]));
 
+    // 2. SOFORT DIREKT BEIM START IN SUPABASE SPEICHERN (public.matches)
     if (currentUserId) {
       try {
         await supabase.from("matches").insert([
           {
-            match_id: matchId,
+            id: matchId, // UUID bzw. Match-ID
             user_id: currentUserId,
-            players: players,
-            status: "active",
-            is_aerofly_enabled: isAeroFlyEnabled,
-            checkout_mode: checkoutMode,
-            leg_mode: legMode,
-            target_legs: calculatedTargetLegs,
-            start_score: startScore,
+            match_data: newMatch, // Kompletter JSONB-Payload wie in deiner Supabase-Tabelle gefordert
             created_at: newMatch.createdAt,
           },
         ]);
+        console.log("Neues Match erfolgreich beim Start in Supabase gespeichert!");
       } catch (err) {
-        console.error("Fehler beim Speichern in Supabase:", err);
+        console.error("Fehler beim Speichern des Matches in Supabase:", err);
       }
     }
 
