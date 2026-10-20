@@ -325,7 +325,7 @@ export default function NewGamePage() {
       return;
     }
 
-    const matchId = `match_${Date.now()}`;
+    const matchId = crypto.randomUUID(); // Echte UUID für Supabase-Kompatibilität
     const initialScores: { [key: string]: number } = {};
     const initialWins: { [key: string]: number } = {};
 
@@ -357,20 +357,25 @@ export default function NewGamePage() {
     const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
     localStorage.setItem("aerodart_match_history", JSON.stringify([...history, newMatch]));
 
-    // 2. SOFORT DIREKT BEIM START IN SUPABASE SPEICHERN (public.matches)
+    // 2. DIREKT IN SUPABASE SCHREIBEN (Genau passend zu deinen 4 Tabellenspalten!)
     if (currentUserId) {
       try {
-        await supabase.from("matches").insert([
+        const { error: insertError } = await supabase.from("matches").insert([
           {
-            id: matchId, // UUID bzw. Match-ID
+            id: matchId,
             user_id: currentUserId,
-            match_data: newMatch, // Kompletter JSONB-Payload wie in deiner Supabase-Tabelle gefordert
+            match_data: newMatch, // Das gesamte Match wandert fehlerfrei in das JSONB-Feld
             created_at: newMatch.createdAt,
           },
         ]);
-        console.log("Neues Match erfolgreich beim Start in Supabase gespeichert!");
+
+        if (insertError) {
+          console.error("Supabase Insert Fehler:", insertError.message);
+        } else {
+          console.log("Match erfolgreich in Supabase gespeichert!");
+        }
       } catch (err) {
-        console.error("Fehler beim Speichern des Matches in Supabase:", err);
+        console.error("Unerwarteter Fehler beim Supabase-Speichern:", err);
       }
     }
 
@@ -380,7 +385,7 @@ export default function NewGamePage() {
       router.push(`/dashboard/new-game/x01/${matchId}`);
     }
   };
-
+  
   const handleCardMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
