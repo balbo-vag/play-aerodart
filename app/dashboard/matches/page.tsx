@@ -53,29 +53,38 @@ export default function MatchesPage() {
 
       setCurrentUsername(username);
 
-      // 3. Matches aus Supabase ODER LocalStorage laden
+      // 3. Matches DIREKT aus Supabase (Tabelle matches) laden
       let userMatches: any[] = [];
 
-      // Versuche Supabase-Matches zu laden (falls in DB gespeichert)
       const { data: dbMatches, error } = await supabase
         .from("matches")
         .select("*")
-        .or(`user_id.eq.${uid},player_ids.cs.{${uid}}`)
+        .eq("user_id", uid)
         .order("created_at", { ascending: false });
 
       if (!error && dbMatches && dbMatches.length > 0) {
-        userMatches = dbMatches;
+        // Da die Match-Daten als JSONB in 'match_data' gespeichert sind, 
+        // mappen wir sie so, dass die UI direkt damit arbeiten kann:
+        userMatches = dbMatches.map((row: any) => {
+          // Falls row.match_data ein Objekt ist, geben wir es zurück 
+          // und sichern ab, dass die Supabase-ID/user_id übernommen wird
+          return {
+            ...(typeof row.match_data === "object" ? row.match_data : {}),
+            matchId: row.id || row.match_data?.matchId,
+            userId: row.user_id,
+          };
+        });
+
+        // Optional: Direkt in den LocalStorage spiegeln, damit der Cache wieder voll ist
+        localStorage.setItem("aerodart_match_history", JSON.stringify(userMatches));
       } else {
-        // Fallback: LocalStorage laden & streng nach User-ID oder Spielername filtern
+        // Fallback: Nur wenn Supabase gar nichts liefert, den LocalStorage nehmen
         const localHistory = JSON.parse(
           localStorage.getItem("aerodart_match_history") || "[]"
         );
 
         userMatches = localHistory.filter((m: any) => {
-          // Bedingung 1: Match ist direkt der User-ID zugeordnet
           if (m.userId && m.userId === uid) return true;
-
-          // Bedingung 2: Der aktuelle Spielername steht in der Spielerliste
           if (
             username &&
             Array.isArray(m.players) &&
@@ -85,7 +94,6 @@ export default function MatchesPage() {
           ) {
             return true;
           }
-
           return false;
         });
       }
@@ -96,7 +104,7 @@ export default function MatchesPage() {
 
     loadUserAndMatches();
   }, [router]);
-
+  
   // Match löschen
   const handleDeleteMatch = async (matchId: string) => {
     // LocalStorage aufräumen
