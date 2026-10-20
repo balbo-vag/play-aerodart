@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------------ */
-/*  X01 MATCHID-          */
+/*  X01 MATCHID PAGE - AERODART                                        */
 /* ------------------------------------------------------------------ */
 
 "use client";
@@ -7,6 +7,7 @@
 import React, { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Image from "next/image";
+import { supabase } from "@/lib/supabase";
 
 // Checkout-Tabelle für Restpunkte <= 170
 const CHECKOUT_WAYS: { [key: number]: string } = {
@@ -43,7 +44,6 @@ const CHECKOUT_WAYS: { [key: number]: string } = {
   44: "4 D20",         43: "3 D20",         42: "10 D16",        41: "9 D16",
   40: "D20",           39: "7 D16",         38: "D19",           37: "5 D16",
   36: "D18",           35: "3 D16",         34: "D17",           33: "1 D16",
-  32: "D16",           31: "15 D8",         30: "D15",           29: "13 D8",
   28: "D14",           27: "11 D8",         26: "D13",           25: "9 D8",
   24: "D12",           23: "7 D8",          22: "D11",           21: "5 D8",
   20: "D10",           19: "3 D8",          18: "D9",            17: "1 D8",
@@ -84,6 +84,7 @@ export default function X01MatchPage() {
   const [statsHigh, setStatsHigh] = useState<{ [key: string]: { s60: number; s100: number; s140: number; s180: number } }>({});
   const [bustMessage, setBustMessage] = useState<string | null>(null);
   const [currentLegNumber, setCurrentLegNumber] = useState<number>(1);
+  const [totalLegsPlayed, setTotalLegsPlayed] = useState<number>(1);
 
   useEffect(() => {
     if (matchId) {
@@ -98,6 +99,7 @@ export default function X01MatchPage() {
         setScores(initialScores);
         setTurnStartScores(initialScores);
         setLegWins(match.legWins || {});
+        setTotalLegsPlayed(match.totalLegsPlayed || 1);
 
         if (match.status === "completed") {
           setIsMatchFinished(true);
@@ -168,6 +170,10 @@ export default function X01MatchPage() {
   };
 
   const startNextLeg = () => {
+    const nextLegNum = currentLegNumber + 1;
+    setCurrentLegNumber(nextLegNum);
+    setTotalLegsPlayed(nextLegNum);
+
     const resetScores: any = {};
     matchData.players.forEach((p: string) => {
       resetScores[p] = matchData.startScore;
@@ -181,35 +187,74 @@ export default function X01MatchPage() {
     setCurrentDartIndex(0);
     setMultiplier(1);
     setTotalInputString("");
-    setCurrentLegNumber((prev) => prev + 1);
   };
 
-  const finishMatch = (winnerName: string) => {
-    setMatchWinner(winnerName);
+  const finishMatch = async (winnerName?: string) => {
+    let finalWinner = winnerName;
+
+    // Falls kein expliziter Sieger übergeben wurde (z.B. Abbruch im Header)
+    if (!finalWinner && matchData?.players) {
+      let maxWins = -1;
+      let topPlayer = matchData.players[0];
+      matchData.players.forEach((p: string) => {
+        const wins = legWins[p] || 0;
+        if (wins > maxWins) {
+          maxWins = wins;
+          topPlayer = p;
+        }
+      });
+      finalWinner = topPlayer;
+    }
+
+    const determinedWinner = finalWinner || "Spieler";
+    setMatchWinner(determinedWinner);
     setIsMatchFinished(true);
     setIsLegFinished(false);
 
+    const matchResultData = {
+      ...matchData,
+      status: "completed", // Garantiert als BEENDET markiert
+      winner: determinedWinner,
+      legWins,
+      totalLegsPlayed: totalLegsPlayed, // Speichert die gesamt absolvierten Legs für Stats-Relation
+      totalDartsMatch,
+      totalPointsMatch,
+      statsHigh,
+      completedAt: new Date().toISOString(),
+    };
+
+    // 1. LocalStorage aktualisieren
     const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
     const updated = history.map((m: any) => {
       if (m.matchId === matchId) {
-        return {
-          ...m,
-          status: "completed",
-          winner: winnerName,
-                    legWins,
-          totalDartsMatch,
-          totalPointsMatch,
-          statsHigh,
-        };
+        return matchResultData;
       }
       return m;
     });
     localStorage.setItem("aerodart_match_history", JSON.stringify(updated));
+
+    // 2. In Supabase aktualisieren (falls online & eingeloggt)
+    if (matchId) {
+      try {
+        await supabase
+          .from("matches")
+          .update({
+            status: "completed",
+            winner: determinedWinner,
+            leg_wins: legWins,
+            total_legs_played: totalLegsPlayed,
+            total_darts_match: totalDartsMatch,
+            total_points_match: totalPointsMatch,
+          })
+          .eq("match_id", matchId);
+      } catch (err) {
+        console.error("Fehler beim Speichern in Supabase:", err);
+      }
+    }
   };
 
   const getTargetLegs = () => {
     if (!matchData) return 3;
-    // Korrektur: Hier stand vorher matchData.legs, jetzt targetLegs
     if (matchData.targetLegs !== undefined && matchData.targetLegs !== null) {
       return Number(matchData.targetLegs);
     }
@@ -224,12 +269,10 @@ export default function X01MatchPage() {
     const isIndividualLegs = matchData.legMode === "Individuelle Legs" || matchData.isIndividual;
 
     if (isIndividualLegs) {
-      // Bei individuellen Legs wird gespielt, bis alle Legs absolviert sind
       return currentLegNumber >= targetLegs;
     } else {
-       // Bei Best of X gewinnt, wer die Mehrheit hat (z.B. 2 von 3, 3 von 5)
-       const requiredWins = Math.floor(targetLegs / 2) + 1;
-       return currentWins >= requiredWins || currentLegNumber >= targetLegs;
+      const requiredWins = Math.floor(targetLegs / 2) + 1;
+      return currentWins >= requiredWins || currentLegNumber >= targetLegs;
     }
   };
 
@@ -471,7 +514,7 @@ export default function X01MatchPage() {
         </div>
 
         <button
-          onClick={() => finishMatch(currentPlayer || matchData.players[0])}
+          onClick={() => finishMatch()}
           className="text-xs font-bold text-red-300 bg-red-500/10 border border-red-500/30 px-3 py-1.5 rounded-xl hover:bg-red-500/20 cursor-pointer"
         >
           Match beenden ➔
@@ -506,7 +549,10 @@ export default function X01MatchPage() {
                 Nächstes Leg starten (Leg {currentLegNumber + 1}) ➔
               </button>
               <button
-                onClick={() => router.push("/dashboard")}
+                onClick={() => {
+                  finishMatch();
+                  router.push("/dashboard");
+                }}
                 className="w-full py-3 bg-white/5 hover:bg-white/10 text-slate-300 font-bold rounded-xl text-xs uppercase cursor-pointer transition-all"
               >
                 Match beenden & zum Dashboard
@@ -523,7 +569,7 @@ export default function X01MatchPage() {
             <div className="text-center space-y-2">
               <span className="text-xs font-mono uppercase text-cyan-400 tracking-widest font-bold">Match Beendet</span>
               <h2 className="text-3xl font-black font-mono text-white">Sieger: <span className="text-cyan-400">{matchWinner}</span></h2>
-              <p className="text-xs text-slate-400 font-mono">X01 ({matchData.startScore}) • Endergebnis</p>
+              <p className="text-xs text-slate-400 font-mono">X01 ({matchData.startScore}) • Gespielte Legs: {totalLegsPlayed}</p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------------ */
-/*  NEW GAME PAGE!            */
+/*  NEW GAME PAGE! - AERODART                                         */
 /* ------------------------------------------------------------------ */
 
 "use client";
@@ -334,6 +334,8 @@ export default function NewGamePage() {
       initialWins[p] = 0;
     });
 
+    const calculatedTargetLegs = legMode === "Individuelle Legs" ? 99 : targetLegs;
+
     const newMatch = {
       matchId,
       userId: currentUserId,
@@ -341,7 +343,7 @@ export default function NewGamePage() {
       startScore: selectedMode === "bob" ? 27 : startScore,
       checkoutMode: selectedMode === "x01" ? checkoutMode : null,
       legMode,
-      targetLegs: legMode === "Individuelle Legs" ? 99 : targetLegs,
+      targetLegs: calculatedTargetLegs,
       isManualEnd: legMode === "Individuelle Legs",
       isAeroFlyEnabled,
       players,
@@ -363,10 +365,10 @@ export default function NewGamePage() {
             players: players,
             status: "active",
             is_aerofly_enabled: isAeroFlyEnabled,
-            checkout_mode: checkoutMode, // Hinzugefügt
-            leg_mode: legMode,           // Hinzugefügt
-            target_legs: legMode === "Individuelle Legs" ? 99 : targetLegs, // Hinzugefügt
-            start_score: startScore,     // Hinzugefügt
+            checkout_mode: checkoutMode,
+            leg_mode: legMode,
+            target_legs: calculatedTargetLegs,
+            start_score: startScore,
             created_at: newMatch.createdAt,
           },
         ]);
