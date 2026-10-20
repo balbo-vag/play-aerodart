@@ -240,7 +240,7 @@ export function UserProfileModal({
             </motion.button>
           </div>
 
-          {/* Core Stats Bar */}
+                  {/* Core Stats Bar */}
           <div className="relative my-6 grid grid-cols-3 gap-3">
             {[
               { label: "ELO Rating", value: loading ? "-" : elo, color: "text-cyan-400", glow: "rgba(34,211,238,0.18)", edge: "border-cyan-400/20" },
@@ -265,6 +265,13 @@ export function UserProfileModal({
               </motion.div>
             ))}
           </div>
+
+          {/* Neu: Gespielte Legs Info */}
+          {live && (
+            <div className="mb-6 rounded-2xl border border-white/10 bg-black/30 p-3 text-center font-mono text-xs text-slate-300">
+              🎯 Insgesamt <strong className="text-cyan-400">{live.totalLegsPlayed || 0} gespielte Legs</strong> in {live.matches} Matches erfasst.
+            </div>
+          )}
 
           {/* Karriere Highscores */}
           <div className="relative space-y-3">

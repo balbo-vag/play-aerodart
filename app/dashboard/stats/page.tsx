@@ -68,6 +68,7 @@ export default function StatsPage() {
   const [ready, setReady] = useState(false);
   const [synced, setSynced] = useState<boolean | null>(null);
   const [completedMatchesCount, setCompletedMatchesCount] = useState(0);
+// Innerhalb der StatsPage Komponente:
   const [statsData, setStatsData] = useState<{
     totalDarts: number;
     totalPoints: number;
@@ -75,6 +76,7 @@ export default function StatsPage() {
     s140: number;
     s100: number;
     checkoutRate: number | null;
+    totalLegsPlayed: number; // Neu
   }>({
     totalDarts: 0,
     totalPoints: 0,
@@ -82,6 +84,18 @@ export default function StatsPage() {
     s140: 0,
     s100: 0,
     checkoutRate: null,
+    totalLegsPlayed: 0, // Neu
+  });
+
+  // Beim Laden:
+  setStatsData({
+    totalDarts: stats.totalDarts,
+    totalPoints: stats.totalPoints,
+    s180: stats.s180,
+    s140: stats.s140,
+    s100: stats.s100,
+    checkoutRate: stats.checkoutRate,
+    totalLegsPlayed: stats.totalLegsPlayed || 0, // Aus computedStats übernehmen
   });
 
   useEffect(() => {
@@ -340,9 +354,10 @@ export default function StatsPage() {
               </div>
             </GlassCard>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
               {[
                 { label: "Beendete X501 Matches", value: completedMatchesCount, delay: 0.1 },
+                { label: "Gespielte Legs", value: statsData.totalLegsPlayed, delay: 0.14 }, // Neu
                 { label: "Geworfene Darts", value: statsData.totalDarts, delay: 0.18 },
                 { label: "Erzielte Punkte", value: statsData.totalPoints, delay: 0.26 },
               ].map((s) => (

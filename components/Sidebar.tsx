@@ -7,6 +7,8 @@ import { motion } from "framer-motion";
 import UserProfileModal from "./UserProfileModal";
 import CreateTournamentModal from "./CreateTournamentModal";
 import { supabase } from "@/lib/supabase";
+import { computePlayerStats, readMatchHistory } from "@/lib/stats"; // Hinzugefügt
+import { hydrateHistoryFromSupabase } from "@/lib/matchStorage";   // Hinzugefügt
 
 interface SidebarProps {
   user?: any;
@@ -32,6 +34,7 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
     elo: "-",
     avg: "-",
     checkout: "-",
+    totalLegsPlayed: 0, // Neu hinzugefügt
   });
 
   useEffect(() => {
@@ -55,43 +58,46 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
           .eq("id", userId)
           .maybeSingle();
 
+        const username =
+          profile?.username ||
+          activeUser.user_metadata?.username ||
+          activeUser.email?.split("@")[0] ||
+          "Spieler";
+
+        // 2. Live-Stats aus Match-History (identisch zur Stats Page) holen
+        await hydrateHistoryFromSupabase(userId);
+        const history = readMatchHistory();
+        const computedStats = computePlayerStats(history, username);
+
+        const finalAvg = computedStats.totalDarts > 0 ? computedStats.average.toFixed(2) : (profile?.average ?? "-");
+        const finalCheckout = computedStats.checkoutRate !== null ? `${computedStats.checkoutRate.toFixed(1)}%` : (profile?.checkout_rate !== undefined ? `${profile.checkout_rate}%` : "-");
+
         if (!error && profile) {
           setUserData({
             id: userId,
-            username:
-              profile.username ||
-              activeUser.user_metadata?.username ||
-              activeUser.email?.split("@")[0] ||
-              "Spieler",
+            username,
             elo: profile.elo ?? profile.elo_rating ?? 1000,
-            avg:
-              profile.average !== null && profile.average !== undefined
-                ? profile.average
-                : "-",
-            checkout:
-              profile.checkout_rate !== null && profile.checkout_rate !== undefined
-                ? `${profile.checkout_rate}%`
-                : "-",
+            avg: finalAvg,
+            checkout: finalCheckout,
+            totalLegsPlayed: computedStats.totalLegsPlayed || 0, // Gesamte gespielte Legs
           });
         } else {
           setUserData({
             id: userId,
-            username:
-              activeUser.user_metadata?.username ||
-              activeUser.email?.split("@")[0] ||
-              "Spieler",
+            username,
             elo: 1000,
-            avg: "-",
-            checkout: "-",
+            avg: finalAvg,
+            checkout: finalCheckout,
+            totalLegsPlayed: computedStats.totalLegsPlayed || 0,
           });
         }
 
-        // 2. Datenbank-Rollen sicher über die RPC-Funktion abfragen (vermeidet RLS-Rekursion 42P17)
+        // 3. Datenbank-Rollen abfragen
         const { data: rolesData, error: rolesError } = await supabase
           .rpc("get_user_roles", { target_user_id: userId });
 
         if (!rolesError && rolesData) {
-          const roles = rolesData; // rolesData ist bereits ein Array von Strings (z.B. ["manager"])
+          const roles = rolesData;
           setIsManager(roles.includes("admin") || roles.includes("manager"));
           setIsInfluencer(roles.includes("influencer"));
           setIsEventUser(roles.includes("event_user"));
