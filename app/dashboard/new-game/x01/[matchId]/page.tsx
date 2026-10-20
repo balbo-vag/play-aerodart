@@ -1,3 +1,7 @@
+/* ------------------------------------------------------------------ */
+/*  X01 MATCHID-          */
+/* ------------------------------------------------------------------ */
+
 "use client";
 
 import React, { useState, useEffect } from "react";
@@ -204,11 +208,15 @@ export default function X01MatchPage() {
   };
 
   const getTargetLegs = () => {
-    if (!matchData || matchData.legs === undefined || matchData.legs === null) return 3;
-    if (typeof matchData.legs === "number") return matchData.legs;
-    const matchStr = String(matchData.legs);
-    const num = parseInt(matchStr.replace(/\D/g, ""), 10);
-    return isNaN(num) ? 3 : num;
+    if (!matchData) return 3;
+    // Korrektur: Hier stand vorher matchData.legs, jetzt targetLegs
+    if (matchData.targetLegs !== undefined && matchData.targetLegs !== null) {
+      return Number(matchData.targetLegs);
+    }
+    if (matchData.target_legs !== undefined && matchData.target_legs !== null) {
+      return Number(matchData.target_legs);
+    }
+    return 3;
   };
 
   const checkMatchOver = (currentWins: number) => {

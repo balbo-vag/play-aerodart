@@ -1,3 +1,7 @@
+/* ------------------------------------------------------------------ */
+/*  NEW GAME PAGE!            */
+/* ------------------------------------------------------------------ */
+
 "use client";
 
 import React, { useState, useEffect } from "react";
@@ -337,7 +341,6 @@ export default function NewGamePage() {
       startScore: selectedMode === "bob" ? 27 : startScore,
       checkoutMode: selectedMode === "x01" ? checkoutMode : null,
       legMode,
-      // Korrektur: Wenn "First to" gewählt ist, nehmen wir explizit targetLegs, ansonsten Standard oder null
       targetLegs: legMode === "Individuelle Legs" ? 99 : targetLegs,
       isManualEnd: legMode === "Individuelle Legs",
       isAeroFlyEnabled,
@@ -360,6 +363,10 @@ export default function NewGamePage() {
             players: players,
             status: "active",
             is_aerofly_enabled: isAeroFlyEnabled,
+            checkout_mode: checkoutMode, // Hinzugefügt
+            leg_mode: legMode,           // Hinzugefügt
+            target_legs: legMode === "Individuelle Legs" ? 99 : targetLegs, // Hinzugefügt
+            start_score: startScore,     // Hinzugefügt
             created_at: newMatch.createdAt,
           },
         ]);
