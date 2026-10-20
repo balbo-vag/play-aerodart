@@ -53,16 +53,26 @@ export function computePlayerStats(history: any[], playerName: string): PlayerSt
   let s100 = 0;
   let s60 = 0;
   let totalLegsPlayed = 0;
-  let totalCheckoutsAttempted = 0;
-  let totalCheckoutsSuccess = 0;
+
+  // Um Duplikate zu verhindern (falls dieselbe MatchId mehrfach im localStorage/Supabase existiert)
+  const processedMatchIds = new Set<string>();
 
   history.forEach((m) => {
+    const mId = m.matchId || m.id;
+    if (mId && processedMatchIds.has(mId)) return; // Doppelte Einträge überspringen
+    if (mId) processedMatchIds.add(mId);
+
     // Nur gewertete, beendete Matches und wenn der Spieler teilgenommen hat
     if (m.status === "completed" && m.players?.includes(playerName)) {
       matches++;
       
-      const legsInMatch = m.totalLegsPlayed || m.targetLegs || 1;
-      totalLegsPlayed += Number(legsInMatch);
+      // Plausibilitätsprüfung für Legs: Nimmt die tatsächlich gespielten Legs, 
+      // fängt aber unrealistische Werte (wie 99 bei individuellen Legs ohne Ende) ab.
+      let legs = Number(m.totalLegsPlayed || m.currentLegNumber || m.targetLegs || 1);
+      if (isNaN(legs) || legs > 25) {
+        legs = 3; // Sinnvoller Fallback bei unendlichen/fehlerhaften Legs
+      }
+      totalLegsPlayed += legs;
 
       const darts = m.totalDartsMatch?.[playerName] || 0;
       const points = m.totalPointsMatch?.[playerName] || 0;
@@ -80,7 +90,6 @@ export function computePlayerStats(history: any[], playerName: string): PlayerSt
   });
 
   const average = totalDarts > 0 ? (totalPoints / totalDarts) * 3 : 0;
-  const checkoutRate = totalCheckoutsAttempted > 0 ? (totalCheckoutsSuccess / totalCheckoutsAttempted) * 100 : null;
 
   return {
     matches,
@@ -90,7 +99,7 @@ export function computePlayerStats(history: any[], playerName: string): PlayerSt
     s140,
     s100,
     s60,
-    checkoutRate,
+    checkoutRate: null,
     average,
     totalLegsPlayed,
   };
