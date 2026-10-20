@@ -1,3 +1,7 @@
+/* ------------------------------------------------------------------ */
+/*  SIDEBAR - AERODART                                                */
+/* ------------------------------------------------------------------ */
+
 "use client";
 
 import React, { useState, useEffect } from "react";
@@ -7,8 +11,8 @@ import { motion } from "framer-motion";
 import UserProfileModal from "./UserProfileModal";
 import CreateTournamentModal from "./CreateTournamentModal";
 import { supabase } from "@/lib/supabase";
-import { computePlayerStats, readMatchHistory } from "@/lib/stats"; // Hinzugefügt
-import { hydrateHistoryFromSupabase } from "@/lib/matchStorage";   // Hinzugefügt
+import { computePlayerStats, readMatchHistory } from "@/lib/stats";
+import { hydrateHistoryFromSupabase } from "@/lib/matchStorage";
 
 interface SidebarProps {
   user?: any;
@@ -34,7 +38,7 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
     elo: "-",
     avg: "-",
     checkout: "-",
-    totalLegsPlayed: 0, // Neu hinzugefügt
+    totalLegsPlayed: 0,
   });
 
   useEffect(() => {
@@ -64,7 +68,7 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
           activeUser.email?.split("@")[0] ||
           "Spieler";
 
-        // 2. Live-Stats aus Match-History (identisch zur Stats Page) holen
+        // 2. Live-Stats aus Match-History holen
         await hydrateHistoryFromSupabase(userId);
         const history = readMatchHistory();
         const computedStats = computePlayerStats(history, username);
@@ -79,7 +83,7 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
             elo: profile.elo ?? profile.elo_rating ?? 1000,
             avg: finalAvg,
             checkout: finalCheckout,
-            totalLegsPlayed: computedStats.totalLegsPlayed || 0, // Gesamte gespielte Legs
+            totalLegsPlayed: computedStats.totalLegsPlayed || 0,
           });
         } else {
           setUserData({
@@ -112,7 +116,6 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
 
   const canCreate = isManager || isInfluencer || isEventUser;
   
-  // Exakter Typen-Cast für das Turnier-Modal
   const role: "manager" | "influencer" | null | undefined = isManager 
     ? "manager" 
     : isInfluencer 
@@ -127,16 +130,16 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
     }
   };
 
-  // Base Menu Items
+  // Menu Items mit den echten PNG-Icons verknüpft
   const menuItems = [
-    { label: "Dashboard", path: "/dashboard", icon: "🏠" },
-    { label: "Neues Spiel", path: "/dashboard/new-game", icon: "🎯" },
-    { label: "Matches", path: "/dashboard/matches", icon: "📜" },
-    { label: "Freunde", path: "/dashboard/friends", icon: "👥" },
-    { label: "Turniere", path: "/dashboard/tournaments", icon: "🏆" },
-    ...(isManager ? [{ label: "Boards", path: "/dashboard/boards", icon: "📺" }] : []),
-    { label: "Statistiken", path: "/dashboard/stats", icon: "📊" },
-    { label: "Einstellungen", path: "/dashboard/settings", icon: "⚙️" },
+    { label: "Dashboard", path: "/dashboard", icon: "/home.png" },
+    { label: "Neues Spiel", path: "/dashboard/new-game", icon: "/play-logo.png" },
+    { label: "Matches", path: "/dashboard/matches", icon: "/matches.png" },
+    { label: "Freunde", path: "/dashboard/friends", icon: "/friends.png" },
+    { label: "Turniere", path: "/dashboard/tournaments", icon: "/turnier.png" },
+    ...(isManager ? [{ label: "Boards", path: "/dashboard/boards", icon: "/boards.png" }] : []),
+    { label: "Statistiken", path: "/dashboard/stats", icon: "/statistik.png" },
+    { label: "Einstellungen", path: "/dashboard/settings", icon: "/settings.png" },
   ];
 
   return (
@@ -154,7 +157,7 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
           }
         `}</style>
 
-        {/* Ambient: Glows, Scanline, Kantenlinie */}
+        {/* Ambient Glows */}
         <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-cyan-500/15 blur-[90px]" style={{ animation: "sb-glow 5s ease-in-out infinite" }} />
         <div className="pointer-events-none absolute -bottom-28 -left-16 h-64 w-64 rounded-full bg-indigo-600/15 blur-[90px]" style={{ animation: "sb-glow 7s ease-in-out infinite" }} />
         <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-transparent via-cyan-400/[0.04] to-transparent" style={{ animation: "sb-scan 10s linear infinite" }} />
@@ -269,13 +272,20 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
                     <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-cyan-300 shadow-[0_0_12px_#22d3ee]" />
                   )}
                   <span
-                    className={`relative grid h-8 w-8 shrink-0 place-items-center rounded-xl border text-base transition-all duration-300 ${
+                    className={`relative grid h-8 w-8 shrink-0 place-items-center rounded-xl border transition-all duration-300 ${
                       isActive
                         ? "border-cyan-400/40 bg-cyan-400/10 shadow-[0_0_15px_rgba(34,211,238,0.3)]"
                         : "border-white/[0.06] bg-white/[0.03] group-hover:border-cyan-400/25 group-hover:bg-cyan-400/[0.06]"
                     }`}
                   >
-                    {item.icon}
+                    <div className="relative h-4 w-4">
+                      <Image
+                        src={item.icon}
+                        alt={item.label}
+                        fill
+                        className="object-contain filter brightness-90 transition-all group-hover:brightness-110"
+                      />
+                    </div>
                   </span>
                   <span className="relative">{item.label}</span>
                   {isActive && (
@@ -296,7 +306,12 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
                 onClick={() => setIsCreateModalOpen(true)}
                 className="group relative flex w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-2xl border border-amber-500/40 bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-amber-500/20 px-3 py-2.5 font-mono text-xs font-bold text-amber-300 shadow-[0_0_15px_rgba(251,191,36,0.15)] transition-all hover:from-amber-500/30 hover:to-orange-500/30 hover:shadow-[0_0_28px_rgba(251,191,36,0.35)] active:scale-[0.98]"
               >
-                <span className="relative z-10">🏆 Eigenes Turnier erstellen</span>
+                <span className="relative z-10 flex items-center gap-2">
+                  <div className="relative h-4 w-4">
+                    <Image src="/turnier.png" alt="Turnier" fill className="object-contain" />
+                  </div>
+                  Eigenes Turnier erstellen
+                </span>
                 <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
               </button>
             </div>
