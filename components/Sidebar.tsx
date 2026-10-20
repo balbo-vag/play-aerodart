@@ -386,4 +386,4 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
       )}
     </>
   );
-}{/* GIT */}
+}

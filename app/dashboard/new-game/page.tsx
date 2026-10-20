@@ -703,4 +703,4 @@ export default function NewGamePage() {
       </div>
     </div>
   );
-}{/* GIT */}
+}

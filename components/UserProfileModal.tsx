@@ -343,4 +343,3 @@ export function UserProfileModal({
 export default UserProfileModal;
 
 
-{/* GIT */}

@@ -114,8 +114,8 @@ export default function MatchesPage() {
 
     // Statistiken im Profil (für Freunde sichtbar) neu berechnen
     if (currentUserId) {
-      await syncProfileStats(currentUserId, currentUsername);
-    }
+        await syncProfileStats(currentUserId, currentUsername || "Spieler");
+      }
   };
 
   const completedCount = matches.filter((m) => m.status === "completed").length;
