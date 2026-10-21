@@ -269,7 +269,7 @@ export function UserProfileModal({
           {/* Neu: Gespielte Legs Info */}
           {live && (
             <div className="mb-6 rounded-2xl border border-white/10 bg-black/30 p-3 text-center font-mono text-xs text-slate-300">
-              🎯 Insgesamt <strong className="text-cyan-400">{live.totalLegsPlayed || 0} gespielte Legs</strong> in {live.matches} Matches erfasst.
+              🎯 Insgesamt <strong className="text-cyan-400">{live.totalLegsPlayed || 0} gespielte(s) Leg(s)</strong> in {live.matches} Matches erfasst.
             </div>
           )}
 

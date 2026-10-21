@@ -1,7 +1,12 @@
+/* ------------------------------------------------------------------ */
+/*  DASHBOARD PAGE - AERODART                                         */
+/* ------------------------------------------------------------------ */
+
 "use client";
 
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import Sidebar from "@/components/Sidebar";
@@ -203,49 +208,42 @@ export default function DashboardPage() {
       {/* Seitenleiste */}
       <Sidebar user={user} onOpenProfile={() => setIsProfileOpen(true)} />
 
-      {/* Header */}
-      <header className="sticky top-0 z-40 flex items-center justify-between gap-4 border-b border-white/[0.08] bg-[#02030a]/60 px-6 py-4 shadow-[0_4px_30px_rgba(0,0,0,0.35)] backdrop-blur-3xl sm:px-8 sm:py-5">
-        <div className="min-w-0">
-          <h1 className="font-mono text-xl font-black tracking-[0.12em] text-white">
-            DASHBOARD
-          </h1>
-          <p className="mt-0.5 truncate font-mono text-xs text-slate-400">
-            Willkommen zurück! Starte direkt ein neues Spiel oder erkunde Turniere.
-          </p>
-        </div>
-
-        {/* Header Action Buttons */}
-        <div className="flex flex-shrink-0 items-center gap-3">
-          <motion.button
-            whileHover={{ scale: 1.06 }}
-            whileTap={{ scale: 0.9 }}
-            onClick={async () => {
-              await supabase.auth.signOut();
-              router.push("/login");
-            }}
-            title="Abmelden"
-            className="flex h-10 w-10 flex-shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border border-red-500/40 bg-gradient-to-r from-red-500/20 via-rose-500/20 to-red-500/20 shadow-[0_0_20px_rgba(239,68,68,0.25)] backdrop-blur-xl transition-all hover:from-red-500/35 hover:to-rose-500/35 hover:shadow-[0_0_30px_rgba(239,68,68,0.45)]"
-          >
-            <img
-              src="/logout.jpg"
-              alt="Logout"
-              className="h-full w-full object-cover mix-blend-multiply"
+      {/* Header (Ohne DASHBOARD und Willkommen-Text, nur mit Logout-Bild & AeroFly) */}
+      <header className="sticky top-0 z-40 flex items-center justify-end gap-3 border-b border-white/[0.08] bg-[#02030a]/60 px-6 py-4 shadow-[0_4px_30px_rgba(0,0,0,0.35)] backdrop-blur-3xl sm:px-8 sm:py-5">
+        {/* Logout Button mit ausloggen.png */}
+        <motion.button
+          whileHover={{ scale: 1.05 }}
+          whileTap={{ scale: 0.95 }}
+          onClick={async () => {
+            await supabase.auth.signOut();
+            router.push("/login");
+          }}
+          title="Ausloggen"
+          className="relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-2xl border border-rose-500/30 bg-rose-500/10 shadow-[0_0_20px_rgba(244,63,94,0.15)] transition-all hover:bg-rose-500/20 hover:shadow-[0_0_30px_rgba(244,63,94,0.3)]"
+        >
+          <div className="relative h-5 w-5">
+            <Image
+              src="/ausloggen.png"
+              alt="Ausloggen"
+              fill
+              className="object-contain"
             />
-          </motion.button>
+          </div>
+        </motion.button>
 
-          <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.95 }}>
-            <Link
-              href="/dashboard/fly"
-              prefetch={true}
-              className="group relative inline-block cursor-pointer overflow-hidden rounded-2xl border border-amber-500/40 bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-amber-500/20 px-5 py-2.5 text-xs font-bold text-amber-300 shadow-[0_0_20px_rgba(245,158,11,0.15)] backdrop-blur-xl transition-all hover:from-amber-500/30 hover:to-orange-500/30 hover:shadow-[0_0_35px_rgba(245,158,11,0.35)]"
-            >
-              <span className="relative z-10 flex items-center gap-1.5">
-                AEROFLY <span className="font-black text-white">⚡</span>
-              </span>
-              <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
-            </Link>
-          </motion.div>
-        </div>
+        {/* AeroFly Button */}
+        <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.95 }}>
+          <Link
+            href="/dashboard/fly"
+            prefetch={true}
+            className="group relative inline-block cursor-pointer overflow-hidden rounded-2xl border border-amber-500/40 bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-amber-500/20 px-5 py-2.5 text-xs font-bold text-amber-300 shadow-[0_0_20px_rgba(245,158,11,0.15)] backdrop-blur-xl transition-all hover:from-amber-500/30 hover:to-orange-500/30 hover:shadow-[0_0_35px_rgba(245,158,11,0.35)]"
+          >
+            <span className="relative z-10 flex items-center gap-1.5">
+              AEROFLY <span className="font-black text-white">⚡</span>
+            </span>
+            <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
+          </Link>
+        </motion.div>
       </header>
 
       {/* Main Content */}
@@ -342,7 +340,7 @@ export default function DashboardPage() {
             </motion.div>
           </Link>
 
-          <Link href="/dashboard/new-game/x01" prefetch={true} className="block">
+          <Link href="/dashboard/new-game" prefetch={true} className="block">
             <motion.div
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
