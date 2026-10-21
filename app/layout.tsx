@@ -1,13 +1,11 @@
 import "./globals.css";
-import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"; // oder dein supabase import
-import { cookies } from "next/headers";
 
 export const metadata = {
   title: "AeroDart Dashboard",
   description: "FlyHigh for Everyone - AeroDart is a web application for managing and tracking your flights, providing you with real-time information and insights.",
 };
 
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   const isMaintenanceMode = process.env.NEXT_PUBLIC_MAINTENANCE_MODE === "true";
 
   if (isMaintenanceMode) {
