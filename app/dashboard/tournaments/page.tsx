@@ -105,7 +105,7 @@ export default function TournamentsPage() {
     return () => clearInterval(timer);
   }, [tournaments]);
 
-  // Turnier löschen (löscht zuerst abhängige Teilnehmer und dann das Turnier)
+  // Turnier löschen
   const handleDeleteTournament = async (e: React.MouseEvent, tournamentId: string) => {
     e.preventDefault();
     e.stopPropagation();
@@ -117,7 +117,7 @@ export default function TournamentsPage() {
     setDeletingId(tournamentId);
 
     try {
-      // 1. Zuerst Teilnehmer aus 'tournament_participants' löschen
+      // 1. Zuerst Teilnehmer löschen
       const { error: partDeleteError } = await supabase
         .from("tournament_participants")
         .delete()
@@ -142,7 +142,7 @@ export default function TournamentsPage() {
       // 3. Aus dem lokalen UI-State entfernen
       setTournaments((prev) => prev.filter((t) => t.id !== tournamentId));
     } catch (err: any) {
-      alert("Ein Unerwarteter Fehler ist aufgetreten: " + err.message);
+      alert("Ein unerwarteter Fehler ist aufgetreten: " + err.message);
     } finally {
       setDeletingId(null);
     }
@@ -209,6 +209,14 @@ export default function TournamentsPage() {
             Tritt einem Turnier bei oder verwalte bestehende Räume.
           </p>
         </div>
+
+        {/* NEU: Ranking Button */}
+        <button
+          onClick={() => router.push("/dashboard/ranking")}
+          className="cursor-pointer rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 font-mono text-xs font-bold text-cyan-300 shadow-[0_0_15px_rgba(34,211,238,0.15)] hover:bg-cyan-500/20 transition-all"
+        >
+          🏆 Ranking ansehen
+        </button>
       </header>
 
       {/* Main Content */}
@@ -259,7 +267,6 @@ export default function TournamentsPage() {
                           Min. {t.min_players || 4} Spieler
                         </span>
 
-                        {/* Löschen Button für den Ersteller */}
                         <button
                           type="button"
                           disabled={deletingId === t.id}
