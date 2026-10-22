@@ -356,3 +356,5 @@ export default function CricketMatchPage() {
     </div>
   );
 }
+
+{/* CRICKET SEGMENT TASTEN (15 bis 20 & Bull) */}
