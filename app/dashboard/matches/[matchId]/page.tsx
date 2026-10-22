@@ -4,59 +4,54 @@
 
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { motion } from "framer-motion";
-import BottomNav from "@/components/BottomNav";
 import Sidebar from "@/components/Sidebar";
-import { loadMatch } from "@/lib/matchStorage";
-
-function StatTile({
-  label,
-  value,
-  tone = "text-white",
-  accent = false,
-}: {
-  label: string;
-  value: React.ReactNode;
-  tone?: string;
-  accent?: boolean;
-}) {
-  return (
-    <div
-      className={`rounded-2xl border p-4 text-center backdrop-blur-xl ${
-        accent ? "border-cyan-400/30 bg-cyan-400/10" : "border-white/10 bg-black/40"
-      }`}
-    >
-      <span className="block text-[10px] uppercase tracking-widest text-slate-400">{label}</span>
-      <span className={`mt-1 block text-sm font-black tabular-nums ${tone}`}>{value}</span>
-    </div>
-  );
-}
+import BottomNav from "@/components/BottomNav";
+import { supabase } from "@/lib/supabase";
 
 export default function MatchDetailPage() {
   const router = useRouter();
   const params = useParams();
-  const rawId = (params?.matchId ?? params?.id) as string | string[] | undefined;
-  const matchId = Array.isArray(rawId) ? rawId[0] : rawId;
+  const matchId = params?.matchId as string;
 
   const [match, setMatch] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!matchId) return;
-    let cancelled = false;
-    (async () => {
-      // Lädt aus localStorage UND Supabase (Spalte match_id) und nimmt die neuere Version
-      const m = await loadMatch(decodeURIComponent(matchId));
-      if (!cancelled) {
-        setMatch(m);
-        setLoading(false);
+    async function fetchMatchDetails() {
+      if (!matchId) return;
+      setLoading(true);
+
+      // 1. Versuche das Match aus Supabase zu laden
+      const { data: dbRow, error } = await supabase
+        .from("matches")
+        .select("*")
+        .eq("id", matchId)
+        .maybeSingle();
+
+      if (!error && dbRow) {
+        // match_data ist das JSONB-Objekt mit allen Details
+        const parsedData = typeof dbRow.match_data === "object" ? dbRow.match_data : {};
+        setMatch({
+          ...parsedData,
+          matchId: dbRow.id,
+          createdAt: dbRow.created_at,
+        });
+      } else {
+        // 2. Fallback: Aus dem LocalStorage laden
+        const localHistory = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
+        const found = localHistory.find((m: any) => m.matchId === matchId || m.id === matchId);
+        if (found) {
+          setMatch(found);
+        }
       }
-    })();
-    return () => {
-      cancelled = true;
-    };
+
+      setLoading(false);
+    }
+
+    fetchMatchDetails();
   }, [matchId]);
 
   if (loading) {
@@ -75,12 +70,12 @@ export default function MatchDetailPage() {
 
   if (!match) {
     return (
-      <div className="relative flex min-h-screen flex-col items-center justify-center gap-5 overflow-hidden bg-[#02030a] p-6 text-center text-white lg:pl-64">
+      <div className="relative flex min-h-screen flex-col items-center justify-center gap-4 overflow-hidden bg-[#02030a] font-mono text-white lg:pl-64">
         <Sidebar />
         <div className="pointer-events-none absolute -top-40 left-1/4 h-[600px] w-[600px] rounded-full bg-cyan-500/10 blur-[170px]" />
-        <div className="relative z-10 flex flex-col items-center gap-4 rounded-3xl border border-white/10 bg-white/[0.03] px-8 py-10 backdrop-blur-2xl">
+        <div className="relative z-10 flex flex-col items-center gap-4 rounded-3xl border border-white/10 bg-white/[0.03] px-8 py-10 text-center backdrop-blur-2xl">
           <div className="grid h-14 w-14 place-items-center rounded-2xl border border-rose-500/30 bg-rose-500/10 text-2xl">🔍</div>
-          <p className="font-mono text-sm text-slate-400">Match konnte nicht gefunden werden (ID: {matchId}).</p>
+          <p className="text-sm text-slate-400">Match konnte nicht gefunden werden (ID: {matchId}).</p>
           <motion.button
             whileHover={{ scale: 1.04 }}
             whileTap={{ scale: 0.96 }}
@@ -94,47 +89,15 @@ export default function MatchDetailPage() {
     );
   }
 
-  const playersList: string[] = Array.isArray(match.players)
-    ? match.players
-    : [match.player1, match.player2].filter(Boolean);
+  const playersList = Array.isArray(match.players) ? match.players : [match.player1, match.player2].filter(Boolean);
   const isCompleted = match.status === "completed";
-  const dateStr = match.createdAt
-    ? new Date(match.createdAt).toLocaleDateString("de-DE", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-    : "Kürzlich";
-
-  const playedLegs =
-    match.totalLegsPlayed ||
-    (match.legWins
-      ? Object.values(match.legWins as Record<string, number>).reduce((a, b) => a + (b || 0), 0)
-      : 0) ||
-    1;
-
-  const rows = playersList
-    .map((p) => {
-      const darts = match.totalDartsMatch?.[p] || 0;
-      const points = match.totalPointsMatch?.[p] || 0;
-      const chances = match.checkoutChances?.[p] || 0;
-      const hits = match.checkoutHits?.[p] || 0;
-      return {
-        name: p,
-        darts,
-        legs: match.legWins?.[p] || 0,
-        breaks: match.breaksCount?.[p] || 0,
-        avg: darts > 0 ? ((points / darts) * 3).toFixed(2) : "0.00",
-        checkout: chances > 0 ? `${((hits / chances) * 100).toFixed(0)}%` : "-",
-        checkoutDetail: chances > 0 ? `${hits}/${chances}` : "",
-        hi: match.statsHigh?.[p] || { s60: 0, s100: 0, s140: 0, s180: 0 },
-      };
-    })
-    .sort((a, b) => b.legs - a.legs);
-
-  const resumePath = `/dashboard/new-game/${match.mode === "bob" ? "bobs27" : "x01"}/${match.matchId}`;
+  const dateStr = match.createdAt ? new Date(match.createdAt).toLocaleDateString("de-DE", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
+  }) : "Kürzlich";
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#02030a] pb-36 font-sans text-slate-100 selection:bg-cyan-400 selection:text-black lg:pl-64">
@@ -146,6 +109,7 @@ export default function MatchDetailPage() {
         }
       `}</style>
 
+      {/* Hintergrund: Grid + Aurora + Vignette */}
       <div
         className="pointer-events-none absolute inset-0 opacity-[0.35]"
         style={{
@@ -205,30 +169,31 @@ export default function MatchDetailPage() {
                   {playersList.join(" vs. ")}
                 </h2>
               </div>
-              <div className="text-right font-mono text-xs text-slate-400">{dateStr}</div>
+              <div className="text-right font-mono text-xs text-slate-400">
+                {dateStr}
+              </div>
             </div>
 
             <div className="relative mt-5 grid grid-cols-2 gap-3 font-mono sm:grid-cols-4">
-              <StatTile
-                label="Status"
-                value={isCompleted ? "Beendet" : "Laufend"}
-                tone={isCompleted ? "text-emerald-400" : "text-amber-400"}
-              />
-              <StatTile label="Sieger" value={match.winner || "-"} tone="text-amber-400" />
-              <StatTile label="Gespielte Legs" value={playedLegs} tone="text-cyan-300" />
-              <StatTile label="Checkout Modus" value={match.checkoutMode || "Double Out"} tone="text-slate-200" />
+              <div className="rounded-2xl border border-white/10 bg-black/40 p-4 text-center backdrop-blur-xl">
+                <span className="block text-[10px] uppercase tracking-widest text-slate-400">Status</span>
+                <span className={`mt-1 block text-sm font-black ${isCompleted ? "text-emerald-400" : "text-amber-400"}`}>
+                  {isCompleted ? "Beendet" : "Laufend"}
+                </span>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-black/40 p-4 text-center backdrop-blur-xl">
+                <span className="block text-[10px] uppercase tracking-widest text-slate-400">Sieger</span>
+                <span className="mt-1 block text-sm font-black text-amber-400">{match.winner || "-"}</span>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-black/40 p-4 text-center backdrop-blur-xl">
+                <span className="block text-[10px] uppercase tracking-widest text-slate-400">Gespielte Legs</span>
+                <span className="mt-1 block text-sm font-black tabular-nums text-cyan-300">{match.totalLegsPlayed || 1}</span>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-black/40 p-4 text-center backdrop-blur-xl">
+                <span className="block text-[10px] uppercase tracking-widest text-slate-400">Checkout Modus</span>
+                <span className="mt-1 block text-sm font-black text-slate-200">{match.checkoutMode || "Double Out"}</span>
+              </div>
             </div>
-
-            {!isCompleted && (
-              <motion.button
-                whileHover={{ scale: 1.015 }}
-                whileTap={{ scale: 0.97 }}
-                onClick={() => router.push(resumePath)}
-                className="relative mt-5 w-full cursor-pointer rounded-2xl bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-500 py-3.5 text-xs font-black uppercase tracking-[0.18em] text-slate-950 shadow-[0_0_40px_rgba(34,211,238,0.35)]"
-              >
-                Match fortsetzen ➔
-              </motion.button>
-            )}
           </div>
         </motion.div>
 
@@ -242,66 +207,61 @@ export default function MatchDetailPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-            {rows.map((r, i) => {
-              const isWinner = isCompleted && match.winner === r.name;
+            {playersList.map((player: string, i: number) => {
+              const darts = match.totalDartsMatch?.[player] || 0;
+              const points = match.totalPointsMatch?.[player] || 0;
+              const avg = darts > 0 ? ((points / darts) * 3).toFixed(2) : "0.00";
+              const legsWon = match.legWins?.[player] || 0;
+              const breaks = match.breaksCount?.[player] || 0;
+              const highscores = match.statsHigh?.[player] || { s60: 0, s100: 0, s140: 0, s180: 0 };
+
               return (
                 <motion.div
-                  key={r.name}
+                  key={player}
                   initial={{ opacity: 0, y: 24 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.1 * i + 0.15, duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-                  className={`relative space-y-4 overflow-hidden rounded-3xl border p-6 backdrop-blur-2xl ${
-                    isWinner
-                      ? "border-amber-400/40 bg-amber-400/[0.05] shadow-[0_0_40px_rgba(251,191,36,0.12)]"
-                      : "border-white/10 bg-white/[0.035]"
-                  }`}
+                  whileHover={{ y: -3 }}
+                  className="relative space-y-4 overflow-hidden rounded-3xl border border-white/10 bg-white/[0.035] p-6 backdrop-blur-2xl transition-colors hover:border-cyan-400/30"
                 >
+                  <span className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-cyan-300 to-blue-500" />
+
                   <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
-                    <span className="truncate text-base font-bold uppercase text-white">
-                      {isWinner ? "🏆 " : ""}
-                      {r.name}
-                    </span>
-                    <span className="shrink-0 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 font-mono text-xs font-bold text-cyan-300">
-                      Legs: {r.legs} {r.breaks > 0 ? `| ⚡ Breaks: ${r.breaks}` : ""}
+                    <span className="truncate text-base font-bold uppercase text-white">{player}</span>
+                    <span className="shrink-0 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 font-mono text-xs font-bold text-cyan-300 shadow-[0_0_18px_rgba(34,211,238,0.15)]">
+                      Legs: {legsWon} {breaks > 0 ? `| ⚡ Breaks: ${breaks}` : ""}
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-3 font-mono text-xs">
+                  <div className="grid grid-cols-2 gap-3 font-mono text-xs">
                     <div className="rounded-xl border border-white/5 bg-black/40 p-3">
                       <span className="block text-[10px] text-slate-500">Match Average</span>
-                      <span className="text-lg font-black tabular-nums text-white">{r.avg}</span>
+                      <span className="text-lg font-black tabular-nums text-white">{avg}</span>
                     </div>
                     <div className="rounded-xl border border-white/5 bg-black/40 p-3">
                       <span className="block text-[10px] text-slate-500">Gesamt Darts</span>
-                      <span className="text-lg font-black tabular-nums text-white">{r.darts}</span>
-                    </div>
-                    <div className="rounded-xl border border-white/5 bg-black/40 p-3">
-                      <span className="block text-[10px] text-slate-500">Checkout</span>
-                      <span className="text-lg font-black tabular-nums text-emerald-300">{r.checkout}</span>
-                      {r.checkoutDetail && <span className="block text-[9px] text-slate-500">{r.checkoutDetail}</span>}
+                      <span className="text-lg font-black tabular-nums text-white">{darts}</span>
                     </div>
                   </div>
 
-                  <div className="space-y-2 pt-1">
-                    <span className="block font-mono text-[10px] uppercase tracking-widest text-slate-500">
-                      Highscores & Aufnahmen
-                    </span>
+                  <div className="space-y-2 pt-2">
+                    <span className="block font-mono text-[10px] uppercase tracking-widest text-slate-500">Highscores & Aufnahmen</span>
                     <div className="grid grid-cols-4 gap-2 text-center font-mono text-xs">
                       <div className="rounded-lg border border-white/5 bg-black/30 p-2">
                         <span className="block text-[10px] text-slate-500">60+</span>
-                        <span className="font-bold text-white">{r.hi.s60 || 0}</span>
+                        <span className="font-bold text-white">{highscores.s60 || 0}</span>
                       </div>
                       <div className="rounded-lg border border-white/5 bg-black/30 p-2">
                         <span className="block text-[10px] text-slate-500">100+</span>
-                        <span className="font-bold text-blue-400">{r.hi.s100 || 0}</span>
+                        <span className="font-bold text-blue-400">{highscores.s100 || 0}</span>
                       </div>
                       <div className="rounded-lg border border-white/5 bg-black/30 p-2">
                         <span className="block text-[10px] text-slate-500">140+</span>
-                        <span className="font-bold text-indigo-400">{r.hi.s140 || 0}</span>
+                        <span className="font-bold text-indigo-400">{highscores.s140 || 0}</span>
                       </div>
                       <div className="rounded-lg border border-cyan-400/30 bg-cyan-400/10 p-2 shadow-[0_0_18px_rgba(34,211,238,0.15)]">
                         <span className="block text-[10px] text-cyan-300">180er</span>
-                        <span className="font-bold text-cyan-300">{r.hi.s180 || 0}</span>
+                        <span className="font-bold text-cyan-300">{highscores.s180 || 0}</span>
                       </div>
                     </div>
                   </div>
@@ -310,28 +270,6 @@ export default function MatchDetailPage() {
             })}
           </div>
         </div>
-
-        {/* Leg-Verlauf */}
-        {Array.isArray(match.legsLog) && match.legsLog.length > 0 && (
-          <div className="space-y-4">
-            <div className="flex items-center gap-2.5">
-              <h3 className="font-mono text-[11px] font-black uppercase tracking-[0.22em] text-cyan-300">Leg-Verlauf</h3>
-              <span className="h-px flex-1 bg-gradient-to-r from-cyan-400/30 to-transparent" />
-            </div>
-            <div className="space-y-2">
-              {match.legsLog.map((l: any) => (
-                <div
-                  key={l.leg}
-                  className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-3 font-mono text-xs backdrop-blur-xl"
-                >
-                  <span className="text-slate-400">Leg {l.leg}</span>
-                  <span className="font-bold text-white">{l.winner}</span>
-                  <span className="text-cyan-300">{l.darts} Darts</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
       </main>
 
       <div className="lg:hidden">
