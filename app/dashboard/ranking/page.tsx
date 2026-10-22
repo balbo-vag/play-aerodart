@@ -145,4 +145,6 @@ export default function RankingPage() {
       <UserProfileModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} userData={user} />
     </div>
   );
-}
+} 
+
+{/* POUSH */}
