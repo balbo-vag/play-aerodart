@@ -107,23 +107,35 @@ export default function MatchesPage() {
   
 // Match löschen
   const handleDeleteMatch = async (matchId: string) => {
+    console.log("Versuche Match zu löschen mit ID:", matchId);
+
     // LocalStorage aufräumen
     const localHistory = JSON.parse(
       localStorage.getItem("aerodart_match_history") || "[]"
     );
-    const updatedLocal = localHistory.filter((m: any) => m.matchId !== matchId);
+    const updatedLocal = localHistory.filter((m: any) => m.matchId !== matchId && m.id !== matchId);
     localStorage.setItem("aerodart_match_history", JSON.stringify(updatedLocal));
 
-    // Supabase DB aufräumen (hier von match_id auf id geändert)
-    await supabase.from("matches").delete().eq("id", matchId);
+    // Supabase DB aufräumen
+    const { data, error } = await supabase
+      .from("matches")
+      .delete()
+      .eq("id", matchId)
+      .select(); // .select() gibt zurück, ob tatsächlich eine Zeile gelöscht wurde
+
+    console.log("Supabase Delete Ergebnis:", { data, error });
+
+    if (error) {
+      console.error("Supabase Löschfehler:", error.message);
+    }
 
     // State aktualisieren
     setMatches((prev) => prev.filter((m) => m.matchId !== matchId && m.id !== matchId));
 
-    // Statistiken im Profil (für Freunde sichtbar) neu berechnen
+    // Statistiken im Profil neu berechnen
     if (currentUserId) {
-        await syncProfileStats(currentUserId, currentUsername || "Spieler");
-      }
+      await syncProfileStats(currentUserId, currentUsername || "Spieler");
+    }
   };
 
   const completedCount = matches.filter((m) => m.status === "completed").length;
