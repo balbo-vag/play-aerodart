@@ -290,3 +290,5 @@ export default function RankingPage() {
     </div>
   );
 }
+
+{/* Farbleiste */}
