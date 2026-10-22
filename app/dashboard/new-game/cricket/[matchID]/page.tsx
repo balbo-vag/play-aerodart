@@ -31,19 +31,16 @@ export default function CricketMatchPage() {
 
   useEffect(() => {
     async function loadMatch() {
+      if (!matchId) return;
+
       let foundMatch = null;
 
-      // 1. Suche in LocalStorage nach der passenden ID
+      // 1. Suche im LocalStorage
       const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
       foundMatch = history.find((m: any) => m.matchId === matchId);
 
-      // 2. Falls nicht gefunden, nimm das letzte Cricket-Match aus der History als Fallback
-      if (!foundMatch && history.length > 0) {
-        foundMatch = history.reverse().find((m: any) => m.mode === "cricket") || history[0];
-      }
-
-      // 3. Falls immer noch nichts da ist, frage Supabase ab oder erstelle ein Notfall-Match
-      if (!foundMatch && matchId) {
+      // 2. Falls nicht im LocalStorage, in Supabase nachschauen
+      if (!foundMatch) {
         try {
           const { data } = await supabase
             .from("matches")
@@ -59,16 +56,19 @@ export default function CricketMatchPage() {
         }
       }
 
-      // 4. Absoluter Notfall-Fallback, falls gar kein Match existiert (damit es sofort spielbar ist)
+      // 3. Fallback, falls gar nichts gefunden wird
       if (!foundMatch) {
         foundMatch = {
-          matchId: matchId || "fallback-id",
+          matchId: matchId,
           mode: "cricket",
           cricketVariant: "standard",
           players: ["Spieler 1", "Bot 60"],
           status: "active",
         };
       }
+
+      // WICHTIG: Erzwinge immer den Modus "cricket", damit es in den Details korrekt erkannt wird!
+      foundMatch.mode = "cricket";
 
       setMatchData(foundMatch);
 
@@ -168,7 +168,8 @@ export default function CricketMatchPage() {
       }
     }
 
-    checkWinCondition(player);
+    // Nach jedem Treffer prüfen, ob das Spiel gewonnen wurde
+    checkWinCondition(player, { ...marks, [player]: { ...marks[player], [target]: newPlayerMarks } });
 
     if (currentDartIndex + 1 === 3) {
       setTimeout(() => nextTurn(), 400);
@@ -177,8 +178,8 @@ export default function CricketMatchPage() {
     }
   };
 
-  const checkWinCondition = (player: string) => {
-    const playerMarks = marks[player];
+  const checkWinCondition = (player: string, currentMarksState: any) => {
+    const playerMarks = currentMarksState[player];
     const allClosed = CRICKET_TARGETS.every((t) => (playerMarks?.[t] || 0) === 3);
 
     if (allClosed) {
@@ -210,26 +211,31 @@ export default function CricketMatchPage() {
   };
 
   const finishMatch = async (winner: string) => {
+    if (isMatchFinished) return;
     setMatchWinner(winner);
     setIsMatchFinished(true);
 
     const matchResultData = {
       ...matchData,
+      mode: "cricket", // Erzwinge Cricket in den Ergebnissen
       status: "completed",
       winner,
+      scores,
       completedAt: new Date().toISOString(),
     };
 
+    // Im LocalStorage aktualisieren
     const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
     const updated = history.map((m: any) => (m.matchId === matchId ? matchResultData : m));
     localStorage.setItem("aerodart_match_history", JSON.stringify(updated));
 
-    if (matchId && matchData.userId) {
+    // Direkt in Supabase speichern
+    if (matchId) {
       try {
         await supabase.from("matches").upsert([
           {
             id: matchId,
-            user_id: matchData.userId,
+            user_id: matchData.userId || null,
             match_data: matchResultData,
             created_at: matchData.createdAt || new Date().toISOString(),
           }
@@ -282,7 +288,7 @@ export default function CricketMatchPage() {
       {isMatchFinished && (
         <div className="absolute inset-0 bg-black/90 z-50 flex items-center justify-center p-6">
           <div className="bg-[#090d16] border border-cyan-500/40 rounded-3xl p-8 max-w-md w-full text-center space-y-6 shadow-2xl">
-            <span className="text-xs font-mono uppercase text-cyan-400 font-bold">Cricket Leg Beendet</span>
+            <span className="text-xs font-mono uppercase text-cyan-400 font-bold">Cricket Match Beendet</span>
             <h2 className="text-3xl font-black font-mono text-white">Sieger: <span className="text-cyan-400">{matchWinner}</span></h2>
             <button onClick={() => router.push("/dashboard")} className="w-full py-4 bg-cyan-400 hover:bg-cyan-300 text-black font-black rounded-xl text-xs uppercase cursor-pointer">
               Zurück zum Dashboard
