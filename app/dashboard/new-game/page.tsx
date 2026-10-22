@@ -219,7 +219,7 @@ function ConfigShell({
               <h2 className="text-xl font-black tracking-tight text-white">{title}</h2>
               <p className="mt-1 text-xs text-slate-400">{subtitle}</p>
             </div>
-            <CloseButton onClick={onClose} />
+            <CloseButton onClose={onClose} />
           </div>
           <div className="relative space-y-7">{children}</div>
         </div>
@@ -252,6 +252,9 @@ export default function NewGamePage() {
 
   // BOB'S 27 Konfigurations-States
   const [bobStartDouble, setBobStartDouble] = useState<number>(1);
+
+  // CRICKET Konfigurations-States
+  const [cricketVariant, setCricketVariant] = useState<"standard" | "cutthroat">("standard");
 
   // AeroFLY State (Autoscoring)
   const [isAeroFlyEnabled, setIsAeroFlyEnabled] = useState<boolean>(false);
@@ -295,7 +298,7 @@ export default function NewGamePage() {
   const gameModes = [
     { id: "x01", title: "X01 MATCH", tag: "Klassisch", desc: "Der Standard. Herunterzählen von Startpunkten bis auf Punkt Null mit Checkout.", active: true },
     { id: "bob", title: "BOB'S 27", tag: "Training", desc: "Starte mit 27 Punkten. Treffe die geforderten Doppel um Punkte zu sammeln.", active: true },
-    { id: "cricket", title: "CRICKET", tag: "Taktik", desc: "Besetze die Felder 15 bis 20 und das Bullseye vor deinem Gegner.", active: false },
+    { id: "cricket", title: "CRICKET", tag: "Taktik", desc: "Besetze die Felder 15 bis 20 und das Bullseye vor deinem Gegner.", active: true },
     { id: "atc", title: "AROUND THE CLOCK", tag: "Präzision", desc: "Treffe nacheinander alle Segmente von 1 bis 20 und schließe mit Bull ab.", active: false },
     { id: "halve", title: "HALVE IT / SHANGHAI", tag: "Party", desc: "Sammle Punkte auf vorgegebene Ziele. Bei Fehlschuss halbiert sich dein Score.", active: false },
     { id: "high", title: "HIGH SCORE", tag: "Power", desc: "Wer erzielt in 7 Runden (21 Darts) die höchste Punktzahl?", active: false },
@@ -342,6 +345,7 @@ export default function NewGamePage() {
       mode: selectedMode,
       startScore: selectedMode === "bob" ? 27 : startScore,
       checkoutMode: selectedMode === "x01" ? checkoutMode : null,
+      cricketVariant: selectedMode === "cricket" ? cricketVariant : null,
       legMode,
       targetLegs: calculatedTargetLegs,
       isManualEnd: legMode === "Individuelle Legs",
@@ -357,14 +361,14 @@ export default function NewGamePage() {
     const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
     localStorage.setItem("aerodart_match_history", JSON.stringify([...history, newMatch]));
 
-    // 2. DIREKT IN SUPABASE SCHREIBEN (Genau passend zu deinen 4 Tabellenspalten!)
+    // 2. DIREKT IN SUPABASE SCHREIBEN
     if (currentUserId) {
       try {
         const { error: insertError } = await supabase.from("matches").insert([
           {
             id: matchId,
             user_id: currentUserId,
-            match_data: newMatch, // Das gesamte Match wandert fehlerfrei in das JSONB-Feld
+            match_data: newMatch,
             created_at: newMatch.createdAt,
           },
         ]);
@@ -381,6 +385,8 @@ export default function NewGamePage() {
 
     if (selectedMode === "bob") {
       router.push(`/dashboard/new-game/bobs27/${matchId}`);
+    } else if (selectedMode === "cricket") {
+      router.push(`/dashboard/new-game/cricket/${matchId}`);
     } else {
       router.push(`/dashboard/new-game/x01/${matchId}`);
     }
@@ -622,6 +628,52 @@ export default function NewGamePage() {
           )}
         </AnimatePresence>
 
+        {/* CRICKET KONFIGURATOR */}
+        <AnimatePresence>
+          {selectedMode === "cricket" && (
+            <ConfigShell
+              key="cricket-config"
+              title="Cricket Konfigurator"
+              subtitle="Wähle deine bevorzugte Cricket-Regelvariante."
+              onClose={() => setSelectedMode(null)}
+            >
+              <div className="space-y-3">
+                <SectionLabel step={1}>Cricket Variante</SectionLabel>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <OptionButton
+                    active={cricketVariant === "standard"}
+                    onClick={() => setCricketVariant("standard")}
+                    className="p-4 text-left"
+                  >
+                    <div className="font-bold text-sm">Standard Cricket</div>
+                    <div className="text-[11px] font-normal text-slate-400 mt-1">
+                      Punkte sammeln auf offene Zahlen, solange der Gegner sie nicht geschlossen hat.
+                    </div>
+                  </OptionButton>
+                  <OptionButton
+                    active={cricketVariant === "cutthroat"}
+                    onClick={() => setCricketVariant("cutthroat")}
+                    className="p-4 text-left"
+                  >
+                    <div className="font-bold text-sm">Cut-Throat Cricket</div>
+                    <div className="text-[11px] font-normal text-slate-400 mt-1">
+                      Strafpunkte fliegen zum Gegner, wer am Ende die wenigsten Punkte hat, gewinnt.
+                    </div>
+                  </OptionButton>
+                </div>
+              </div>
+
+              {/* SPIELER & BOTS */}
+              <div className="space-y-4">
+                <SectionLabel step={2}>Spieler & Bots hinzufügen</SectionLabel>
+                <PlayerPanel {...playerPanelProps} />
+              </div>
+
+              <PrimaryCta onClick={handleStartMatch}>Cricket Match Starten 🎯</PrimaryCta>
+            </ConfigShell>
+          )}
+        </AnimatePresence>
+
         {/* MODUS LISTE */}
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           {gameModes.map((mode, i) => {
@@ -641,6 +693,8 @@ export default function NewGamePage() {
                       setSelectedMode(selectedMode === "x01" ? null : "x01");
                     } else if (mode.id === "bob") {
                       setSelectedMode(selectedMode === "bob" ? null : "bob");
+                    } else if (mode.id === "cricket") {
+                      setSelectedMode(selectedMode === "cricket" ? null : "cricket");
                     }
                   }
                 }}
