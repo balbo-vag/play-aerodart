@@ -105,7 +105,7 @@ export default function MatchesPage() {
     loadUserAndMatches();
   }, [router]);
   
-  // Match löschen
+// Match löschen
   const handleDeleteMatch = async (matchId: string) => {
     // LocalStorage aufräumen
     const localHistory = JSON.parse(
@@ -114,8 +114,8 @@ export default function MatchesPage() {
     const updatedLocal = localHistory.filter((m: any) => m.matchId !== matchId);
     localStorage.setItem("aerodart_match_history", JSON.stringify(updatedLocal));
 
-    // Supabase DB aufräumen (falls vorhanden)
-    await supabase.from("matches").delete().eq("match_id", matchId);
+    // Supabase DB aufräumen (hier von match_id auf id geändert)
+    await supabase.from("matches").delete().eq("id", matchId);
 
     // State aktualisieren
     setMatches((prev) => prev.filter((m) => m.matchId !== matchId && m.id !== matchId));
