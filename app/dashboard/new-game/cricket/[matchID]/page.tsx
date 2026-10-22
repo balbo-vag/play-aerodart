@@ -9,18 +9,31 @@ import { useRouter, useParams } from "next/navigation";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase";
 
-const CRICKET_TARGETS = [15, 16, 17, 18, 19, 20, 25]; // 25 steht symbolisch für das Bullseye
+const CRICKET_TARGETS = [15, 16, 17, 18, 19, 20, 25];
 
 export default function CricketMatchPage() {
   const router = useRouter();
   const params = useParams();
-  const matchId = params?.matchId as string;
+  const matchId = (params?.matchId as string) || "fallback-id";
 
-  const [matchData, setMatchData] = useState<any>(null);
+  // Direkt mit einem Standard-Objekt initialisieren, damit der Ladebildschirm gar nicht erst hängen bleiben kann!
+  const [matchData, setMatchData] = useState<any>({
+    matchId: matchId,
+    mode: "cricket",
+    cricketVariant: "standard",
+    players: ["Spieler 1", "Bot 60"],
+    status: "active",
+  });
+
   const [activePlayerIndex, setActivePlayerIndex] = useState<number>(0);
-
-  const [marks, setMarks] = useState<{ [player: string]: { [target: number]: number } }>({});
-  const [scores, setScores] = useState<{ [player: string]: number }>({});
+  const [marks, setMarks] = useState<{ [player: string]: { [target: number]: number } }>({
+    "Spieler 1": { 15: 0, 16: 0, 17: 0, 18: 0, 19: 0, 20: 0, 25: 0 },
+    "Bot 60": { 15: 0, 16: 0, 17: 0, 18: 0, 19: 0, 20: 0, 25: 0 },
+  });
+  const [scores, setScores] = useState<{ [player: string]: number }>({
+    "Spieler 1": 0,
+    "Bot 60": 0,
+  });
 
   const [isMatchFinished, setIsMatchFinished] = useState<boolean>(false);
   const [matchWinner, setMatchWinner] = useState<string | null>(null);
@@ -30,66 +43,33 @@ export default function CricketMatchPage() {
   const [currentDartIndex, setCurrentDartIndex] = useState<number>(0);
 
   useEffect(() => {
-    async function loadMatch() {
-      if (!matchId) return;
-
-      let foundMatch = null;
-
-      // 1. Suche im LocalStorage
+    try {
       const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
-      foundMatch = history.find((m: any) => m.matchId === matchId);
+      const foundMatch = history.find((m: any) => m.matchId === matchId);
 
-      // 2. Falls nicht im LocalStorage, in Supabase nachschauen
-      if (!foundMatch) {
-        try {
-          const { data } = await supabase
-            .from("matches")
-            .select("match_data")
-            .eq("id", matchId)
-            .maybeSingle();
+      if (foundMatch) {
+        foundMatch.mode = "cricket";
+        setMatchData(foundMatch);
 
-          if (data && data.match_data) {
-            foundMatch = data.match_data;
-          }
-        } catch (err) {
-          console.error("Supabase Ladefehler:", err);
+        const initialMarks: { [p: string]: { [t: number]: number } } = {};
+        const initialScores: { [p: string]: number } = {};
+
+        foundMatch.players.forEach((p: string) => {
+          initialScores[p] = 0;
+          initialMarks[p] = { 15: 0, 16: 0, 17: 0, 18: 0, 19: 0, 20: 0, 25: 0 };
+        });
+
+        setMarks(initialMarks);
+        setScores(initialScores);
+
+        if (foundMatch.status === "completed") {
+          setIsMatchFinished(true);
+          setMatchWinner(foundMatch.winner);
         }
       }
-
-      // 3. Fallback, falls gar nichts gefunden wird
-      if (!foundMatch) {
-        foundMatch = {
-          matchId: matchId,
-          mode: "cricket",
-          cricketVariant: "standard",
-          players: ["Spieler 1", "Bot 60"],
-          status: "active",
-        };
-      }
-
-      // WICHTIG: Erzwinge immer den Modus "cricket", damit es in den Details korrekt erkannt wird!
-      foundMatch.mode = "cricket";
-
-      setMatchData(foundMatch);
-
-      const initialMarks: { [p: string]: { [t: number]: number } } = {};
-      const initialScores: { [p: string]: number } = {};
-
-      foundMatch.players.forEach((p: string) => {
-        initialScores[p] = 0;
-        initialMarks[p] = { 15: 0, 16: 0, 17: 0, 18: 0, 19: 0, 20: 0, 25: 0 };
-      });
-
-      setMarks(initialMarks);
-      setScores(initialScores);
-
-      if (foundMatch.status === "completed") {
-        setIsMatchFinished(true);
-        setMatchWinner(foundMatch.winner);
-      }
+    } catch (e) {
+      console.error("Ladefehler:", e);
     }
-
-    loadMatch();
   }, [matchId]);
 
   // Bot-Logik für Cricket
@@ -115,12 +95,13 @@ export default function CricketMatchPage() {
   const handleSegmentHit = (target: number, hitMultiplier: number) => {
     if (isMatchFinished || !matchData) return;
     const currentPlayer = matchData.players[activePlayerIndex];
-    if (currentPlayer.includes("Bot")) return;
+    if (currentPlayer && currentPlayer.includes("Bot")) return;
 
     processHit(currentPlayer, target, hitMultiplier);
   };
 
   const processHit = (player: string, target: number, hitMultiplier: number) => {
+    if (!player) return;
     let addedMarks = hitMultiplier;
     if (target === 25 && hitMultiplier === 3) addedMarks = 2;
 
@@ -131,10 +112,41 @@ export default function CricketMatchPage() {
     let overflowMarks = addedMarks - marksThatClose;
 
     const newPlayerMarks = Math.min(3, currentMarksForPlayer + addedMarks);
-    setMarks((prev) => ({
-      ...prev,
-      [player]: { ...prev[player], [target]: newPlayerMarks }
-    }));
+    
+    setMarks((prev) => {
+      const updatedMarks = {
+        ...prev,
+        [player]: { ...(prev[player] || { 15: 0, 16: 0, 17: 0, 18: 0, 19: 0, 20: 0, 25: 0 }), [target]: newPlayerMarks }
+      };
+
+      if (overflowMarks > 0) {
+        const isVariantCutThroat = matchData?.cricketVariant === "cutthroat";
+        const allOpponentsOpen = matchData.players.some((p: string) => p !== player && (updatedMarks[p]?.[target] || 0) < 3);
+
+        if (allOpponentsOpen) {
+          const baseValue = target === 25 ? 25 : target;
+          const pointsEarned = overflowMarks * baseValue;
+
+          setScores((sPrev) => {
+            const currentScore = sPrev[player] || 0;
+            if (isVariantCutThroat) {
+              const updatedScores = { ...sPrev };
+              matchData.players.forEach((opp: string) => {
+                if (opp !== player && (updatedMarks[opp]?.[target] || 0) < 3) {
+                  updatedScores[opp] = (updatedScores[opp] || 0) + pointsEarned;
+                }
+              });
+              return updatedScores;
+            } else {
+              return { ...sPrev, [player]: currentScore + pointsEarned };
+            }
+          });
+        }
+      }
+
+      checkWinCondition(player, updatedMarks);
+      return updatedMarks;
+    });
 
     let label = target === 25 ? (hitMultiplier === 2 ? "DBull" : "Bull") : `${hitMultiplier === 3 ? "T" : hitMultiplier === 2 ? "D" : "S"}${target}`;
     if (currentDartIndex < 3) {
@@ -142,34 +154,6 @@ export default function CricketMatchPage() {
       updatedDarts[currentDartIndex] = label;
       setCurrentTurnDarts(updatedDarts);
     }
-
-    if (overflowMarks > 0) {
-      const isVariantCutThroat = matchData.cricketVariant === "cutthroat";
-      const allOpponentsOpen = matchData.players.some((p: string) => p !== player && (marks[p]?.[target] || 0) < 3);
-
-      if (allOpponentsOpen) {
-        const baseValue = target === 25 ? 25 : target;
-        const pointsEarned = overflowMarks * baseValue;
-
-        setScores((prev) => {
-          const currentScore = prev[player] || 0;
-          if (isVariantCutThroat) {
-            const updated = { ...prev };
-            matchData.players.forEach((opp: string) => {
-              if (opp !== player && (marks[opp]?.[target] || 0) < 3) {
-                updated[opp] = (updated[opp] || 0) + pointsEarned;
-              }
-            });
-            return updated;
-          } else {
-            return { ...prev, [player]: currentScore + pointsEarned };
-          }
-        });
-      }
-    }
-
-    // Nach jedem Treffer prüfen, ob das Spiel gewonnen wurde
-    checkWinCondition(player, { ...marks, [player]: { ...marks[player], [target]: newPlayerMarks } });
 
     if (currentDartIndex + 1 === 3) {
       setTimeout(() => nextTurn(), 400);
@@ -183,7 +167,7 @@ export default function CricketMatchPage() {
     const allClosed = CRICKET_TARGETS.every((t) => (playerMarks?.[t] || 0) === 3);
 
     if (allClosed) {
-      const isCutThroat = matchData.cricketVariant === "cutthroat";
+      const isCutThroat = matchData?.cricketVariant === "cutthroat";
       let winsConditionMet = true;
 
       if (isCutThroat) {
@@ -217,19 +201,17 @@ export default function CricketMatchPage() {
 
     const matchResultData = {
       ...matchData,
-      mode: "cricket", // Erzwinge Cricket in den Ergebnissen
+      mode: "cricket",
       status: "completed",
       winner,
       scores,
       completedAt: new Date().toISOString(),
     };
 
-    // Im LocalStorage aktualisieren
     const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
     const updated = history.map((m: any) => (m.matchId === matchId ? matchResultData : m));
     localStorage.setItem("aerodart_match_history", JSON.stringify(updated));
 
-    // Direkt in Supabase speichern
     if (matchId) {
       try {
         await supabase.from("matches").upsert([
@@ -246,18 +228,7 @@ export default function CricketMatchPage() {
     }
   };
 
-  if (!matchData) {
-    return (
-      <div className="h-screen bg-black text-white flex flex-col items-center justify-center font-mono gap-4">
-        <p>Lade Cricket Match...</p>
-        <button onClick={() => router.push("/dashboard")} className="text-xs bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 px-4 py-2 rounded-xl cursor-pointer">
-          Zurück zum Dashboard
-        </button>
-      </div>
-    );
-  }
-
-  const currentPlayer = matchData.players[activePlayerIndex];
+  const currentPlayer = matchData?.players?.[activePlayerIndex] || "Spieler 1";
 
   return (
     <div className="h-screen w-screen bg-[#06080f] text-white font-sans flex flex-col justify-between overflow-hidden select-none relative">
@@ -272,7 +243,7 @@ export default function CricketMatchPage() {
 
         <div className="flex items-center gap-3">
           <div className="bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-mono font-bold px-4 py-1.5 rounded-full uppercase">
-            Cricket ({matchData.cricketVariant === "cutthroat" ? "Cut-Throat" : "Standard"})
+            Cricket ({matchData?.cricketVariant === "cutthroat" ? "Cut-Throat" : "Standard"})
           </div>
           <div className="bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-mono font-bold px-3 py-1.5 rounded-full uppercase">
             Am Zug: {currentPlayer} 🎯
@@ -306,7 +277,7 @@ export default function CricketMatchPage() {
             <thead>
               <tr className="border-b border-white/10 text-slate-400 text-xs">
                 <th className="py-2 text-left">Ziel</th>
-                {matchData.players.map((p: string, idx: number) => (
+                {matchData?.players?.map((p: string, idx: number) => (
                   <th key={p} className={`py-2 uppercase ${activePlayerIndex === idx ? "text-cyan-400 font-bold underline" : ""}`}>
                     {p}
                   </th>
@@ -319,7 +290,7 @@ export default function CricketMatchPage() {
                   <td className="py-3 text-left font-bold text-sm text-cyan-300">
                     {target === 25 ? "BULL" : target}
                   </td>
-                  {matchData.players.map((p: string) => {
+                  {matchData?.players?.map((p: string) => {
                     const mCount = marks[p]?.[target] || 0;
                     const markSymbol = mCount === 0 ? "·" : mCount === 1 ? "/" : mCount === 2 ? "X" : "⨂";
                     return (
@@ -334,7 +305,7 @@ export default function CricketMatchPage() {
               ))}
               <tr className="bg-black/30 font-bold text-sm">
                 <td className="py-3 text-left text-slate-400">Punkte</td>
-                {matchData.players.map((p: string) => (
+                {matchData?.players?.map((p: string) => (
                   <td key={p} className="py-3 text-cyan-400 text-base">
                     {scores[p] || 0}
                   </td>
