@@ -62,13 +62,13 @@ function OptionButton({
   );
 }
 
-function CloseButton({ onClick }: { onClick: () => void }) {
+function CloseButton({ onClose }: { onClose: () => void }) {
   return (
     <motion.button
       type="button"
       whileHover={{ rotate: 90 }}
       whileTap={{ scale: 0.9 }}
-      onClick={onClick}
+      onClick={onClose}
       className="cursor-pointer rounded-xl border border-white/10 bg-white/5 px-3.5 py-1.5 text-xs text-slate-400 transition-colors hover:border-rose-400/40 hover:text-white"
     >
       Schließen ✕
