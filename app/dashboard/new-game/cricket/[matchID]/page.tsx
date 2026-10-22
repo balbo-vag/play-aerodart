@@ -34,9 +34,30 @@ export default function CricketMatchPage() {
   const [currentDartIndex, setCurrentDartIndex] = useState<number>(0);
 
   useEffect(() => {
-    if (matchId) {
+    async function loadMatch() {
+      if (!matchId) return;
+
+      // 1. Versuche zuerst aus dem LocalStorage zu laden
       const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
-      const match = history.find((m: any) => m.matchId === matchId);
+      let match = history.find((m: any) => m.matchId === matchId);
+
+      // 2. Falls nicht im LocalStorage, direkt von Supabase laden
+      if (!match) {
+        try {
+          const { data, error } = await supabase
+            .from("matches")
+            .select("match_data")
+            .eq("id", matchId)
+            .maybeSingle();
+
+          if (data && data.match_data) {
+            match = data.match_data;
+          }
+        } catch (err) {
+          console.error("Fehler beim Laden des Matches aus Supabase:", err);
+        }
+      }
+
       if (match) {
         setMatchData(match);
 
@@ -57,6 +78,8 @@ export default function CricketMatchPage() {
         }
       }
     }
+
+    loadMatch();
   }, [matchId]);
 
   // Bot-Logik für Cricket
@@ -134,7 +157,7 @@ export default function CricketMatchPage() {
             });
             return updated;
           } else {
-            // Standard Cricket: Eierstock-Punkte für den Spieler selbst
+            // Standard Cricket: Eigene Punkte für den Spieler selbst
             return { ...prev, [player]: currentScore + pointsEarned };
           }
         });
@@ -218,7 +241,14 @@ export default function CricketMatchPage() {
   };
 
   if (!matchData) {
-    return <div className="h-screen bg-black text-white flex items-center justify-center font-mono">Lade Cricket Match...</div>;
+    return (
+      <div className="h-screen bg-black text-white flex flex-col items-center justify-center font-mono gap-4">
+        <p>Lade Cricket Match...</p>
+        <button onClick={() => router.push("/dashboard")} className="text-xs bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 px-4 py-2 rounded-xl cursor-pointer">
+          Zurück zum Dashboard
+        </button>
+      </div>
+    );
   }
 
   const currentPlayer = matchData.players[activePlayerIndex];
@@ -285,7 +315,6 @@ export default function CricketMatchPage() {
                   </td>
                   {matchData.players.map((p: string) => {
                     const mCount = marks[p]?.[target] || 0;
-                    // Symbolische Anzeige für Marks: 0 = ., 1 = /, 2 = X, 3 = ⊗
                     const markSymbol = mCount === 0 ? "·" : mCount === 1 ? "/" : mCount === 2 ? "X" : "⨂";
                     return (
                       <td key={p} className="py-3 text-lg font-black text-white">
@@ -356,5 +385,3 @@ export default function CricketMatchPage() {
     </div>
   );
 }
-
-{/* CRICKET SEGMENT TASTEN (15 bis 20 & Bull) */}
