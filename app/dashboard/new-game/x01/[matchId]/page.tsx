@@ -60,7 +60,7 @@ export default function X01MatchPage() {
 
   const [matchData, setMatchData] = useState<any>(null);
   const [scores, setScores] = useState<{ [key: string]: number }>({});
-  const [turnStartScores, setTurnStartScores] = useState<{ [key: string]: number }>({});
+  const [turnStartScore, setTurnStartScore] = useState<number>(501);
   const [activePlayerIndex, setActivePlayerIndex] = useState<number>(0);
   
   const [isLegFinished, setIsLegFinished] = useState<boolean>(false);
@@ -75,7 +75,6 @@ export default function X01MatchPage() {
   const [playerTurnHistory, setPlayerTurnHistory] = useState<{ [key: string]: number[][] }>({});
 
   const [inputMode, setInputMode] = useState<"darts" | "total">("darts");
-  const [scoreUpdateMode, setScoreUpdateMode] = useState<"immediate" | "end">("immediate");
   const [multiplier, setMultiplier] = useState<number>(1);
   const [currentTurnDarts, setCurrentTurnDarts] = useState<number[]>([0, 0, 0]);
   const [currentDartIndex, setCurrentDartIndex] = useState<number>(0);
@@ -95,12 +94,13 @@ export default function X01MatchPage() {
       const match = history.find((m: any) => m.matchId === matchId);
       if (match) {
         setMatchData(match);
+        const startSc = match.startScore || 501;
         const initialScores: any = {};
         match.players.forEach((p: string) => {
-          initialScores[p] = match.startScore;
+          initialScores[p] = startSc;
         });
         setScores(initialScores);
-        setTurnStartScores(initialScores);
+        setTurnStartScore(startSc);
         setLegWins(match.legWins || {});
         setBreaksCount(match.breaksCount || {});
         setTotalLegsPlayed(match.totalLegsPlayed || 1);
@@ -127,30 +127,27 @@ export default function X01MatchPage() {
     }
   }, [matchId]);
 
+  // Setze den Start-Score bei Rundenwechsel für den aktiven Spieler
   useEffect(() => {
     if (matchData && matchData.players && matchData.players.length > 0 && !isMatchFinished && !isLegFinished) {
       const currentPlayer = matchData.players[activePlayerIndex];
-      if (currentPlayer && turnStartScores[currentPlayer] === undefined) {
-        setTurnStartScores((prev) => ({
-          ...prev,
-          [currentPlayer]: scores[currentPlayer] ?? matchData.startScore,
-        }));
-      }
+      const currentScr = scores[currentPlayer] ?? matchData.startScore;
+      setTurnStartScore(currentScr);
 
       if (currentPlayer && currentPlayer.includes("Bot")) {
         const timer = setTimeout(() => {
-          simulateBot(activePlayerIndex, scores[currentPlayer] ?? matchData.startScore);
+          simulateBot(activePlayerIndex, currentScr);
         }, 1000);
         return () => clearTimeout(timer);
       }
     }
-  }, [matchData, activePlayerIndex, isMatchFinished, isLegFinished, scores]);
+  }, [matchData, activePlayerIndex, isMatchFinished, isLegFinished]);
 
   const triggerBust = (player: string, reason: string) => {
-    const startScore = turnStartScores[player] ?? matchData.startScore;
     setBustMessage(`BUST! (${reason})`);
     
-    setScores((prev) => ({ ...prev, [player]: startScore }));
+    // Setze Score des Spielers auf den Wert zu Beginn der Aufnahme zurück
+    setScores((prev) => ({ ...prev, [player]: turnStartScore }));
 
     setTimeout(() => {
       setBustMessage(null);
@@ -165,11 +162,7 @@ export default function X01MatchPage() {
   const nextTurn = () => {
     const nextIndex = (activePlayerIndex + 1) % matchData.players.length;
     const nextPlayer = matchData.players[nextIndex];
-
-    setTurnStartScores((prev) => ({
-      ...prev,
-      [nextPlayer]: scores[nextPlayer] ?? matchData.startScore,
-    }));
+    setTurnStartScore(scores[nextPlayer] ?? matchData.startScore);
     setActivePlayerIndex(nextIndex);
   };
 
@@ -178,17 +171,17 @@ export default function X01MatchPage() {
     setCurrentLegNumber(nextLegNum);
     setTotalLegsPlayed(nextLegNum);
 
-    // Anwurf für das nächste Leg rotieren
     const nextStarterIndex = (currentLegStarterIndex + 1) % matchData.players.length;
     setCurrentLegStarterIndex(nextStarterIndex);
     setActivePlayerIndex(nextStarterIndex);
 
+    const startSc = matchData.startScore || 501;
     const resetScores: any = {};
     matchData.players.forEach((p: string) => {
-      resetScores[p] = matchData.startScore;
+      resetScores[p] = startSc;
     });
     setScores(resetScores);
-    setTurnStartScores(resetScores);
+    setTurnStartScore(startSc);
     setDartsThrownLeg({});
     setIsLegFinished(false);
     setLegWinner(null);
@@ -245,10 +238,7 @@ export default function X01MatchPage() {
       try {
         const { data: { session } } = await supabase.auth.getSession();
         let userId = session?.user?.id;
-
-        if (!userId && matchData.userId) {
-          userId = matchData.userId;
-        }
+        if (!userId && matchData.userId) userId = matchData.userId;
 
         if (userId) {
           await supabase.from("matches").upsert([
@@ -261,26 +251,19 @@ export default function X01MatchPage() {
           ], { onConflict: "id" });
         }
       } catch (err) {
-        console.error("Fehler beim Speichern in Supabase:", err);
+        console.error("Supabase Fehler:", err);
       }
     }
   };
 
   const getTargetLegs = () => {
     if (!matchData) return 3;
-    if (matchData.targetLegs !== undefined && matchData.targetLegs !== null) {
-      return Number(matchData.targetLegs);
-    }
-    if (matchData.target_legs !== undefined && matchData.target_legs !== null) {
-      return Number(matchData.target_legs);
-    }
-    return 3;
+    return Number(matchData.targetLegs ?? matchData.target_legs ?? 3);
   };
 
   const checkMatchOver = (currentWins: number) => {
     const targetLegs = getTargetLegs();
     const isIndividualLegs = matchData.legMode === "Individuelle Legs" || matchData.isIndividual;
-
     if (isIndividualLegs) {
       return currentLegNumber >= targetLegs;
     } else {
@@ -289,56 +272,57 @@ export default function X01MatchPage() {
     }
   };
 
-  const commitTurn = (scoredValue: number, dartsCount: number, finalTurnDartsArr: number[]) => {
+  // KERNFUNKTION: Klick auf ein Dart-Segment (Wird sofort Dart für Dart verarbeitet)
+  const handleDartSegmentClick = (baseVal: number) => {
+    if (isMatchFinished || isLegFinished || !matchData || bustMessage) return;
     const currentPlayer = matchData.players[activePlayerIndex];
-    const startScore = turnStartScores[currentPlayer] ?? scores[currentPlayer] ?? matchData.startScore;
-    const newScore = startScore - scoredValue;
+    if (currentPlayer?.includes("Bot")) return;
 
-    if (newScore < 0) {
-      triggerBust(currentPlayer, "Restpunkte im Minus");
-      return;
-    }
-    if (newScore === 1) {
-      triggerBust(currentPlayer, "Rest 1 - Ungültig");
-      return;
+    // Multiplikator anwenden (z.B. Double 20 = 40, Triple 20 = 60)
+    let dartVal = baseVal * multiplier;
+    if ((baseVal === 25 || baseVal === 50) && multiplier === 3) {
+      dartVal = 50; // Bull bleibt 50
     }
 
+    const currentScr = scores[currentPlayer] ?? matchData.startScore;
+    const newScore = currentScr - dartVal;
+
+    // 1. Check auf BUST (< 0 oder genau Rest 1)
+    if (newScore < 0 || newScore === 1) {
+      // Speichere den Fehlwurf im Array für die Ansicht
+      const newDarts = [...currentTurnDarts];
+      newDarts[currentDartIndex] = dartVal;
+      setCurrentTurnDarts(newDarts);
+      triggerBust(currentPlayer, newScore < 0 ? "Ins Minus geworfen" : "Rest 1 ist ungültig");
+      return;
+    }
+
+    // 2. Check auf Double Out (falls im Modus gefordert)
     const isDoubleOut = matchData.checkoutMode === "Double Out";
-    if (newScore === 0 && isDoubleOut && inputMode === "darts") {
-      const lastDartVal = finalTurnDartsArr[dartsCount - 1];
-      const wasDoubleHit = lastDartVal % 2 === 0 && lastDartVal > 0;
-      if (lastDartVal !== 50 && multiplier !== 2 && !wasDoubleHit) {
+    if (newScore === 0 && isDoubleOut) {
+      // Ein Wurf auf 0 beendet das Leg im Double Out NUR, wenn der letzte Dart ein Double oder Bull (50) war
+      const isDoubleHit = (baseVal !== 25 && baseVal !== 50 && multiplier === 2) || dartVal === 50;
+      if (!isDoubleHit) {
+        const newDarts = [...currentTurnDarts];
+        newDarts[currentDartIndex] = dartVal;
+        setCurrentTurnDarts(newDarts);
         triggerBust(currentPlayer, "Kein Double Out");
         return;
       }
     }
 
-    const updatedScores = { ...scores, [currentPlayer]: newScore };
-    setScores(updatedScores);
+    // 3. Valider Wurf: Score sofort aktualisieren
+    const updatedDarts = [...currentTurnDarts];
+    updatedDarts[currentDartIndex] = dartVal;
+    setCurrentTurnDarts(updatedDarts);
 
-    setPlayerTurnHistory((prev) => ({
-      ...prev,
-      [currentPlayer]: [...(prev[currentPlayer] || []), scoredValue].slice(-4),
-    }));
+    setScores((prev) => ({ ...prev, [currentPlayer]: newScore }));
 
-    const newLegDarts = (dartsThrownLeg[currentPlayer] || 0) + dartsCount;
-    const newMatchDarts = (totalDartsMatch[currentPlayer] || 0) + dartsCount;
-    const newMatchPoints = (totalPointsMatch[currentPlayer] || 0) + scoredValue;
+    const dartsThrownNow = currentDartIndex + 1;
+    setMultiplier(1); // Multiplikator nach dem Wurf zurücksetzen
 
-    setDartsThrownLeg({ ...dartsThrownLeg, [currentPlayer]: newLegDarts });
-    setTotalDartsMatch({ ...totalDartsMatch, [currentPlayer]: newMatchDarts });
-    setTotalPointsMatch({ ...totalPointsMatch, [currentPlayer]: newMatchPoints });
-
-    let h = { ...statsHigh[currentPlayer] };
-    if (scoredValue >= 180) h.s180++;
-    else if (scoredValue >= 140) h.s140++;
-    else if (scoredValue >= 100) h.s100++;
-    else if (scoredValue >= 60) h.s60++;
-    setStatsHigh({ ...statsHigh, [currentPlayer]: h });
-
+    // Wenn Score auf 0 ist (Leg gewonnen!)
     if (newScore === 0) {
-      // BREAK-LOGIK PRÜFEN
-      // Ein Break liegt vor, wenn der Gewinner des Legs NICHT der ursprüngliche Anwerfer (Starter) dieses Legs war.
       const legStarter = matchData.players[currentLegStarterIndex];
       let isBreak = false;
       if (currentPlayer !== legStarter) {
@@ -350,9 +334,13 @@ export default function X01MatchPage() {
       }
 
       const currentWins = (legWins[currentPlayer] || 0) + 1;
-      const newWins: { [key: string]: number } = { ...legWins, [currentPlayer]: currentWins };
+      const newWins = { ...legWins, [currentPlayer]: currentWins };
       setLegWins(newWins);
       setLegWinner(currentPlayer + (isBreak ? " (⚡ BREAK!)" : ""));
+
+      // Statistiken für den gewonnenen Wurf aktualisieren
+      const totalTurnSum = updatedDarts.reduce((a, b) => a + b, 0);
+      updateStatsAndHistory(currentPlayer, totalTurnSum, dartsThrownNow);
 
       if (checkMatchOver(currentWins)) {
         let overallWinner = currentPlayer;
@@ -371,61 +359,40 @@ export default function X01MatchPage() {
       return;
     }
 
-    setCurrentTurnDarts([0, 0, 0]);
-    setCurrentDartIndex(0);
-    setMultiplier(1);
-    setTotalInputString("");
-    nextTurn();
+    // Wenn 3 Darts geworfen wurden und das Leg nicht vorbei ist
+    if (dartsThrownNow === 3) {
+      const totalTurnSum = updatedDarts.reduce((a, b) => a + b, 0);
+      updateStatsAndHistory(currentPlayer, totalTurnSum, 3);
+
+      setCurrentTurnDarts([0, 0, 0]);
+      setCurrentDartIndex(0);
+      nextTurn();
+    } else {
+      setCurrentDartIndex(dartsThrownNow);
+    }
   };
 
-  const handleDartSegmentClick = (baseVal: number) => {
-    if (isMatchFinished || isLegFinished || !matchData || bustMessage) return;
-    const currentPlayer = matchData.players[activePlayerIndex];
-    if (currentPlayer?.includes("Bot")) return;
+  const updateStatsAndHistory = (player: string, turnScore: number, dartsCount: number) => {
+    setPlayerTurnHistory((prev) => ({
+      ...prev,
+      [player]: [...(prev[player] || []), turnScore].slice(-4),
+    }));
 
-    let val = baseVal * multiplier;
-    if ((baseVal === 25 || baseVal === 50) && multiplier === 3) val = 50;
+    setDartsThrownLeg((prev) => ({ ...prev, [player]: (prev[player] || 0) + dartsCount }));
+    setTotalDartsMatch((prev) => ({ ...prev, [player]: (prev[player] || 0) + dartsCount }));
+    setTotalPointsMatch((prev) => ({ ...prev, [player]: (prev[player] || 0) + turnScore }));
 
-    if (currentDartIndex < 3) {
-      const newDarts = [...currentTurnDarts];
-      newDarts[currentDartIndex] = val;
-      setCurrentTurnDarts(newDarts);
-
-      const startScr = turnStartScores[currentPlayer] ?? scores[currentPlayer] ?? matchData.startScore;
-      const currentSumSoFar = newDarts.slice(0, currentDartIndex + 1).reduce((a, b) => a + b, 0);
-      const tempScore = startScr - currentSumSoFar;
-
-      if (scoreUpdateMode === "immediate") {
-        if (tempScore >= 0 && tempScore !== 1) {
-          setScores({ ...scores, [currentPlayer]: tempScore });
-        }
-      }
-
-      if (tempScore === 0) {
-        const dartsThrownNow = currentDartIndex + 1;
-        setScores({ ...scores, [currentPlayer]: 0 });
-        setTimeout(() => {
-          commitTurn(currentSumSoFar, dartsThrownNow, newDarts);
-        }, 100);
-        return;
-      }
-
-      const nextIdx = currentDartIndex + 1;
-      setCurrentDartIndex(nextIdx);
-      setMultiplier(1);
-
-      if (nextIdx === 3) {
-        const sum = newDarts.reduce((a, b) => a + b, 0);
-        setTimeout(() => {
-          setScores((prev) => ({ ...prev, [currentPlayer]: startScr }));
-          commitTurn(sum, 3, newDarts);
-        }, 150);
-      }
-    }
+    let h = { ...(statsHigh[player] || { s60: 0, s100: 0, s140: 0, s180: 0 }) };
+    if (turnScore >= 180) h.s180++;
+    else if (turnScore >= 140) h.s140++;
+    else if (turnScore >= 100) h.s100++;
+    else if (turnScore >= 60) h.s60++;
+    setStatsHigh((prev) => ({ ...prev, [player]: h }));
   };
 
   const handleTotalKeypadPress = (val: string | number) => {
     if (isMatchFinished || isLegFinished || !matchData || bustMessage) return;
+    const currentPlayer = matchData.players[activePlayerIndex];
 
     if (val === "DEL") {
       setTotalInputString((prev) => prev.slice(0, -1));
@@ -435,7 +402,38 @@ export default function X01MatchPage() {
         alert("Bitte einen Wert zwischen 0 und 180 eingeben.");
         return;
       }
-      commitTurn(total, 3, [total, 0, 0]);
+      const currentScr = scores[currentPlayer] ?? matchData.startScore;
+      const newScore = currentScr - total;
+
+      if (newScore < 0 || newScore === 1) {
+        triggerBust(currentPlayer, newScore < 0 ? "Gesamtwurf im Minus" : "Rest 1 ungültig");
+        return;
+      }
+
+      setScores((prev) => ({ ...prev, [currentPlayer]: newScore }));
+      updateStatsAndHistory(currentPlayer, total, 3);
+      setTotalInputString("");
+
+      if (newScore === 0) {
+        const legStarter = matchData.players[currentLegStarterIndex];
+        let isBreak = false;
+        if (currentPlayer !== legStarter) {
+          isBreak = true;
+          setBreaksCount((prev) => ({ ...prev, [currentPlayer]: (prev[currentPlayer] || 0) + 1 }));
+        }
+        const currentWins = (legWins[currentPlayer] || 0) + 1;
+        const newWins = { ...legWins, [currentPlayer]: currentWins };
+        setLegWins(newWins);
+        setLegWinner(currentPlayer + (isBreak ? " (⚡ BREAK!)" : ""));
+
+        if (checkMatchOver(currentWins)) {
+          finishMatch(currentPlayer);
+        } else {
+          setIsLegFinished(true);
+        }
+        return;
+      }
+      nextTurn();
     } else {
       if (totalInputString.length < 3) {
         const nextStr = totalInputString + val;
@@ -461,43 +459,23 @@ export default function X01MatchPage() {
       return;
     }
 
-    const updatedScores = { ...scores, [botName]: newScore };
-    setScores(updatedScores);
-    setPlayerTurnHistory((prev) => ({
-      ...prev,
-      [botName]: [...(prev[botName] || []), points].slice(-4),
-    }));
-
-    setTotalDartsMatch((prev) => ({ ...prev, [botName]: (prev[botName] || 0) + 3 }));
-    setTotalPointsMatch((prev) => ({ ...prev, [botName]: (prev[botName] || 0) + points }));
+    setScores((prev) => ({ ...prev, [botName]: newScore }));
+    updateStatsAndHistory(botName, points, 3);
 
     if (newScore === 0) {
       const legStarter = matchData.players[currentLegStarterIndex];
       let isBreak = false;
       if (botName !== legStarter) {
         isBreak = true;
-        setBreaksCount((prev) => ({
-          ...prev,
-          [botName]: (prev[botName] || 0) + 1,
-        }));
+        setBreaksCount((prev) => ({ ...prev, [botName]: (prev[botName] || 0) + 1 }));
       }
-
       const currentWins = (legWins[botName] || 0) + 1;
-      const newWins: { [key: string]: number } = { ...legWins, [botName]: currentWins };
+      const newWins = { ...legWins, [botName]: currentWins };
       setLegWins(newWins);
       setLegWinner(botName + (isBreak ? " (⚡ BREAK!)" : ""));
 
       if (checkMatchOver(currentWins)) {
-        let overallWinner = botName;
-        let maxWins = -1;
-        matchData.players.forEach((p: string) => {
-          const wins = newWins[p] || 0;
-          if (wins > maxWins) {
-            maxWins = wins;
-            overallWinner = p;
-          }
-        });
-        finishMatch(overallWinner);
+        finishMatch(botName);
       } else {
         setIsLegFinished(true);
       }
