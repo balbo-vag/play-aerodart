@@ -95,7 +95,7 @@ export default function X01MatchPage() {
       if (match) {
         setMatchData(match);
         const startSc = match.startScore || 501;
-        const initialScores: any = {};
+        const initialScores: { [key: string]: number } = {};
         match.players.forEach((p: string) => {
           initialScores[p] = startSc;
         });
@@ -110,9 +110,9 @@ export default function X01MatchPage() {
           setMatchWinner(match.winner);
         }
 
-        const initialDarts: any = {};
-        const initialStats: any = {};
-        const initialHistory: any = {};
+        const initialDarts: { [key: string]: number } = {};
+        const initialStats: { [key: string]: { s60: number; s100: number; s140: number; s180: number } } = {};
+        const initialHistory: { [key: string]: number[][] } = {};
         match.players.forEach((p: string) => {
           initialDarts[p] = 0;
           initialStats[p] = match.statsHigh?.[p] || { s60: 0, s100: 0, s140: 0, s180: 0 };
@@ -127,7 +127,6 @@ export default function X01MatchPage() {
     }
   }, [matchId]);
 
-  // Setze den Start-Score bei Rundenwechsel für den aktiven Spieler
   useEffect(() => {
     if (matchData && matchData.players && matchData.players.length > 0 && !isMatchFinished && !isLegFinished) {
       const currentPlayer = matchData.players[activePlayerIndex];
@@ -146,7 +145,6 @@ export default function X01MatchPage() {
   const triggerBust = (player: string, reason: string) => {
     setBustMessage(`BUST! (${reason})`);
     
-    // Setze Score des Spielers auf den Wert zu Beginn der Aufnahme zurück
     setScores((prev) => ({ ...prev, [player]: turnStartScore }));
 
     setTimeout(() => {
@@ -176,7 +174,7 @@ export default function X01MatchPage() {
     setActivePlayerIndex(nextStarterIndex);
 
     const startSc = matchData.startScore || 501;
-    const resetScores: any = {};
+    const resetScores: { [key: string]: number } = {};
     matchData.players.forEach((p: string) => {
       resetScores[p] = startSc;
     });
@@ -272,24 +270,20 @@ export default function X01MatchPage() {
     }
   };
 
-  // KERNFUNKTION: Klick auf ein Dart-Segment (Wird sofort Dart für Dart verarbeitet)
   const handleDartSegmentClick = (baseVal: number) => {
     if (isMatchFinished || isLegFinished || !matchData || bustMessage) return;
     const currentPlayer = matchData.players[activePlayerIndex];
     if (currentPlayer?.includes("Bot")) return;
 
-    // Multiplikator anwenden (z.B. Double 20 = 40, Triple 20 = 60)
     let dartVal = baseVal * multiplier;
     if ((baseVal === 25 || baseVal === 50) && multiplier === 3) {
-      dartVal = 50; // Bull bleibt 50
+      dartVal = 50;
     }
 
     const currentScr = scores[currentPlayer] ?? matchData.startScore;
     const newScore = currentScr - dartVal;
 
-    // 1. Check auf BUST (< 0 oder genau Rest 1)
     if (newScore < 0 || newScore === 1) {
-      // Speichere den Fehlwurf im Array für die Ansicht
       const newDarts = [...currentTurnDarts];
       newDarts[currentDartIndex] = dartVal;
       setCurrentTurnDarts(newDarts);
@@ -297,10 +291,8 @@ export default function X01MatchPage() {
       return;
     }
 
-    // 2. Check auf Double Out (falls im Modus gefordert)
     const isDoubleOut = matchData.checkoutMode === "Double Out";
     if (newScore === 0 && isDoubleOut) {
-      // Ein Wurf auf 0 beendet das Leg im Double Out NUR, wenn der letzte Dart ein Double oder Bull (50) war
       const isDoubleHit = (baseVal !== 25 && baseVal !== 50 && multiplier === 2) || dartVal === 50;
       if (!isDoubleHit) {
         const newDarts = [...currentTurnDarts];
@@ -311,7 +303,6 @@ export default function X01MatchPage() {
       }
     }
 
-    // 3. Valider Wurf: Score sofort aktualisieren
     const updatedDarts = [...currentTurnDarts];
     updatedDarts[currentDartIndex] = dartVal;
     setCurrentTurnDarts(updatedDarts);
@@ -319,9 +310,8 @@ export default function X01MatchPage() {
     setScores((prev) => ({ ...prev, [currentPlayer]: newScore }));
 
     const dartsThrownNow = currentDartIndex + 1;
-    setMultiplier(1); // Multiplikator nach dem Wurf zurücksetzen
+    setMultiplier(1);
 
-    // Wenn Score auf 0 ist (Leg gewonnen!)
     if (newScore === 0) {
       const legStarter = matchData.players[currentLegStarterIndex];
       let isBreak = false;
@@ -334,11 +324,10 @@ export default function X01MatchPage() {
       }
 
       const currentWins = (legWins[currentPlayer] || 0) + 1;
-      const newWins = { ...legWins, [currentPlayer]: currentWins };
+      const newWins: { [key: string]: number } = { ...legWins, [currentPlayer]: currentWins };
       setLegWins(newWins);
       setLegWinner(currentPlayer + (isBreak ? " (⚡ BREAK!)" : ""));
 
-      // Statistiken für den gewonnenen Wurf aktualisieren
       const totalTurnSum = updatedDarts.reduce((a, b) => a + b, 0);
       updateStatsAndHistory(currentPlayer, totalTurnSum, dartsThrownNow);
 
@@ -359,7 +348,6 @@ export default function X01MatchPage() {
       return;
     }
 
-    // Wenn 3 Darts geworfen wurden und das Leg nicht vorbei ist
     if (dartsThrownNow === 3) {
       const totalTurnSum = updatedDarts.reduce((a, b) => a + b, 0);
       updateStatsAndHistory(currentPlayer, totalTurnSum, 3);
@@ -422,7 +410,7 @@ export default function X01MatchPage() {
           setBreaksCount((prev) => ({ ...prev, [currentPlayer]: (prev[currentPlayer] || 0) + 1 }));
         }
         const currentWins = (legWins[currentPlayer] || 0) + 1;
-        const newWins = { ...legWins, [currentPlayer]: currentWins };
+        const newWins: { [key: string]: number } = { ...legWins, [currentPlayer]: currentWins };
         setLegWins(newWins);
         setLegWinner(currentPlayer + (isBreak ? " (⚡ BREAK!)" : ""));
 
@@ -470,7 +458,7 @@ export default function X01MatchPage() {
         setBreaksCount((prev) => ({ ...prev, [botName]: (prev[botName] || 0) + 1 }));
       }
       const currentWins = (legWins[botName] || 0) + 1;
-      const newWins = { ...legWins, [botName]: currentWins };
+      const newWins: { [key: string]: number } = { ...legWins, [botName]: currentWins };
       setLegWins(newWins);
       setLegWinner(botName + (isBreak ? " (⚡ BREAK!)" : ""));
 
