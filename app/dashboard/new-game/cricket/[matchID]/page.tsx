@@ -19,63 +19,73 @@ export default function CricketMatchPage() {
   const [matchData, setMatchData] = useState<any>(null);
   const [activePlayerIndex, setActivePlayerIndex] = useState<number>(0);
 
-  // Marks Zustand pro Spieler und Ziel: marks[playerName][targetNumber] = 0 bis 3
   const [marks, setMarks] = useState<{ [player: string]: { [target: number]: number } }>({});
-  
-  // Punkte Zustand pro Spieler
   const [scores, setScores] = useState<{ [player: string]: number }>({});
 
   const [isMatchFinished, setIsMatchFinished] = useState<boolean>(false);
   const [matchWinner, setMatchWinner] = useState<string | null>(null);
 
-  // Aktueller Wurf (3 Darts im Zug)
   const [multiplier, setMultiplier] = useState<number>(1);
   const [currentTurnDarts, setCurrentTurnDarts] = useState<string[]>(["-", "-", "-"]);
   const [currentDartIndex, setCurrentDartIndex] = useState<number>(0);
 
   useEffect(() => {
     async function loadMatch() {
-      if (!matchId) return;
+      let foundMatch = null;
 
-      // 1. Versuche zuerst aus dem LocalStorage zu laden
+      // 1. Suche in LocalStorage nach der passenden ID
       const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
-      let match = history.find((m: any) => m.matchId === matchId);
+      foundMatch = history.find((m: any) => m.matchId === matchId);
 
-      // 2. Falls nicht im LocalStorage, direkt von Supabase laden
-      if (!match) {
+      // 2. Falls nicht gefunden, nimm das letzte Cricket-Match aus der History als Fallback
+      if (!foundMatch && history.length > 0) {
+        foundMatch = history.reverse().find((m: any) => m.mode === "cricket") || history[0];
+      }
+
+      // 3. Falls immer noch nichts da ist, frage Supabase ab oder erstelle ein Notfall-Match
+      if (!foundMatch && matchId) {
         try {
-          const { data, error } = await supabase
+          const { data } = await supabase
             .from("matches")
             .select("match_data")
             .eq("id", matchId)
             .maybeSingle();
 
           if (data && data.match_data) {
-            match = data.match_data;
+            foundMatch = data.match_data;
           }
         } catch (err) {
-          console.error("Fehler beim Laden des Matches aus Supabase:", err);
+          console.error("Supabase Ladefehler:", err);
         }
       }
 
-      if (match) {
-        setMatchData(match);
+      // 4. Absoluter Notfall-Fallback, falls gar kein Match existiert (damit es sofort spielbar ist)
+      if (!foundMatch) {
+        foundMatch = {
+          matchId: matchId || "fallback-id",
+          mode: "cricket",
+          cricketVariant: "standard",
+          players: ["Spieler 1", "Bot 60"],
+          status: "active",
+        };
+      }
 
-        const initialMarks: { [p: string]: { [t: number]: number } } = {};
-        const initialScores: { [p: string]: number } = {};
+      setMatchData(foundMatch);
 
-        match.players.forEach((p: string) => {
-          initialScores[p] = 0;
-          initialMarks[p] = { 15: 0, 16: 0, 17: 0, 18: 0, 19: 0, 20: 0, 25: 0 };
-        });
+      const initialMarks: { [p: string]: { [t: number]: number } } = {};
+      const initialScores: { [p: string]: number } = {};
 
-        setMarks(initialMarks);
-        setScores(initialScores);
+      foundMatch.players.forEach((p: string) => {
+        initialScores[p] = 0;
+        initialMarks[p] = { 15: 0, 16: 0, 17: 0, 18: 0, 19: 0, 20: 0, 25: 0 };
+      });
 
-        if (match.status === "completed") {
-          setIsMatchFinished(true);
-          setMatchWinner(match.winner);
-        }
+      setMarks(initialMarks);
+      setScores(initialScores);
+
+      if (foundMatch.status === "completed") {
+        setIsMatchFinished(true);
+        setMatchWinner(foundMatch.winner);
       }
     }
 
@@ -111,9 +121,8 @@ export default function CricketMatchPage() {
   };
 
   const processHit = (player: string, target: number, hitMultiplier: number) => {
-    // Bull-Spezial: Single Bull (25) = 1 Mark, Double Bull (50) = 2 Marks
     let addedMarks = hitMultiplier;
-    if (target === 25 && hitMultiplier === 3) addedMarks = 2; // Triple Bull gibt es physikalisch nicht, zählt als Double (2 Marks)
+    if (target === 25 && hitMultiplier === 3) addedMarks = 2;
 
     const currentMarksForPlayer = marks[player]?.[target] || 0;
     const spaceLeftToClose = 3 - currentMarksForPlayer;
@@ -121,14 +130,12 @@ export default function CricketMatchPage() {
     let marksThatClose = Math.min(addedMarks, spaceLeftToClose);
     let overflowMarks = addedMarks - marksThatClose;
 
-    // Aktualisiere Marks
     const newPlayerMarks = Math.min(3, currentMarksForPlayer + addedMarks);
     setMarks((prev) => ({
       ...prev,
       [player]: { ...prev[player], [target]: newPlayerMarks }
     }));
 
-    // Visuelles Feedback für den aktuellen Dart
     let label = target === 25 ? (hitMultiplier === 2 ? "DBull" : "Bull") : `${hitMultiplier === 3 ? "T" : hitMultiplier === 2 ? "D" : "S"}${target}`;
     if (currentDartIndex < 3) {
       const updatedDarts = [...currentTurnDarts];
@@ -136,7 +143,6 @@ export default function CricketMatchPage() {
       setCurrentTurnDarts(updatedDarts);
     }
 
-    // Scoring Logik: Wenn Überlauf-Marks vorhanden sind und nicht alle Gegner dieses Ziel geschlossen haben
     if (overflowMarks > 0) {
       const isVariantCutThroat = matchData.cricketVariant === "cutthroat";
       const allOpponentsOpen = matchData.players.some((p: string) => p !== player && (marks[p]?.[target] || 0) < 3);
@@ -148,7 +154,6 @@ export default function CricketMatchPage() {
         setScores((prev) => {
           const currentScore = prev[player] || 0;
           if (isVariantCutThroat) {
-            // Bei Cut-Throat bekommt der Gegner mit offenen Feldern die Punkte aufgeschrieben!
             const updated = { ...prev };
             matchData.players.forEach((opp: string) => {
               if (opp !== player && (marks[opp]?.[target] || 0) < 3) {
@@ -157,14 +162,12 @@ export default function CricketMatchPage() {
             });
             return updated;
           } else {
-            // Standard Cricket: Eigene Punkte für den Spieler selbst
             return { ...prev, [player]: currentScore + pointsEarned };
           }
         });
       }
     }
 
-    // Prüfen, ob das Spiel gewonnen ist
     checkWinCondition(player);
 
     if (currentDartIndex + 1 === 3) {
@@ -183,11 +186,9 @@ export default function CricketMatchPage() {
       let winsConditionMet = true;
 
       if (isCutThroat) {
-        // Gewinner ist, wer alle geschlossen hat und die WENIGSTEN Punkte besitzt
         const myScore = scores[player] || 0;
         winsConditionMet = matchData.players.every((p: string) => myScore <= (scores[p] || 0));
       } else {
-        // Standard: Gewinner hat alle zu und MEISTE oder GLEICHE Punkte
         const myScore = scores[player] || 0;
         winsConditionMet = matchData.players.every((p: string) => myScore >= (scores[p] || 0));
       }
@@ -200,7 +201,6 @@ export default function CricketMatchPage() {
 
   const simulateBotTurn = (botName: string) => {
     if (isMatchFinished) return;
-    // Simuliere 3 Darts für den Bot auf zufällige offene Cricket-Ziele
     for (let i = 0; i < 3; i++) {
       const randomTarget = CRICKET_TARGETS[Math.floor(Math.random() * CRICKET_TARGETS.length)];
       const randomMult = Math.random() > 0.6 ? 2 : 1;
