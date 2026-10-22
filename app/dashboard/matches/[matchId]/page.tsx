@@ -6,6 +6,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
+import Image from "next/image";
 import { motion } from "framer-motion";
 import Sidebar from "@/components/Sidebar";
 import BottomNav from "@/components/BottomNav";
@@ -129,7 +130,19 @@ export default function MatchDetailPage() {
       <header className="sticky top-0 z-40 flex items-center justify-between gap-4 border-b border-white/[0.08] bg-[#02030a]/60 px-6 py-4 shadow-[0_4px_30px_rgba(0,0,0,0.35)] backdrop-blur-3xl sm:px-8 sm:py-5">
         <div>
           <span className="font-mono text-[10px] uppercase tracking-[0.3em] text-cyan-400">AeroDart Archiv</span>
-          <h1 className="font-mono text-lg font-black tracking-tight text-white sm:text-xl">MATCH DETAILS</h1>
+          <div className="flex items-center gap-2.5">
+            <h1 className="font-mono text-lg font-black tracking-tight text-white sm:text-xl">MATCH DETAILS</h1>
+            <span className="font-mono text-[11px] font-medium text-slate-400">powered by</span>
+            <div className="relative h-5 w-20 sm:h-6 sm:w-24">
+              <Image 
+                src="/AeroSync.png" 
+                alt="AeroSync Logo" 
+                fill 
+                className="object-contain object-left" 
+                priority 
+              />
+            </div>
+          </div>
         </div>
         <motion.button
           type="button"
