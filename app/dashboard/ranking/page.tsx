@@ -12,11 +12,13 @@ import UserProfileModal from "@/components/UserProfileModal";
 import { supabase } from "@/lib/supabase";
 
 const TIERS = [
-  { name: "Bronze", min: 0, max: 899, rgb: "205,127,50", icon: "🥉", desc: "Einsteiger-Stufe bis 899 ELO" },
-  { name: "Silber", min: 900, max: 1099, rgb: "203,213,225", icon: "🥈", desc: "Fortgeschrittenen-Stufe (900 - 1099 ELO)" },
-  { name: "Gold", min: 1100, max: 1299, rgb: "251,191,36", icon: "🥇", desc: "Profistufe für beständige Spieler (1100 - 1299 ELO)" },
-  { name: "Platin", min: 1300, max: 1499, rgb: "94,234,212", icon: "💎", desc: "Elite-Bereich (1300 - 1499 ELO)" },
-  { name: "Diamant", min: 1500, max: 99999, rgb: "103,232,249", icon: "👑", desc: "Die absolute Weltspitze (1500+ ELO)" },
+  { name: "Newcomer", min: 0, max: 1000, rgb: "200,201,230", icon: "🥉", desc: "Einsteiger-Stufe bis 1000 ELO" },
+  { name: "Recruit", min: 1001, max: 1200, rgb: "203,213,225", icon: "🥈", desc: "" },
+  { name: "Gold", min: 1201, max: 1700, rgb: "251,191,36", icon: "🥇", desc: "" },
+  { name: "Platin", min: 1701, max: 2300, rgb: "94,234,212", icon: "💎", desc: "" },
+  { name: "Diamant", min: 2301, max: 3500, rgb: "103,232,249", icon: "👑", desc: "" },
+  { name: "Grinder", min: 3501, max: 7500, rgb: "103,232,249", icon: "👑", desc: "" },
+  { name: "Professional", min: 7501, max: 99999, rgb: "103,232,249", icon: "👑", desc: "" },
 ];
 
 export default function RankingPage() {
