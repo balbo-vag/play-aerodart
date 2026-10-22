@@ -37,16 +37,22 @@ export default function RankingPage() {
       }
       setUser(session.user);
 
-      // ELO des Nutzers aus profiles laden
+      // Komplettes Profil laden, um Schreibweisen-Probleme auszuschließen
       const { data: profile } = await supabase
         .from("profiles")
-        .select("elo, elo_rating")
+        .select("*")
         .eq("id", session.user.id)
         .maybeSingle();
 
-      if (profile) {
-        setUserElo(profile.elo ?? profile.elo_rating ?? 1000);
-      }
+      // Elo aus Profil (verschiedene mögliche Spaltennamen) oder User Metadata ermitteln
+      const resolvedElo = 
+        profile?.elo ?? 
+        profile?.elo_rating ?? 
+        profile?.rating ?? 
+        session.user.user_metadata?.elo ?? 
+        1000;
+
+      setUserElo(Number(resolvedElo));
       setLoading(false);
     }
     init();
