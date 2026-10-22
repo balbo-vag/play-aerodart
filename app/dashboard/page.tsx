@@ -13,18 +13,27 @@ import Sidebar from "@/components/Sidebar";
 import UserProfileModal from "@/components/UserProfileModal";
 import { supabase } from "@/lib/supabase";
 
+const TIERS = [
+  { name: "Newcomer", min: 0, max: 1000, rgb: "200,201,230", icon: "☘️" },
+  { name: "Recruit", min: 1001, max: 1200, rgb: "203,213,225", icon: "🥈" },
+  { name: "Gold", min: 1201, max: 1700, rgb: "251,191,36", icon: "✨" },
+  { name: "Platin", min: 1701, max: 2300, rgb: "94,234,212", icon: "💎" },
+  { name: "Diamant", min: 2301, max: 3500, rgb: "103,232,249", icon: "👑" },
+  { name: "Grinder", min: 3501, max: 7500, rgb: "103,232,249", icon: "🎯" },
+  { name: "Professional", min: 7501, max: 99999, rgb: "103,232,249", icon: "🏅" },
+];
+
 export default function DashboardPage() {
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
+  const [userElo, setUserElo] = useState<number>(1000);
   const [tournaments, setTournaments] = useState<any[]>([]);
   const [joinedTournaments, setJoinedTournaments] = useState<string[]>([]);
   const [timeLeft, setTimeLeft] = useState<{ [key: string]: string }>({});
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  // Turniere und Nutzerdaten laden
   const loadDashboardData = async (userId: string) => {
-    // Nur Turniere laden, bei denen die Anmeldephase aktiv ist
     const { data: tournData } = await supabase
       .from("tournaments")
       .select("*")
@@ -35,7 +44,6 @@ export default function DashboardPage() {
       setTournaments(tournData);
     }
 
-    // Eigene Anmeldungen aus der Datenbank abrufen
     const { data: myParticipations } = await supabase
       .from("tournament_participants")
       .select("tournament_id")
@@ -44,6 +52,21 @@ export default function DashboardPage() {
     if (myParticipations) {
       setJoinedTournaments(myParticipations.map((p) => p.tournament_id));
     }
+
+    // ELO aus Profiles laden
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("*")
+      .eq("id", userId)
+      .maybeSingle();
+
+    const resolvedElo =
+      profile?.elo ??
+      profile?.elo_rating ??
+      profile?.rating ??
+      1000;
+
+    setUserElo(Number(resolvedElo));
   };
 
   useEffect(() => {
@@ -64,7 +87,6 @@ export default function DashboardPage() {
 
     initSession();
 
-    // Realtime Subscription für sofortige Updates bei Statusänderungen
     const subscription = supabase
       .channel("public:tournaments")
       .on(
@@ -81,7 +103,6 @@ export default function DashboardPage() {
     };
   }, [router, user?.id]);
 
-  // Live-Countdown für verbleibende Anmeldezeit bis zum Start
   useEffect(() => {
     const timer = setInterval(() => {
       const updatedTimeLeft: { [key: string]: string } = {};
@@ -106,9 +127,8 @@ export default function DashboardPage() {
     return () => clearInterval(timer);
   }, [tournaments]);
 
-  // Anmelden / Abmelden Logik
   const toggleRegistration = async (e: React.MouseEvent, tournamentId: string) => {
-    e.preventDefault(); // Verhindert die Link-Weiterleitung
+    e.preventDefault();
     if (!user) return;
 
     const isJoined = joinedTournaments.includes(tournamentId);
@@ -130,36 +150,21 @@ export default function DashboardPage() {
     }
   };
 
-  // Spotlight-Effekt (nur Darstellung)
   const handleCardMove = (e: React.MouseEvent<HTMLElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
     e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
   };
 
+  const currentTier = TIERS.find((t) => userElo >= t.min && userElo <= t.max) || TIERS[0];
+
   if (loading) {
     return (
       <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#02030a] font-sans tracking-wide text-white">
-        <style>{`
-          @keyframes db-spin { to { transform: rotate(360deg) } }
-          @keyframes db-spin-rev { to { transform: rotate(-360deg) } }
-          @keyframes db-pulse { 0%,100% { opacity: .5 } 50% { opacity: 1 } }
-        `}</style>
-        <div className="pointer-events-none absolute left-1/2 top-1/2 h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-cyan-500/15 blur-[120px]" style={{ animation: "db-pulse 3s ease-in-out infinite" }} />
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="relative flex flex-col items-center gap-7"
-        >
-          <div className="relative h-20 w-20">
-            <div className="absolute inset-0 rounded-full border-2 border-transparent border-t-cyan-400 border-r-cyan-400/40" style={{ animation: "db-spin 1.1s linear infinite" }} />
-            <div className="absolute inset-3 rounded-full border-2 border-transparent border-b-indigo-400 border-l-indigo-400/40" style={{ animation: "db-spin-rev 1.6s linear infinite" }} />
-            <div className="absolute inset-[30px] rounded-full bg-cyan-300 shadow-[0_0_25px_#22d3ee]" style={{ animation: "db-pulse 1.4s ease-in-out infinite" }} />
-          </div>
-          <span className="text-xs font-light uppercase tracking-[0.3em] text-slate-300">
-            Initialisiere AeroDart Quantum...
-          </span>
-        </motion.div>
+        <div className="pointer-events-none absolute left-1/2 top-1/2 h-[420px] w-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-cyan-500/15 blur-[120px]" />
+        <span className="text-xs font-light uppercase tracking-[0.3em] text-slate-300">
+          Initialisiere AeroDart Quantum...
+        </span>
       </div>
     );
   }
@@ -184,12 +189,9 @@ export default function DashboardPage() {
           opacity: 0; transition: opacity .3s;
         }
         .db-card:hover::after { opacity: 1 }
-        @media (prefers-reduced-motion: reduce) {
-          *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important }
-        }
       `}</style>
 
-      {/* Hintergrund: Grid + Aurora + Vignette */}
+      {/* Hintergrund */}
       <div
         className="pointer-events-none absolute inset-0 opacity-[0.35]"
         style={{
@@ -202,53 +204,84 @@ export default function DashboardPage() {
       />
       <div className="pointer-events-none absolute -top-40 left-1/4 h-[680px] w-[680px] rounded-full bg-cyan-500/15 blur-[170px]" style={{ animation: "db-aurora 20s ease-in-out infinite" }} />
       <div className="pointer-events-none absolute right-[-10%] top-1/4 h-[620px] w-[620px] rounded-full bg-indigo-600/15 blur-[170px]" style={{ animation: "db-aurora 25s ease-in-out infinite reverse" }} />
-      <div className="pointer-events-none absolute bottom-0 left-1/3 h-[460px] w-[460px] rounded-full bg-amber-500/[0.06] blur-[160px]" style={{ animation: "db-aurora 30s ease-in-out infinite" }} />
       <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.6) 100%)" }} />
 
-      {/* Seitenleiste */}
       <Sidebar user={user} onOpenProfile={() => setIsProfileOpen(true)} />
 
-      {/* Header (Ohne DASHBOARD und Willkommen-Text, nur mit Logout-Bild & AeroFly) */}
-      <header className="sticky top-0 z-40 flex items-center justify-end gap-3 border-b border-white/[0.08] bg-[#02030a]/60 px-6 py-4 shadow-[0_4px_30px_rgba(0,0,0,0.35)] backdrop-blur-3xl sm:px-8 sm:py-5">
-        {/* Logout Button mit ausloggen.png */}
-        <motion.button
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-          onClick={async () => {
-            await supabase.auth.signOut();
-            router.push("/login");
-          }}
-          title="Ausloggen"
-          className="relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-2xl border border-rose-500/30 bg-rose-500/10 shadow-[0_0_20px_rgba(244,63,94,0.15)] transition-all hover:bg-rose-500/20 hover:shadow-[0_0_30px_rgba(244,63,94,0.3)]"
-        >
-          <div className="relative h-5 w-5">
-            <Image
-              src="/ausloggen.png"
-              alt="Ausloggen"
-              fill
-              className="object-contain"
-            />
-          </div>
-        </motion.button>
-
-        {/* AeroFly Button */}
-        <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.95 }}>
-          <Link
-            href="/dashboard/fly"
-            prefetch={true}
-            className="group relative inline-block cursor-pointer overflow-hidden rounded-2xl border border-amber-500/40 bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-amber-500/20 px-5 py-2.5 text-xs font-bold text-amber-300 shadow-[0_0_20px_rgba(245,158,11,0.15)] backdrop-blur-xl transition-all hover:from-amber-500/30 hover:to-orange-500/30 hover:shadow-[0_0_35px_rgba(245,158,11,0.35)]"
+      {/* Header mit Freunden-Logo links & Rang / AeroFly / Logout rechts */}
+      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-white/[0.08] bg-[#02030a]/60 px-6 py-4 shadow-[0_4px_30px_rgba(0,0,0,0.35)] backdrop-blur-3xl sm:px-8 sm:py-5">
+        {/* Links: Freunde-Logo mit schickem, seriösen Rahmen */}
+        <Link href="/dashboard/friends" prefetch={true}>
+          <motion.div
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            className="group relative flex h-11 w-11 items-center justify-center rounded-2xl border border-cyan-500/40 bg-gradient-to-br from-cyan-500/20 via-black/40 to-indigo-500/20 p-2 shadow-[0_0_20px_rgba(34,211,238,0.2)] backdrop-blur-xl transition-all hover:border-cyan-400 hover:shadow-[0_0_30px_rgba(34,211,238,0.4)]"
+            title="Freunde"
           >
-            <span className="relative z-10 flex items-center gap-1.5">
-              AEROFLY <span className="font-black text-white">⚡</span>
-            </span>
-            <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
+            <div className="relative h-6 w-6">
+              <Image
+                src="/friends.png"
+                alt="Freunde"
+                fill
+                className="object-contain transition-transform duration-300 group-hover:scale-110"
+              />
+            </div>
+            <div className="absolute inset-0 rounded-2xl border border-white/10 pointer-events-none" />
+          </motion.div>
+        </Link>
+
+        {/* Rechts: Rang-Button, Logout & AeroFly */}
+        <div className="flex items-center gap-3">
+          {/* Rang-Button (klickbar zur Rangseite) */}
+          <Link href="/dashboard/ranking" prefetch={true}>
+            <motion.div
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
+              className="flex items-center gap-2.5 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 shadow-[0_0_20px_rgba(34,211,238,0.15)] backdrop-blur-xl transition-all hover:bg-cyan-500/20 hover:shadow-[0_0_30px_rgba(34,211,238,0.3)] cursor-pointer"
+            >
+              <span className="text-lg">{currentTier.icon}</span>
+              <div className="text-left font-mono">
+                <div className="text-[10px] uppercase tracking-wider text-slate-400">Aktueller Rang</div>
+                <div className="text-xs font-bold text-cyan-300">
+                  {currentTier.name} <span className="text-white font-normal">({userElo} ELO)</span>
+                </div>
+              </div>
+            </motion.div>
           </Link>
-        </motion.div>
+
+          {/* Logout Button */}
+          <motion.button
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={async () => {
+              await supabase.auth.signOut();
+              router.push("/login");
+            }}
+            title="Ausloggen"
+            className="relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-2xl border border-rose-500/30 bg-rose-500/10 shadow-[0_0_20px_rgba(244,63,94,0.15)] backdrop-blur-xl transition-all hover:bg-rose-500/20 hover:shadow-[0_0_30px_rgba(244,63,94,0.3)]"
+          >
+            <div className="relative h-5 w-5">
+              <Image src="/ausloggen.png" alt="Ausloggen" fill className="object-contain" />
+            </div>
+          </motion.button>
+
+          {/* AeroFly Button */}
+          <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.95 }}>
+            <Link
+              href="/dashboard/fly"
+              prefetch={true}
+              className="group relative inline-block cursor-pointer overflow-hidden rounded-2xl border border-amber-500/40 bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-amber-500/20 px-5 py-2.5 text-xs font-bold text-amber-300 shadow-[0_0_20px_rgba(245,158,11,0.15)] backdrop-blur-xl transition-all hover:from-amber-500/30 hover:to-orange-500/30 hover:shadow-[0_0_35px_rgba(245,158,11,0.35)]"
+            >
+              <span className="relative z-10 flex items-center gap-1.5">
+                AEROFLY <span className="font-black text-white">⚡</span>
+              </span>
+            </Link>
+          </motion.div>
+        </div>
       </header>
 
       {/* Main Content */}
       <main className="relative z-10 mx-auto max-w-6xl space-y-10 px-6 py-10">
-        {/* Begrüßung + Kennzahlen (nur abgeleitet aus vorhandenen States) */}
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
@@ -300,41 +333,26 @@ export default function DashboardPage() {
             <motion.div
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ delay: 0.1, duration: 0.6 }}
               whileHover={{ y: -5, scale: 1.01 }}
-              whileTap={{ scale: 0.98 }}
               onMouseMove={handleCardMove}
               style={{ "--glow": "rgba(34,211,238,.16)", "--edge": "rgba(34,211,238,.85)" } as React.CSSProperties}
-              className="db-card group relative min-h-[240px] cursor-pointer overflow-hidden rounded-3xl border border-white/[0.12] bg-gradient-to-br from-white/[0.07] via-white/[0.02] to-cyan-500/[0.06] p-8 shadow-[0_8px_32px_0_rgba(0,0,0,0.37)] backdrop-blur-2xl transition-all duration-300 hover:border-cyan-400/40 hover:shadow-[0_8px_50px_0_rgba(34,211,238,0.2)]"
+              className="db-card group relative min-h-[240px] cursor-pointer overflow-hidden rounded-3xl border border-white/[0.12] bg-gradient-to-br from-white/[0.07] via-white/[0.02] to-cyan-500/[0.06] p-8 backdrop-blur-2xl"
             >
-              <div className="absolute -bottom-10 -right-10 h-52 w-52 rounded-full bg-cyan-500/10 blur-3xl transition-all duration-500 group-hover:bg-cyan-500/25" />
-              {/* Deko: Zielscheibe */}
-              <svg viewBox="0 0 100 100" className="pointer-events-none absolute -right-8 -top-8 h-44 w-44 text-cyan-300/[0.12] transition-all duration-700 group-hover:rotate-45 group-hover:text-cyan-300/25" fill="none" stroke="currentColor" strokeWidth="1">
-                <circle cx="50" cy="50" r="46" strokeDasharray="2 4" />
-                <circle cx="50" cy="50" r="32" />
-                <circle cx="50" cy="50" r="18" />
-                <circle cx="50" cy="50" r="5" fill="currentColor" />
-                <path d="M50 0v22M50 78v22M0 50h22M78 50h22" />
-              </svg>
               <div className="relative z-10 flex h-full flex-col justify-between space-y-5">
-                <span className="inline-flex w-fit items-center gap-1.5 rounded-xl border border-cyan-500/20 bg-cyan-500/10 px-3.5 py-1.5 text-xs font-medium tracking-wide text-cyan-300">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-cyan-400" />
+                <span className="inline-flex w-fit items-center gap-1.5 rounded-xl border border-cyan-500/20 bg-cyan-500/10 px-3.5 py-1.5 text-xs font-medium text-cyan-300">
                   Training & Lokaler Modus
                 </span>
                 <div>
-                  <h3 className="text-3xl font-black tracking-tight text-white transition-colors group-hover:text-cyan-300">
+                  <h3 className="text-3xl font-black tracking-tight text-white group-hover:text-cyan-300">
                     JETZT SPIELEN
                   </h3>
                   <p className="mt-2 max-w-sm text-xs leading-relaxed text-slate-300/80">
-                    Starte ein Einzelspiel, trainiere gegen intelligente Bots oder
-                    spiele lokal mit Freunden.
+                    Starte ein Einzelspiel, trainiere gegen intelligente Bots oder spiele lokal mit Freunden.
                   </p>
                 </div>
                 <div className="flex items-center gap-2 pt-2 text-xs font-semibold text-cyan-400">
-                  <span>Match konfigurieren</span>
-                  <span className="transform transition-transform duration-300 group-hover:translate-x-1.5">
-                    →
-                  </span>
+                  <span>Match konfigurieren</span> →
                 </div>
               </div>
             </motion.div>
@@ -344,42 +362,26 @@ export default function DashboardPage() {
             <motion.div
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+              transition={{ delay: 0.2, duration: 0.6 }}
               whileHover={{ y: -5, scale: 1.01 }}
-              whileTap={{ scale: 0.98 }}
               onMouseMove={handleCardMove}
               style={{ "--glow": "rgba(129,140,248,.18)", "--edge": "rgba(129,140,248,.9)" } as React.CSSProperties}
-              className="db-card group relative min-h-[240px] cursor-pointer overflow-hidden rounded-3xl border border-white/[0.12] bg-gradient-to-br from-white/[0.07] via-white/[0.02] to-indigo-500/[0.07] p-8 shadow-[0_8px_32px_0_rgba(0,0,0,0.37)] backdrop-blur-2xl transition-all duration-300 hover:border-indigo-400/40 hover:shadow-[0_8px_50px_0_rgba(129,140,248,0.22)]"
+              className="db-card group relative min-h-[240px] cursor-pointer overflow-hidden rounded-3xl border border-white/[0.12] bg-gradient-to-br from-white/[0.07] via-white/[0.02] to-indigo-500/[0.07] p-8 backdrop-blur-2xl"
             >
-              <div className="absolute -bottom-10 -right-10 h-52 w-52 rounded-full bg-indigo-500/10 blur-3xl transition-all duration-500 group-hover:bg-indigo-500/25" />
-              {/* Deko: Netzwerk */}
-              <svg viewBox="0 0 100 100" className="pointer-events-none absolute -right-6 -top-6 h-44 w-44 text-indigo-300/[0.14] transition-all duration-700 group-hover:scale-110 group-hover:text-indigo-300/30" fill="none" stroke="currentColor" strokeWidth="1">
-                <circle cx="50" cy="50" r="40" strokeDasharray="2 4" />
-                <circle cx="50" cy="12" r="4" fill="currentColor" />
-                <circle cx="84" cy="68" r="4" fill="currentColor" />
-                <circle cx="16" cy="68" r="4" fill="currentColor" />
-                <path d="M50 12L84 68L16 68Z" />
-                <circle cx="50" cy="50" r="6" />
-              </svg>
               <div className="relative z-10 flex h-full flex-col justify-between space-y-5">
-                <span className="inline-flex w-fit items-center gap-1.5 rounded-xl border border-indigo-500/20 bg-indigo-500/10 px-3.5 py-1.5 text-xs font-medium tracking-wide text-indigo-300">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-indigo-400" />
+                <span className="inline-flex w-fit items-center gap-1.5 rounded-xl border border-indigo-500/20 bg-indigo-500/10 px-3.5 py-1.5 text-xs font-medium text-indigo-300">
                   Online Rangliste
                 </span>
                 <div>
-                  <h3 className="text-3xl font-black tracking-tight text-white transition-colors group-hover:text-indigo-300">
+                  <h3 className="text-3xl font-black tracking-tight text-white group-hover:text-indigo-300">
                     GEGNER FINDEN
                   </h3>
                   <p className="mt-2 max-w-sm text-xs leading-relaxed text-slate-300/80">
-                    Finde weltweite Online-Gegner, die perfekt zu deinem aktuellen
-                    Elo-Niveau passen.
+                    Finde weltweite Online-Gegner, die perfekt zu deinem aktuellen Elo-Niveau passen.
                   </p>
                 </div>
                 <div className="flex items-center gap-2 pt-2 text-xs font-semibold text-indigo-400">
-                  <span>In Queue einreihen</span>
-                  <span className="transform transition-transform duration-300 group-hover:translate-x-1.5">
-                    →
-                  </span>
+                  <span>In Queue einreihen</span> →
                 </div>
               </div>
             </motion.div>
@@ -391,19 +393,14 @@ export default function DashboardPage() {
           <div className="flex items-end justify-between gap-4">
             <div>
               <div className="flex items-center gap-2.5">
-                <span className="h-5 w-1 rounded-full bg-gradient-to-b from-amber-300 to-orange-500 shadow-[0_0_12px_rgba(251,191,36,0.6)]" />
-                <h2 className="text-lg font-bold tracking-tight text-white">
-                  Aktuelle Anmeldungen
-                </h2>
+                <span className="h-5 w-1 rounded-full bg-gradient-to-b from-amber-300 to-orange-500" />
+                <h2 className="text-lg font-bold tracking-tight text-white">Aktuelle Anmeldungen</h2>
               </div>
-              <p className="mt-1 text-xs text-slate-400">
-                Sichere dir vor Start deinen Platz. Bereits gestartete Turniere sind nur per Direktlink erreichbar.
-              </p>
             </div>
             <Link
               href="/dashboard/tournaments"
               prefetch={true}
-              className="flex-shrink-0 cursor-pointer rounded-xl border border-cyan-500/20 bg-cyan-500/[0.07] px-3.5 py-2 text-xs font-medium text-cyan-400 transition-all hover:border-cyan-400/40 hover:bg-cyan-500/15 hover:text-cyan-300"
+              className="rounded-xl border border-cyan-500/20 bg-cyan-500/[0.07] px-3.5 py-2 text-xs font-medium text-cyan-400 hover:bg-cyan-500/15"
             >
               Alle anzeigen →
             </Link>
@@ -411,10 +408,7 @@ export default function DashboardPage() {
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {tournaments.length === 0 ? (
-              <div className="col-span-2 rounded-3xl border border-dashed border-white/[0.1] bg-white/[0.02] p-10 text-center backdrop-blur-xl">
-                <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl border border-white/10 bg-white/[0.03] text-xl">
-                  🏆
-                </div>
+              <div className="col-span-2 rounded-3xl border border-dashed border-white/[0.1] bg-white/[0.02] p-10 text-center">
                 <p className="font-mono text-xs text-slate-400">
                   Derzeit stehen keine offenen Anmeldungen bereit. Das nächste Turnier öffnet in Kürze!
                 </p>
@@ -427,45 +421,27 @@ export default function DashboardPage() {
                     <motion.div
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.08 * i, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                      whileHover={{ y: -3 }}
-                      whileTap={{ scale: 0.98 }}
-                      onMouseMove={handleCardMove}
-                      style={{ "--glow": "rgba(245,158,11,.14)", "--edge": "rgba(245,158,11,.85)" } as React.CSSProperties}
-                      className={`db-card group relative flex h-full cursor-pointer flex-col justify-between space-y-4 overflow-hidden rounded-3xl border p-6 shadow-xl backdrop-blur-2xl transition-colors duration-300 ${
-                        isJoined
-                          ? "border-emerald-400/30 bg-emerald-400/[0.04]"
-                          : "border-white/[0.08] bg-white/[0.04] hover:border-amber-500/40"
+                      transition={{ delay: 0.08 * i }}
+                      className={`db-card group relative flex h-full cursor-pointer flex-col justify-between space-y-4 overflow-hidden rounded-3xl border p-6 backdrop-blur-2xl ${
+                        isJoined ? "border-emerald-400/30 bg-emerald-400/[0.04]" : "border-white/[0.08] bg-white/[0.04]"
                       }`}
                     >
                       <div className="relative space-y-3">
                         <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-1 font-mono text-[11px] font-medium tabular-nums text-amber-300 shadow-[0_0_18px_rgba(245,158,11,0.12)]">
+                          <span className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-1 font-mono text-[11px] text-amber-300">
                             ⏱ Start in: {timeLeft[t.id] || "--:--"}
                           </span>
-                          <span className="flex items-center gap-1.5 rounded-xl border border-cyan-500/20 bg-cyan-500/10 px-3 py-1 text-[11px] font-medium text-cyan-400">
-                            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-cyan-400" />
-                            Anmeldung offen
-                          </span>
                         </div>
-                        <h4 className="text-base font-bold text-white transition-colors group-hover:text-amber-300">
-                          {t.title}
-                        </h4>
-                        <p className="font-mono text-xs text-slate-400">
-                          Format: {t.format}
-                        </p>
+                        <h4 className="text-base font-bold text-white group-hover:text-amber-300">{t.title}</h4>
                       </div>
-
                       <div className="relative flex items-center justify-between gap-3 border-t border-white/[0.06] pt-4">
-                        <span className="text-xs text-slate-500">
-                          Min. {t.min_players || 4} Spieler
-                        </span>
+                        <span className="text-xs text-slate-500">Min. {t.min_players || 4} Spieler</span>
                         <button
                           onClick={(e) => toggleRegistration(e, t.id)}
-                          className={`cursor-pointer rounded-xl px-4 py-2 font-mono text-xs font-bold transition-all active:scale-95 ${
+                          className={`rounded-xl px-4 py-2 font-mono text-xs font-bold transition-all ${
                             isJoined
                               ? "border border-red-500/40 bg-red-500/20 text-red-300 hover:bg-red-500/30"
-                              : "bg-gradient-to-r from-amber-400 to-orange-500 text-black shadow-[0_0_20px_rgba(251,191,36,0.35)] hover:shadow-[0_0_30px_rgba(251,191,36,0.55)]"
+                              : "bg-gradient-to-r from-amber-400 to-orange-500 text-black hover:shadow-[0_0_30px_rgba(251,191,36,0.55)]"
                           }`}
                         >
                           {isJoined ? "Abmelden" : "Jetzt Anmelden"}
@@ -480,7 +456,6 @@ export default function DashboardPage() {
         </div>
       </main>
 
-      {/* Profil Modal */}
       <UserProfileModal
         isOpen={isProfileOpen}
         onClose={() => setIsProfileOpen(false)}

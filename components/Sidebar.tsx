@@ -157,7 +157,7 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
     { label: "Dashboard", path: "/dashboard", icon: "/home.png" },
     { label: "Neues Spiel", path: "/dashboard/new-game", icon: "/play-logo.png" },
     { label: "Matches", path: "/dashboard/matches", icon: "/matches.png" },
-    { label: "Freunde", path: "/dashboard/friends", icon: "/friends.png" },
+    // "Freunde" wurde hier entfernt
     { label: "Turniere", path: "/dashboard/tournaments", icon: "/turnier.png" },
     ...(isManager ? [{ label: "Boards", path: "/dashboard/boards", icon: "/boards.png" }] : []),
     { label: "Statistiken", path: "/dashboard/stats", icon: "/statistik.png" },
