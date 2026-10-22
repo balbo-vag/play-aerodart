@@ -72,7 +72,7 @@ export default function X01MatchPage() {
   const [breaksCount, setBreaksCount] = useState<{ [key: string]: number }>({});
   const [currentLegStarterIndex, setCurrentLegStarterIndex] = useState<number>(0);
 
-  const [playerTurnHistory, setPlayerTurnHistory] = useState<{ [key: string]: number[][] }>({});
+  const [playerTurnHistory, setPlayerTurnHistory] = useState<{ [key: string]: number[] }>({});
 
   const [inputMode, setInputMode] = useState<"darts" | "total">("darts");
   const [multiplier, setMultiplier] = useState<number>(1);
@@ -112,7 +112,7 @@ export default function X01MatchPage() {
 
         const initialDarts: { [key: string]: number } = {};
         const initialStats: { [key: string]: { s60: number; s100: number; s140: number; s180: number } } = {};
-        const initialHistory: { [key: string]: number[][] } = {};
+        const initialHistory: { [key: string]: number[] } = {};
         match.players.forEach((p: string) => {
           initialDarts[p] = 0;
           initialStats[p] = match.statsHigh?.[p] || { s60: 0, s100: 0, s140: 0, s180: 0 };
