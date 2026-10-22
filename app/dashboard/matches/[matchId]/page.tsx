@@ -133,12 +133,17 @@ export default function MatchDetailPage() {
           <div className="flex items-center gap-2.5">
             <h1 className="font-mono text-lg font-black tracking-tight text-white sm:text-xl">MATCH DETAILS</h1>
             <span className="font-mono text-[11px] font-medium text-slate-400">powered by</span>
-            <div className="relative h-5 w-20 sm:h-6 sm:w-24">
+            {/* geschütztes & vergrößertes AeroSync-Logo */}
+            <div 
+              className="pointer-events-none relative h-6 w-24 select-none sm:h-7 sm:w-28" 
+              onContextMenu={(e) => e.preventDefault()}
+            >
               <Image 
                 src="/AeroSync.png" 
                 alt="AeroSync Logo" 
                 fill 
-                className="object-contain object-left" 
+                className="object-contain object-left pointer-events-none select-none" 
+                draggable={false}
                 priority 
               />
             </div>
