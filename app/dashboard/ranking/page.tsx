@@ -12,13 +12,13 @@ import UserProfileModal from "@/components/UserProfileModal";
 import { supabase } from "@/lib/supabase";
 
 const TIERS = [
-  { name: "Newcomer", min: 0, max: 1000, rgb: "200,201,230", icon: "🥉", desc: "Einsteiger-Stufe bis 1000 ELO" },
+  { name: "Newcomer", min: 0, max: 1000, rgb: "200,201,230", icon: "☘️", desc: "Einsteiger-Stufe bis 1000 ELO" },
   { name: "Recruit", min: 1001, max: 1200, rgb: "203,213,225", icon: "🥈", desc: "" },
-  { name: "Gold", min: 1201, max: 1700, rgb: "251,191,36", icon: "🥇", desc: "" },
+  { name: "Gold", min: 1201, max: 1700, rgb: "251,191,36", icon: "✨", desc: "" },
   { name: "Platin", min: 1701, max: 2300, rgb: "94,234,212", icon: "💎", desc: "" },
   { name: "Diamant", min: 2301, max: 3500, rgb: "103,232,249", icon: "👑", desc: "" },
-  { name: "Grinder", min: 3501, max: 7500, rgb: "103,232,249", icon: "👑", desc: "" },
-  { name: "Professional", min: 7501, max: 99999, rgb: "103,232,249", icon: "👑", desc: "" },
+  { name: "Grinder", min: 3501, max: 7500, rgb: "103,232,249", icon: "🎯", desc: "" },
+  { name: "Professional", min: 7501, max: 99999, rgb: "103,232,249", icon: "🏅", desc: "" },
 ];
 
 export default function RankingPage() {

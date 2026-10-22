@@ -10,17 +10,19 @@ interface UserProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
   userData?: any;
-  user?: any;             // Neu hinzugefügt
-  currentUserId?: string; // Neu hinzugefügt
+  user?: any;
+  currentUserId?: string;
 }
 
-// Rang-Stufe nur zur Darstellung, abgeleitet aus dem ELO-Wert
+// Aktualisiertes Rang-System passend zur Ranking Page
 function getTier(elo: number) {
-  if (elo < 900) return { name: "Bronze", rgb: "205,127,50" };
-  if (elo < 1100) return { name: "Silber", rgb: "203,213,225" };
-  if (elo < 1300) return { name: "Gold", rgb: "251,191,36" };
-  if (elo < 1500) return { name: "Platin", rgb: "94,234,212" };
-  return { name: "Diamant", rgb: "103,232,249" };
+  if (elo <= 1000) return { name: "Newcomer", rgb: "200,201,230" };
+  if (elo <= 1200) return { name: "Recruit", rgb: "203,213,225" };
+  if (elo <= 1700) return { name: "Gold", rgb: "251,191,36" };
+  if (elo <= 2300) return { name: "Platin", rgb: "94,234,212" };
+  if (elo <= 3500) return { name: "Diamant", rgb: "103,232,249" };
+  if (elo <= 7500) return { name: "Grinder", rgb: "103,232,249" };
+  return { name: "Professional", rgb: "103,232,249" };
 }
 
 export function UserProfileModal({
@@ -32,10 +34,8 @@ export function UserProfileModal({
 }: UserProfileModalProps) {
   const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(false);
-  // Live-Statistiken aus den eigenen gespielten Matches (nur beim eigenen Profil)
   const [live, setLive] = useState<PlayerStats | null>(null);
 
-  // Verwende 'user' falls 'userData' nicht übergeben wurde
   const activeUserData = userData || user;
 
   useEffect(() => {
@@ -67,9 +67,6 @@ export function UserProfileModal({
           setProfile(data);
         }
 
-        // Eigenes Profil: Statistiken live aus den gespielten Matches ziehen.
-        // Fremde Profile (Freunde): Werte kommen aus der Tabelle "profiles",
-        // die von der Statistik-Seite synchronisiert werden.
         const authUser = (await supabase.auth.getUser()).data.user;
         if (authUser?.id === activeUserId) {
           await hydrateHistoryFromSupabase(activeUserId);
@@ -93,7 +90,6 @@ export function UserProfileModal({
     fetchProfileData();
   }, [isOpen, activeUserData]);
 
-  // Komfort: mit Escape schließen
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -105,14 +101,15 @@ export function UserProfileModal({
 
   if (!isOpen) return null;
 
-  // Werte ermitteln (mit Fallbacks)
   const username =
     profile?.username ||
     activeUserData?.user_metadata?.username ||
     activeUserData?.email?.split("@")[0] ||
     "Spieler";
 
-  const elo = profile?.elo ?? profile?.elo_rating ?? 1000;
+  // Elo korrekt aus Profil priorisieren (inklusive Fallback auf 1000)
+  const elo = profile?.elo ?? profile?.elo_rating ?? activeUserData?.user_metadata?.elo ?? 1000;
+
   const average = live
     ? live.average.toFixed(2)
     : profile?.average !== null && profile?.average !== undefined
@@ -131,7 +128,6 @@ export function UserProfileModal({
   const score140 = live ? live.s140 : profile?.scores_140plus || profile?.stat_140plus || 0;
   const score180 = live ? live.s180 : profile?.scores_180s || profile?.stat_180s || 0;
 
-  // Nur Darstellung
   const tier = getTier(Number(elo) || 1000);
   const maxScore = Math.max(Number(score60) || 0, Number(score100) || 0, Number(score140) || 0, Number(score180) || 0, 1);
   const highscores = [
@@ -166,7 +162,6 @@ export function UserProfileModal({
         className="relative w-full max-w-xl rounded-[1.75rem] bg-gradient-to-br from-cyan-400/50 via-white/[0.08] to-indigo-500/50 p-px shadow-[0_0_80px_rgba(34,211,238,0.18)]"
       >
         <div className="relative overflow-hidden rounded-[1.7rem] bg-[#070b14]/95 p-6 font-sans text-slate-100 sm:p-8">
-          {/* Ambient */}
           <div className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-cyan-500/15 blur-[90px]" style={{ animation: "pm-pulse 5s ease-in-out infinite" }} />
           <div className="pointer-events-none absolute -bottom-28 -left-20 h-64 w-64 rounded-full bg-indigo-600/15 blur-[90px]" style={{ animation: "pm-pulse 7s ease-in-out infinite" }} />
           <div
@@ -180,7 +175,6 @@ export function UserProfileModal({
             }}
           />
 
-          {/* Header mit Avatar & Name */}
           <div className="relative flex items-center justify-between gap-4 border-b border-white/10 pb-6">
             <div className="flex min-w-0 items-center gap-4">
               <div className="relative shrink-0">
@@ -240,7 +234,6 @@ export function UserProfileModal({
             </motion.button>
           </div>
 
-                  {/* Core Stats Bar */}
           <div className="relative my-6 grid grid-cols-3 gap-3">
             {[
               { label: "ELO Rating", value: loading ? "-" : elo, color: "text-cyan-400", glow: "rgba(34,211,238,0.18)", edge: "border-cyan-400/20" },
@@ -266,14 +259,12 @@ export function UserProfileModal({
             ))}
           </div>
 
-          {/* Neu: Gespielte Legs Info */}
           {live && (
             <div className="mb-6 rounded-2xl border border-white/10 bg-black/30 p-3 text-center font-mono text-xs text-slate-300">
               🎯 Insgesamt <strong className="text-cyan-400">{live.totalLegsPlayed || 0} gespielte(s) Leg(s)</strong> in {live.matches} Matches erfasst.
             </div>
           )}
 
-          {/* Karriere Highscores */}
           <div className="relative space-y-3">
             <div className="flex items-center gap-3">
               <h4 className="font-mono text-[11px] uppercase tracking-wider text-slate-400">
@@ -322,7 +313,6 @@ export function UserProfileModal({
             </p>
           </div>
 
-          {/* Schließen Button */}
           <div className="relative mt-6 flex justify-end">
             <motion.button
               whileHover={{ scale: 1.04 }}
@@ -341,5 +331,3 @@ export function UserProfileModal({
 }
 
 export default UserProfileModal;
-
-
