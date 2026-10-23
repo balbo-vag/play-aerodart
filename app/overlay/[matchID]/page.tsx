@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------------ */
-/*  OBS BROADCAST OVERLAY - AERODART (BULLETPROOF SYNC)                */
+/*  OBS BROADCAST OVERLAY - AERODART (DEBUG & FORCE SYNC)             */
 /* ------------------------------------------------------------------ */
 
 "use client";
@@ -13,51 +13,19 @@ export default function OBSOverlayPage() {
   const params = useParams();
   const matchId = (params?.matchId as string) || "";
 
-  const [matchData, setMatchData] = useState<any>({
-    players: ["Spieler 1", "Spieler 2"],
-    startScore: 501,
-    targetLegs: 3,
-    tournamentName: "2026 AEROSYNC DART CHAMPIONSHIP",
-  });
+  const [rawDbData, setRawDbData] = useState<any>(null);
+  const [players, setPlayers] = useState<string[]>(["Spieler 1", "Spieler 2"]);
   const [scores, setScores] = useState<{ [key: string]: number }>({});
   const [legWins, setLegWins] = useState<{ [key: string]: number }>({});
   const [activePlayerIndex, setActivePlayerIndex] = useState<number>(0);
   const [tournamentName, setTournamentName] = useState<string>("2026 AEROSYNC DART CHAMPIONSHIP");
-
-  const updateUIFromObject = (m: any) => {
-    if (!m) return;
-
-    // Wenn es im Supabase-Format unter match_data liegt
-    const data = m.match_data || m;
-
-    if (data.players && Array.isArray(data.players) && data.players.length >= 2) {
-      setMatchData(data);
-    }
-
-    if (data.scores) setScores(data.scores);
-    if (data.legWins) setLegWins(data.legWins);
-    if (data.activePlayerIndex !== undefined) setActivePlayerIndex(Number(data.activePlayerIndex));
-    
-    const tName = data.tournamentName || data.tournament_name || data.customTournamentName;
-    if (tName) setTournamentName(tName);
-  };
+  const [startScore, setStartScore] = useState<number>(501);
+  const [targetLegs, setTargetLegs] = useState<number>(3);
 
   useEffect(() => {
     if (!matchId) return;
 
-    const fetchAllSources = async () => {
-      // 1. Zuerst im lokalen Speicher des Browsers nachschauen (findet es sofort, wenn im selben Browser getestet)
-      try {
-        const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
-        const foundLocal = history.find((m: any) => m.matchId === matchId);
-        if (foundLocal) {
-          updateUIFromObject(foundLocal);
-        }
-      } catch (e) {
-        // Cross-Origin in OBS ignorieren
-      }
-
-      // 2. Supabase direkt abfragen
+    const fetchMatch = async () => {
       try {
         const { data, error } = await supabase
           .from("matches")
@@ -65,23 +33,43 @@ export default function OBSOverlayPage() {
           .eq("id", matchId)
           .maybeSingle();
 
+        if (error) {
+          console.error("Supabase Query Error:", error);
+          return;
+        }
+
         if (data) {
-          updateUIFromObject(data);
+          setRawDbData(data);
+
+          // Versuche, das match_data JSON auszulesen
+          const mData = data.match_data || data;
+
+          if (mData) {
+            // Spieler ermitteln (egal ob Array oder Objekt)
+            if (mData.players && Array.isArray(mData.players) && mData.players.length >= 2) {
+              setPlayers(mData.players);
+            }
+
+            if (mData.scores) setScores(mData.scores);
+            if (mData.legWins) setLegWins(mData.legWins);
+            if (mData.activePlayerIndex !== undefined) setActivePlayerIndex(Number(mData.activePlayerIndex));
+            if (mData.startScore) setStartScore(Number(mData.startScore));
+            if (mData.targetLegs) setTargetLegs(Number(mData.targetLegs));
+
+            const tName = mData.tournamentName || mData.tournament_name || mData.customTournamentName;
+            if (tName) setTournamentName(tName);
+          }
         }
       } catch (err) {
-        console.error("Overlay Supabase Fehler:", err);
+        console.error("Fetch Exception:", err);
       }
     };
 
-    // Initial laden
-    fetchAllSources();
+    fetchMatch();
+    const interval = setInterval(fetchMatch, 400);
 
-    // Alle 300ms blitzschnell synchronisieren
-    const interval = setInterval(fetchAllSources, 300);
-
-    // Supabase Realtime Kanal
     const channel = supabase
-      .channel(`obs-ultimate-${matchId}`)
+      .channel(`obs-debug-${matchId}`)
       .on(
         "postgres_changes",
         {
@@ -92,7 +80,7 @@ export default function OBSOverlayPage() {
         },
         (payload: any) => {
           if (payload.new) {
-            updateUIFromObject(payload.new);
+            fetchMatch();
           }
         }
       )
@@ -104,18 +92,23 @@ export default function OBSOverlayPage() {
     };
   }, [matchId]);
 
-  const players = matchData?.players || ["Spieler 1", "Spieler 2"];
   const p1 = players[0] || "Spieler 1";
   const p2 = players[1] || "Spieler 2";
 
-  const p1Score = scores[p1] !== undefined ? scores[p1] : (matchData?.startScore ?? 501);
-  const p2Score = scores[p2] !== undefined ? scores[p2] : (matchData?.startScore ?? 501);
+  const p1Score = scores[p1] !== undefined ? scores[p1] : startScore;
+  const p2Score = scores[p2] !== undefined ? scores[p2] : startScore;
   const p1Legs = legWins[p1] || 0;
   const p2Legs = legWins[p2] || 0;
-  const targetLegs = matchData?.targetLegs || matchData?.target_legs || 3;
 
   return (
-    <div className="w-screen h-screen bg-transparent flex items-end justify-center pb-10 font-sans select-none overflow-hidden">
+    <div className="w-screen h-screen bg-transparent flex flex-col items-center justify-end pb-10 font-sans select-none overflow-hidden">
+      
+      {/* DEBUG-ANZEIGE IN OBS (Hilft uns zu sehen, ob Supabase Daten liefert) */}
+      <div className="mb-4 bg-black/80 border border-cyan-500/50 text-cyan-300 px-4 py-2 rounded-xl text-xs font-mono">
+        DEBUG: ID: {matchId.slice(0, 6)}... | P1: {p1} ({p1Score}) | P2: {p2} ({p2Score}) | DB-Status: {rawDbData ? "Verbunden ✅" : "Wartet auf DB ⏳"}
+      </div>
+
+      {/* PDC TV STYLE SCOREBOARD CONTAINER */}
       <div className="relative flex flex-col items-center">
         
         {/* SPIELER NAMENSLEISTE OBEN */}
