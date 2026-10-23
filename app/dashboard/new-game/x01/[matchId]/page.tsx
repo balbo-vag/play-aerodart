@@ -158,6 +158,41 @@ export default function X01MatchPage() {
       tournamentName: currentTName,
     };
 
+    // 1. Im LocalStorage sichern
+    try {
+      const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
+      const updatedHistory = history.map((m: any) => (m.matchId === matchId ? liveData : m));
+      localStorage.setItem("aerodart_match_history", JSON.stringify(updatedHistory));
+    } catch (e) {
+      console.error("LocalStorage Sync Fehler:", e);
+    }
+
+    // 2. Direkt in Supabase abspeichern (Jeder Aufruf überschreibt das Match sofort)
+    if (matchId) {
+      try {
+        const { error } = await supabase.from("matches").upsert(
+          [
+            {
+              id: matchId,
+              user_id: base.userId || null,
+              match_data: liveData,
+              created_at: base.createdAt || new Date().toISOString(),
+            },
+          ],
+          { onConflict: "id" }
+        );
+
+        if (error) {
+          console.error("Supabase Speicherfehler:", error);
+        } else {
+          console.log("Match erfolgreich in Supabase aktualisiert!");
+        }
+      } catch (err) {
+        console.error("Supabase Network Fehler:", err);
+      }
+    }
+  };
+
     // 1. LocalStorage-Update
     const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
     const updatedHistory = history.map((m: any) => (m.matchId === matchId ? liveData : m));

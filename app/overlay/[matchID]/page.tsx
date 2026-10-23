@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------------ */
-/*  OBS BROADCAST OVERLAY - AERODART (PDC TV STYLE ANIMATED)           */
+/*  OBS BROADCAST OVERLAY - AERODART (PDC TV STYLE)                    */
 /* ------------------------------------------------------------------ */
 
 "use client";
@@ -31,10 +31,10 @@ export default function OBSOverlayPage() {
   useEffect(() => {
     if (!matchId) return;
 
-    // 1. Initialer Supabase-Abruf
+    // Supabase Abruf-Funktion
     async function fetchFromSupabase() {
       try {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from("matches")
           .select("match_data")
           .eq("id", matchId)
@@ -44,26 +44,19 @@ export default function OBSOverlayPage() {
           applyMatchState(data.match_data);
         }
       } catch (err) {
-        console.error("Supabase Ladefehler:", err);
+        console.error("Fehler beim Abrufen aus Supabase:", err);
       }
     }
 
+    // 1. Sofort abrufen beim Laden
     fetchFromSupabase();
 
-    // 2. Supabase Realtime Broadcast abonnieren (Echtzeit-Empfang)
-    const channel = supabase.channel(`match-broadcast-${matchId}`);
+    // 2. High-Speed Polling alle 500ms (garantiert sofortige Updates in OBS)
+    const interval = setInterval(fetchFromSupabase, 500);
 
-    channel
-      .on("broadcast", { event: "STATE_UPDATE" }, (payload) => {
-        if (payload?.payload) {
-          applyMatchState(payload.payload);
-        }
-      })
-      .subscribe();
-
-    // 3. Datenbank-Änderungen (Postgres Changes) als sekundärer Echtzeit-Kanal
-    const dbChannel = supabase
-      .channel(`db-changes-${matchId}`)
+    // 3. Supabase Realtime als Zusatzeffekt
+    const channel = supabase
+      .channel(`obs-realtime-${matchId}`)
       .on(
         "postgres_changes",
         {
@@ -80,13 +73,9 @@ export default function OBSOverlayPage() {
       )
       .subscribe();
 
-    // 4. Fallback-Polling alle 1 Sekunde für absolute Ausfallsicherheit
-    const interval = setInterval(fetchFromSupabase, 1000);
-
     return () => {
       clearInterval(interval);
       supabase.removeChannel(channel);
-      supabase.removeChannel(dbChannel);
     };
   }, [matchId]);
 
@@ -142,7 +131,7 @@ export default function OBSOverlayPage() {
             <AnimatePresence mode="wait">
               <motion.span
                 key={p1Score}
-                initial={{ scale: 1.2, opacity: 0 }}
+                initial={{ scale: 1.25, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.8, opacity: 0 }}
                 transition={{ duration: 0.15 }}
@@ -156,7 +145,7 @@ export default function OBSOverlayPage() {
             )}
           </div>
 
-          {/* LEGS / MODUS MITTE (ANIMIERT) */}
+          {/* LEGS / MODUS MITTE */}
           <div className="flex flex-col items-center justify-center space-y-0.5 px-4 font-mono">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
               First to {targetLegs}
@@ -165,7 +154,7 @@ export default function OBSOverlayPage() {
               <AnimatePresence mode="wait">
                 <motion.span
                   key={p1Legs}
-                  initial={{ y: -10, opacity: 0 }}
+                  initial={{ y: -8, opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
                   className="text-3xl font-black text-cyan-300"
                 >
@@ -176,7 +165,7 @@ export default function OBSOverlayPage() {
               <AnimatePresence mode="wait">
                 <motion.span
                   key={p2Legs}
-                  initial={{ y: -10, opacity: 0 }}
+                  initial={{ y: -8, opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
                   className="text-3xl font-black text-amber-400"
                 >
@@ -197,7 +186,7 @@ export default function OBSOverlayPage() {
             <AnimatePresence mode="wait">
               <motion.span
                 key={p2Score}
-                initial={{ scale: 1.2, opacity: 0 }}
+                initial={{ scale: 1.25, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.8, opacity: 0 }}
                 transition={{ duration: 0.15 }}
