@@ -31,11 +31,12 @@ export default function OBSOverlayPage() {
         setScores(localMatch.scores || {});
         setLegWins(localMatch.legWins || {});
         if (localMatch.tournamentName) setTournamentName(localMatch.tournamentName);
+        if (localMatch.activePlayerIndex !== undefined) setActivePlayerIndex(localMatch.activePlayerIndex);
       }
 
       // 2. Supabase Abruf
       try {
-        const { data, error } = await supabase
+        const { data } = await supabase
           .from("matches")
           .select("match_data")
           .eq("id", matchId)
@@ -46,6 +47,7 @@ export default function OBSOverlayPage() {
           setScores(data.match_data.scores || {});
           setLegWins(data.match_data.legWins || {});
           if (data.match_data.tournamentName) setTournamentName(data.match_data.tournamentName);
+          if (data.match_data.activePlayerIndex !== undefined) setActivePlayerIndex(data.match_data.activePlayerIndex);
         }
       } catch (err) {
         console.error("Fehler beim Laden des OBS Overlays:", err);
@@ -72,6 +74,7 @@ export default function OBSOverlayPage() {
             setScores(m.scores || {});
             setLegWins(m.legWins || {});
             if (m.tournamentName) setTournamentName(m.tournamentName);
+            if (m.activePlayerIndex !== undefined) setActivePlayerIndex(m.activePlayerIndex);
           }
         }
       )
@@ -105,12 +108,12 @@ export default function OBSOverlayPage() {
         
         {/* SPIELER NAMENSLEISTE OBEN */}
         <div className="flex w-[560px] h-11 bg-[#0b1329] border-t-2 border-x-2 border-cyan-500/50 rounded-t-2xl overflow-hidden shadow-2xl">
-          <div className="flex-1 flex items-center justify-center bg-gradient-to-r from-blue-600 to-blue-800 px-4">
-            <span className="font-black text-sm uppercase tracking-wider text-white truncate">{p1}</span>
+          <div className={`flex-1 flex items-center justify-center px-4 transition-all ${activePlayerIndex === 0 ? "bg-gradient-to-r from-cyan-600 to-blue-700 text-white" : "bg-gradient-to-r from-slate-800 to-slate-900 text-slate-400"}`}>
+            <span className="font-black text-sm uppercase tracking-wider truncate">{p1}</span>
           </div>
           <div className="w-px bg-white/20" />
-          <div className="flex-1 flex items-center justify-center bg-gradient-to-l from-slate-800 to-slate-900 px-4">
-            <span className="font-black text-sm uppercase tracking-wider text-slate-200 truncate">{p2}</span>
+          <div className={`flex-1 flex items-center justify-center px-4 transition-all ${activePlayerIndex === 1 ? "bg-gradient-to-l from-cyan-600 to-blue-700 text-white" : "bg-gradient-to-l from-slate-800 to-slate-900 text-slate-400"}`}>
+            <span className="font-black text-sm uppercase tracking-wider truncate">{p2}</span>
           </div>
         </div>
 
@@ -118,10 +121,10 @@ export default function OBSOverlayPage() {
         <div className="relative flex items-center justify-between w-[640px] h-24 bg-[#060a17]/95 border-2 border-cyan-500/40 rounded-3xl px-6 shadow-[0_10px_40px_rgba(0,0,0,0.8)] backdrop-blur-md">
           
           {/* SPIELER 1 KREIS (SCORE) */}
-          <div className="relative flex items-center justify-center w-20 h-20 rounded-full bg-[#0d162d] border-2 border-cyan-400/60 shadow-inner">
+          <div className={`relative flex items-center justify-center w-20 h-20 rounded-full bg-[#0d162d] border-2 transition-all ${activePlayerIndex === 0 ? "border-cyan-400 shadow-[0_0_20px_rgba(34,211,238,0.3)]" : "border-slate-700"}`}>
             <span className="font-mono font-black text-2xl text-white tracking-tighter">{p1Score}</span>
-            {matchData.players[activePlayerIndex] === p1 && (
-              <span className="absolute -top-1 -right-1 w-4 h-4 bg-cyan-400 rounded-full animate-ping" />
+            {activePlayerIndex === 0 && (
+              <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-cyan-400 rounded-full animate-ping" />
             )}
           </div>
 
@@ -138,10 +141,10 @@ export default function OBSOverlayPage() {
           </div>
 
           {/* SPIELER 2 KREIS (SCORE) */}
-          <div className="relative flex items-center justify-center w-20 h-20 rounded-full bg-[#0d162d] border-2 border-slate-600/60 shadow-inner">
+          <div className={`relative flex items-center justify-center w-20 h-20 rounded-full bg-[#0d162d] border-2 transition-all ${activePlayerIndex === 1 ? "border-cyan-400 shadow-[0_0_20px_rgba(34,211,238,0.3)]" : "border-slate-700"}`}>
             <span className="font-mono font-black text-2xl text-white tracking-tighter">{p2Score}</span>
-            {matchData.players[activePlayerIndex] === p2 && (
-              <span className="absolute -top-1 -left-1 w-4 h-4 bg-amber-400 rounded-full animate-ping" />
+            {activePlayerIndex === 1 && (
+              <span className="absolute -top-1 -left-1 w-3.5 h-3.5 bg-cyan-400 rounded-full animate-ping" />
             )}
           </div>
 
