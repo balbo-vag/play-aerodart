@@ -88,6 +88,10 @@ export default function X01MatchPage() {
   const [currentLegNumber, setCurrentLegNumber] = useState<number>(1);
   const [totalLegsPlayed, setTotalLegsPlayed] = useState<number>(1);
 
+  // OBS Overlay Modal States
+  const [isObsModalOpen, setIsObsModalOpen] = useState<boolean>(false);
+  const [customTournamentName, setCustomTournamentName] = useState<string>("2026 AEROSYNC DART CHAMPIONSHIP");
+
   useEffect(() => {
     if (matchId) {
       const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
@@ -97,13 +101,17 @@ export default function X01MatchPage() {
         const startSc = match.startScore || 501;
         const initialScores: { [key: string]: number } = {};
         match.players.forEach((p: string) => {
-          initialScores[p] = startSc;
+          initialScores[p] = match.scores?.[p] ?? startSc;
         });
         setScores(initialScores);
         setTurnStartScore(startSc);
         setLegWins(match.legWins || {});
         setBreaksCount(match.breaksCount || {});
         setTotalLegsPlayed(match.totalLegsPlayed || 1);
+
+        if (match.tournamentName) {
+          setCustomTournamentName(match.tournamentName);
+        }
 
         if (match.status === "completed") {
           setIsMatchFinished(true);
@@ -127,6 +135,45 @@ export default function X01MatchPage() {
     }
   }, [matchId]);
 
+  // Hilfsfunktion zur Echtzeit-Synchronisierung der Match-Daten für das OBS Overlay
+  const syncMatchDataLive = async (updatedScores: any, updatedWins: any, activeIdx: number) => {
+    if (!matchData) return;
+
+    const liveData = {
+      ...matchData,
+      scores: updatedScores,
+      legWins: updatedWins,
+      activePlayerIndex: activeIdx,
+      tournamentName: customTournamentName,
+    };
+
+    // 1. LocalStorage-Update
+    const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
+    const updatedHistory = history.map((m: any) => (m.matchId === matchId ? liveData : m));
+    localStorage.setItem("aerodart_match_history", JSON.stringify(updatedHistory));
+
+    // 2. Supabase Realtime-Sync
+    if (matchId) {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        let userId = session?.user?.id || matchData.userId;
+
+        if (userId) {
+          await supabase.from("matches").upsert([
+            {
+              id: matchId,
+              user_id: userId,
+              match_data: liveData,
+              created_at: matchData.createdAt || new Date().toISOString(),
+            }
+          ], { onConflict: "id" });
+        }
+      } catch (err) {
+        console.error("Supabase Live Sync Fehler:", err);
+      }
+    }
+  };
+
   useEffect(() => {
     if (matchData && matchData.players && matchData.players.length > 0 && !isMatchFinished && !isLegFinished) {
       const currentPlayer = matchData.players[activePlayerIndex];
@@ -145,7 +192,11 @@ export default function X01MatchPage() {
   const triggerBust = (player: string, reason: string) => {
     setBustMessage(`BUST! (${reason})`);
     
-    setScores((prev) => ({ ...prev, [player]: turnStartScore }));
+    setScores((prev) => {
+      const reset = { ...prev, [player]: turnStartScore };
+      syncMatchDataLive(reset, legWins, activePlayerIndex);
+      return reset;
+    });
 
     setTimeout(() => {
       setBustMessage(null);
@@ -162,6 +213,7 @@ export default function X01MatchPage() {
     const nextPlayer = matchData.players[nextIndex];
     setTurnStartScore(scores[nextPlayer] ?? matchData.startScore);
     setActivePlayerIndex(nextIndex);
+    syncMatchDataLive(scores, legWins, nextIndex);
   };
 
   const startNextLeg = () => {
@@ -187,6 +239,8 @@ export default function X01MatchPage() {
     setCurrentDartIndex(0);
     setMultiplier(1);
     setTotalInputString("");
+
+    syncMatchDataLive(resetScores, legWins, nextStarterIndex);
   };
 
   const finishMatch = async (winnerName?: string) => {
@@ -215,11 +269,13 @@ export default function X01MatchPage() {
       status: "completed",
       winner: determinedWinner,
       legWins,
+      scores,
       breaksCount,
       totalLegsPlayed: totalLegsPlayed,
       totalDartsMatch,
       totalPointsMatch,
       statsHigh,
+      tournamentName: customTournamentName,
       completedAt: new Date().toISOString(),
     };
 
@@ -307,7 +363,9 @@ export default function X01MatchPage() {
     updatedDarts[currentDartIndex] = dartVal;
     setCurrentTurnDarts(updatedDarts);
 
-    setScores((prev) => ({ ...prev, [currentPlayer]: newScore }));
+    const updatedScores = { ...scores, [currentPlayer]: newScore };
+    setScores(updatedScores);
+    syncMatchDataLive(updatedScores, legWins, activePlayerIndex);
 
     const dartsThrownNow = currentDartIndex + 1;
     setMultiplier(1);
@@ -327,6 +385,8 @@ export default function X01MatchPage() {
       const newWins: { [key: string]: number } = { ...legWins, [currentPlayer]: currentWins };
       setLegWins(newWins);
       setLegWinner(currentPlayer + (isBreak ? " (⚡ BREAK!)" : ""));
+
+      syncMatchDataLive(updatedScores, newWins, activePlayerIndex);
 
       const totalTurnSum = updatedDarts.reduce((a, b) => a + b, 0);
       updateStatsAndHistory(currentPlayer, totalTurnSum, dartsThrownNow);
@@ -398,7 +458,10 @@ export default function X01MatchPage() {
         return;
       }
 
-      setScores((prev) => ({ ...prev, [currentPlayer]: newScore }));
+      const updatedScores = { ...scores, [currentPlayer]: newScore };
+      setScores(updatedScores);
+      syncMatchDataLive(updatedScores, legWins, activePlayerIndex);
+
       updateStatsAndHistory(currentPlayer, total, 3);
       setTotalInputString("");
 
@@ -413,6 +476,8 @@ export default function X01MatchPage() {
         const newWins: { [key: string]: number } = { ...legWins, [currentPlayer]: currentWins };
         setLegWins(newWins);
         setLegWinner(currentPlayer + (isBreak ? " (⚡ BREAK!)" : ""));
+
+        syncMatchDataLive(updatedScores, newWins, activePlayerIndex);
 
         if (checkMatchOver(currentWins)) {
           finishMatch(currentPlayer);
@@ -447,7 +512,10 @@ export default function X01MatchPage() {
       return;
     }
 
-    setScores((prev) => ({ ...prev, [botName]: newScore }));
+    const updatedScores = { ...scores, [botName]: newScore };
+    setScores(updatedScores);
+    syncMatchDataLive(updatedScores, legWins, botIndex);
+
     updateStatsAndHistory(botName, points, 3);
 
     if (newScore === 0) {
@@ -462,6 +530,8 @@ export default function X01MatchPage() {
       setLegWins(newWins);
       setLegWinner(botName + (isBreak ? " (⚡ BREAK!)" : ""));
 
+      syncMatchDataLive(updatedScores, newWins, botIndex);
+
       if (checkMatchOver(currentWins)) {
         finishMatch(botName);
       } else {
@@ -470,6 +540,12 @@ export default function X01MatchPage() {
       return;
     }
     nextTurn();
+  };
+
+  const copyObsUrl = () => {
+    const url = `${window.location.origin}/overlay/${matchId}`;
+    navigator.clipboard.writeText(url);
+    alert("OBS Overlay URL in die Zwischenablage kopiert!");
   };
 
   const getLegAvg = (player: string) => {
@@ -511,13 +587,74 @@ export default function X01MatchPage() {
           </div>
         </div>
 
-        <button
-          onClick={() => finishMatch()}
-          className="text-xs font-bold text-red-300 bg-red-500/10 border border-red-500/30 px-3 py-1.5 rounded-xl hover:bg-red-500/20 cursor-pointer"
-        >
-          Match beenden ➔
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setIsObsModalOpen(true)}
+            className="text-xs font-bold text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 px-3 py-1.5 rounded-xl hover:bg-cyan-500/20 cursor-pointer flex items-center gap-1.5"
+          >
+            📺 OBS Overlay
+          </button>
+          <button
+            onClick={() => finishMatch()}
+            className="text-xs font-bold text-red-300 bg-red-500/10 border border-red-500/30 px-3 py-1.5 rounded-xl hover:bg-red-500/20 cursor-pointer"
+          >
+            Match beenden ➔
+          </button>
+        </div>
       </header>
+
+      {/* OBS OVERLAY MODAL */}
+      {isObsModalOpen && (
+        <div className="absolute inset-0 bg-black/90 z-50 flex items-center justify-center p-6">
+          <div className="bg-[#090d16] border border-cyan-500/40 rounded-3xl p-8 max-w-md w-full space-y-6 shadow-2xl animate-in zoom-in-95">
+            <div className="space-y-1">
+              <span className="text-xs font-mono uppercase text-cyan-400 font-bold">OBS Studio Integration</span>
+              <h3 className="text-xl font-black font-mono text-white">Broadcast Overlay</h3>
+              <p className="text-xs text-slate-400">Nutze diesen Link als Browserquelle in OBS (Transparenter Hintergrund aktiv).</p>
+            </div>
+
+            <div className="space-y-3 font-mono text-xs">
+              <div>
+                <label className="text-slate-400 block mb-1">Turnier- / Eventname unten:</label>
+                <input
+                  type="text"
+                  value={customTournamentName}
+                  onChange={(e) => {
+                    setCustomTournamentName(e.target.value);
+                    syncMatchDataLive(scores, legWins, activePlayerIndex);
+                  }}
+                  className="w-full bg-black/50 border border-white/10 rounded-xl px-3 py-2 text-white focus:border-cyan-400 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="text-slate-400 block mb-1">Deine OBS Browser-Source URL:</label>
+                <input
+                  type="text"
+                  readOnly
+                  value={typeof window !== "undefined" ? `${window.location.origin}/overlay/${matchId}` : ""}
+                  className="w-full bg-black/50 border border-cyan-500/30 rounded-xl px-3 py-2 text-cyan-300 select-all"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2 pt-2">
+              <button
+                onClick={copyObsUrl}
+                className="w-full py-3.5 bg-cyan-400 hover:bg-cyan-300 text-black font-black rounded-xl text-xs uppercase cursor-pointer transition-all shadow-lg shadow-cyan-400/20"
+              >
+                URL in Zwischenablage kopieren 📋
+              </button>
+              <button
+                onClick={() => setIsObsModalOpen(false)}
+                className="w-full py-3 bg-white/5 hover:bg-white/10 text-slate-300 font-bold rounded-xl text-xs uppercase cursor-pointer transition-all"
+              >
+                Schließen
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* BUST OVERLAY */}
       {bustMessage && (
