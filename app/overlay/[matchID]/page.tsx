@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------------ */
-/*  OBS BROADCAST OVERLAY - AERODART (DEBUG & FORCE SYNC)             */
+/*  OBS BROADCAST OVERLAY - ULTRA FALLBACK & LOCALSYNC                 */
 /* ------------------------------------------------------------------ */
 
 "use client";
@@ -11,101 +11,88 @@ import { supabase } from "@/lib/supabase";
 
 export default function OBSOverlayPage() {
   const params = useParams();
-  const matchId = (params?.matchId as string) || "";
+  const urlMatchId = (params?.matchId as string) || "";
 
-  const [rawDbData, setRawDbData] = useState<any>(null);
-  const [players, setPlayers] = useState<string[]>(["Spieler 1", "Spieler 2"]);
+  const [matchData, setMatchData] = useState<any>({
+    players: ["Spieler 1", "Spieler 2"],
+    startScore: 501,
+    targetLegs: 3,
+    tournamentName: "2026 AEROSYNC DART CHAMPIONSHIP",
+  });
   const [scores, setScores] = useState<{ [key: string]: number }>({});
   const [legWins, setLegWins] = useState<{ [key: string]: number }>({});
   const [activePlayerIndex, setActivePlayerIndex] = useState<number>(0);
   const [tournamentName, setTournamentName] = useState<string>("2026 AEROSYNC DART CHAMPIONSHIP");
-  const [startScore, setStartScore] = useState<number>(501);
-  const [targetLegs, setTargetLegs] = useState<number>(3);
+  const [statusText, setStatusText] = useState<string>("Suche Match...");
 
   useEffect(() => {
-    if (!matchId) return;
+    const syncData = async () => {
+      let foundMatch = null;
 
-    const fetchMatch = async () => {
-      try {
-        const { data, error } = await supabase
-          .from("matches")
-          .select("*")
-          .eq("id", matchId)
-          .maybeSingle();
+      // 1. Zuerst per Supabase nach der exakten URL-ID suchen
+      if (urlMatchId) {
+        try {
+          const { data } = await supabase
+            .from("matches")
+            .select("*")
+            .eq("id", urlMatchId)
+            .maybeSingle();
 
-        if (error) {
-          console.error("Supabase Query Error:", error);
-          return;
-        }
-
-        if (data) {
-          setRawDbData(data);
-
-          // Versuche, das match_data JSON auszulesen
-          const mData = data.match_data || data;
-
-          if (mData) {
-            // Spieler ermitteln (egal ob Array oder Objekt)
-            if (mData.players && Array.isArray(mData.players) && mData.players.length >= 2) {
-              setPlayers(mData.players);
-            }
-
-            if (mData.scores) setScores(mData.scores);
-            if (mData.legWins) setLegWins(mData.legWins);
-            if (mData.activePlayerIndex !== undefined) setActivePlayerIndex(Number(mData.activePlayerIndex));
-            if (mData.startScore) setStartScore(Number(mData.startScore));
-            if (mData.targetLegs) setTargetLegs(Number(mData.targetLegs));
-
-            const tName = mData.tournamentName || mData.tournament_name || mData.customTournamentName;
-            if (tName) setTournamentName(tName);
+          if (data && data.match_data) {
+            foundMatch = data.match_data;
           }
+        } catch (err) {
+          console.error(err);
         }
-      } catch (err) {
-        console.error("Fetch Exception:", err);
+      }
+
+      // 2. Wenn in Supabase nichts gefunden wurde, nimm das ALLERLETZTE aktive Match aus dem LocalStorage (Fallback für OBS)
+      if (!foundMatch) {
+        try {
+          const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
+          if (history.length > 0) {
+            // Nimm das neueste Match
+            foundMatch = history[history.length - 1];
+          }
+        } catch (e) {
+          // Ignorieren
+        }
+      }
+
+      if (foundMatch) {
+        setMatchData(foundMatch);
+        if (foundMatch.scores) setScores(foundMatch.scores);
+        if (foundMatch.legWins) setLegWins(foundMatch.legWins);
+        if (foundMatch.activePlayerIndex !== undefined) setActivePlayerIndex(Number(foundMatch.activePlayerIndex));
+        if (foundMatch.tournamentName) setTournamentName(foundMatch.tournamentName);
+        setStatusText("Verbunden ✅");
+      } else {
+        setStatusText("Warte auf Spielstart... ⏳");
       }
     };
 
-    fetchMatch();
-    const interval = setInterval(fetchMatch, 400);
+    syncData();
+    const interval = setInterval(syncData, 400);
 
-    const channel = supabase
-      .channel(`obs-debug-${matchId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "matches",
-          filter: `id=eq.${matchId}`,
-        },
-        (payload: any) => {
-          if (payload.new) {
-            fetchMatch();
-          }
-        }
-      )
-      .subscribe();
+    return () => clearInterval(interval);
+  }, [urlMatchId]);
 
-    return () => {
-      clearInterval(interval);
-      supabase.removeChannel(channel);
-    };
-  }, [matchId]);
-
+  const players = matchData?.players || ["Spieler 1", "Spieler 2"];
   const p1 = players[0] || "Spieler 1";
   const p2 = players[1] || "Spieler 2";
 
-  const p1Score = scores[p1] !== undefined ? scores[p1] : startScore;
-  const p2Score = scores[p2] !== undefined ? scores[p2] : startScore;
+  const p1Score = scores[p1] !== undefined ? scores[p1] : (matchData?.startScore ?? 501);
+  const p2Score = scores[p2] !== undefined ? scores[p2] : (matchData?.startScore ?? 501);
   const p1Legs = legWins[p1] || 0;
   const p2Legs = legWins[p2] || 0;
+  const targetLegs = matchData?.targetLegs || matchData?.target_legs || 3;
 
   return (
     <div className="w-screen h-screen bg-transparent flex flex-col items-center justify-end pb-10 font-sans select-none overflow-hidden">
       
-      {/* DEBUG-ANZEIGE IN OBS (Hilft uns zu sehen, ob Supabase Daten liefert) */}
-      <div className="mb-4 bg-black/80 border border-cyan-500/50 text-cyan-300 px-4 py-2 rounded-xl text-xs font-mono">
-        DEBUG: ID: {matchId.slice(0, 6)}... | P1: {p1} ({p1Score}) | P2: {p2} ({p2Score}) | DB-Status: {rawDbData ? "Verbunden ✅" : "Wartet auf DB ⏳"}
+      {/* STATUS ANZEIGE */}
+      <div className="mb-3 bg-black/80 border border-cyan-500/40 text-cyan-300 px-3 py-1 rounded-lg text-[10px] font-mono">
+        OBS STATUS: {statusText} | ID: {urlMatchId ? urlMatchId.slice(0, 8) : "Auto-Detect"}
       </div>
 
       {/* PDC TV STYLE SCOREBOARD CONTAINER */}
