@@ -217,55 +217,101 @@ export default function OBSOverlayPage() {
   const [statusText, setStatusText] = useState<string>("Suche Match...");
 
   useEffect(() => {
-    const syncData = async () => {
-      let foundMatch = null;
+    let alive = true;
+    let busy = false;
+    let lastStamp = 0;
 
-      // 1. Zuerst per Supabase nach der exakten URL-ID suchen
-      if (urlMatchId) {
-        try {
-          const { data } = await supabase
-            .from("matches")
-            .select("*")
-            .eq("id", urlMatchId)
-            .maybeSingle();
+    // Wendet Match-Daten an, ignoriert aber ältere Stände (verhindert Zurückspringen)
+    const apply = (m: any, stamp: number) => {
+      if (!alive || !m) return;
+      if (stamp && stamp < lastStamp) return;
+      if (stamp) lastStamp = stamp;
+      setMatchData(m);
+      if (m.scores) setScores(m.scores);
+      if (m.legWins) setLegWins(m.legWins);
+      if (m.activePlayerIndex !== undefined) setActivePlayerIndex(Number(m.activePlayerIndex));
+      if (m.tournamentName) setTournamentName(m.tournamentName);
+      setStatusText("Verbunden ✅");
+    };
 
-          if (data && data.match_data) {
-            foundMatch = data.match_data;
-          }
-        } catch (err) {
-          console.error(err);
-        }
+    const readLocal = (): any => {
+      try {
+        const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
+        if (history.length > 0) return history[history.length - 1];
+      } catch (e) {
+        // Ignorieren
       }
+      return null;
+    };
 
-      // 2. Wenn in Supabase nichts gefunden wurde, nimm das ALLERLETZTE aktive Match aus dem LocalStorage (Fallback für OBS)
-      if (!foundMatch) {
-        try {
-          const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
-          if (history.length > 0) {
-            // Nimm das neueste Match
-            foundMatch = history[history.length - 1];
+    const pull = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        let found: any = null;
+        let stamp = 0;
+
+        // 1. Supabase per exakter URL-ID
+        if (urlMatchId) {
+          try {
+            const { data } = await supabase
+              .from("matches")
+              .select("*")
+              .eq("id", urlMatchId)
+              .maybeSingle();
+            if (data && data.match_data) {
+              found = data.match_data;
+              stamp = Date.parse(data.updated_at) || 0;
+            }
+          } catch (err) {
+            console.error(err);
           }
-        } catch (e) {
-          // Ignorieren
         }
-      }
 
-      if (foundMatch) {
-        setMatchData(foundMatch);
-        if (foundMatch.scores) setScores(foundMatch.scores);
-        if (foundMatch.legWins) setLegWins(foundMatch.legWins);
-        if (foundMatch.activePlayerIndex !== undefined) setActivePlayerIndex(Number(foundMatch.activePlayerIndex));
-        if (foundMatch.tournamentName) setTournamentName(foundMatch.tournamentName);
-        setStatusText("Verbunden ✅");
-      } else {
-        setStatusText("Warte auf Spielstart... ⏳");
+        // 2. Fallback: letztes Match aus dem LocalStorage
+        if (!found) found = readLocal();
+
+        if (found) apply(found, stamp);
+        else if (alive) setStatusText("Warte auf Spielstart... ⏳");
+      } finally {
+        busy = false;
       }
     };
 
-    syncData();
-    const interval = setInterval(syncData, 400);
+    pull();
+    // Nur noch Sicherheitsnetz – die Echtzeit kommt über Realtime / storage-Event
+    const interval = setInterval(pull, 1000);
 
-    return () => clearInterval(interval);
+    // Supabase Realtime: Änderungen kommen sofort nach dem Bestätigen an
+    const channel = urlMatchId
+      ? supabase
+          .channel(`obs-${urlMatchId}`)
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "matches", filter: `id=eq.${urlMatchId}` },
+            (payload: any) => {
+              const row = payload.new;
+              if (row?.match_data) apply(row.match_data, Date.parse(row.updated_at) || 0);
+            }
+          )
+          .subscribe()
+      : null;
+
+    // LocalStorage-Sofort-Update (greift, wenn Eingabe und Overlay im selben Browser laufen)
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "aerodart_match_history" && !urlMatchId) {
+        const m = readLocal();
+        if (m) apply(m, 0);
+      }
+    };
+    window.addEventListener("storage", onStorage);
+
+    return () => {
+      alive = false;
+      clearInterval(interval);
+      window.removeEventListener("storage", onStorage);
+      if (channel) supabase.removeChannel(channel);
+    };
   }, [urlMatchId]);
 
   const players = matchData?.players || ["Spieler 1", "Spieler 2"];
