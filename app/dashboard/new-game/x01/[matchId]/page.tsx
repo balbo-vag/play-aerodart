@@ -109,9 +109,8 @@ export default function X01MatchPage() {
         setBreaksCount(match.breaksCount || {});
         setTotalLegsPlayed(match.totalLegsPlayed || 1);
 
-        if (match.tournamentName) {
-          setCustomTournamentName(match.tournamentName);
-        }
+        const tourName = match.tournamentName || "2026 AEROSYNC DART CHAMPIONSHIP";
+        setCustomTournamentName(tourName);
 
         if (match.status === "completed") {
           setIsMatchFinished(true);
@@ -131,20 +130,32 @@ export default function X01MatchPage() {
         setTotalPointsMatch(match.totalPointsMatch || {});
         setStatsHigh(initialStats);
         setPlayerTurnHistory(initialHistory);
+
+        // Zwangssync beim Initialisieren
+        syncMatchDataLive(initialScores, match.legWins || {}, 0, tourName, match);
       }
     }
   }, [matchId]);
 
   // Hilfsfunktion zur Echtzeit-Synchronisierung der Match-Daten für das OBS Overlay
-  const syncMatchDataLive = async (updatedScores: any, updatedWins: any, activeIdx: number) => {
-    if (!matchData) return;
+  const syncMatchDataLive = async (
+    updatedScores: any,
+    updatedWins: any,
+    activeIdx: number,
+    tName?: string,
+    mBase?: any
+  ) => {
+    const base = mBase || matchData;
+    if (!base) return;
+
+    const currentTName = tName !== undefined ? tName : customTournamentName;
 
     const liveData = {
-      ...matchData,
+      ...base,
       scores: updatedScores,
       legWins: updatedWins,
       activePlayerIndex: activeIdx,
-      tournamentName: customTournamentName,
+      tournamentName: currentTName,
     };
 
     // 1. LocalStorage-Update
@@ -152,22 +163,29 @@ export default function X01MatchPage() {
     const updatedHistory = history.map((m: any) => (m.matchId === matchId ? liveData : m));
     localStorage.setItem("aerodart_match_history", JSON.stringify(updatedHistory));
 
-    // 2. Supabase Realtime-Sync
+    // 2. Supabase Live-Push & Database Upsert
     if (matchId) {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
-        let userId = session?.user?.id || matchData.userId;
-
-        if (userId) {
-          await supabase.from("matches").upsert([
+        await supabase.from("matches").upsert(
+          [
             {
               id: matchId,
-              user_id: userId,
+              user_id: base.userId || null,
               match_data: liveData,
-              created_at: matchData.createdAt || new Date().toISOString(),
-            }
-          ], { onConflict: "id" });
-        }
+              created_at: base.createdAt || new Date().toISOString(),
+            },
+          ],
+          { onConflict: "id" }
+        );
+
+        // Live Realtime Broadcast
+        const channel = supabase.channel(`match-broadcast-${matchId}`);
+        await channel.subscribe();
+        await channel.send({
+          type: "broadcast",
+          event: "STATE_UPDATE",
+          payload: liveData,
+        });
       } catch (err) {
         console.error("Supabase Live Sync Fehler:", err);
       }
@@ -290,20 +308,14 @@ export default function X01MatchPage() {
 
     if (matchId) {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
-        let userId = session?.user?.id;
-        if (!userId && matchData.userId) userId = matchData.userId;
-
-        if (userId) {
-          await supabase.from("matches").upsert([
-            {
-              id: matchId,
-              user_id: userId,
-              match_data: matchResultData,
-              created_at: matchData.createdAt || new Date().toISOString(),
-            }
-          ], { onConflict: "id" });
-        }
+        await supabase.from("matches").upsert([
+          {
+            id: matchId,
+            user_id: matchData.userId || null,
+            match_data: matchResultData,
+            created_at: matchData.createdAt || new Date().toISOString(),
+          }
+        ], { onConflict: "id" });
       } catch (err) {
         console.error("Supabase Fehler:", err);
       }
@@ -548,6 +560,11 @@ export default function X01MatchPage() {
     alert("OBS Overlay URL in die Zwischenablage kopiert!");
   };
 
+  const handleSaveTournamentName = () => {
+    syncMatchDataLive(scores, legWins, activePlayerIndex, customTournamentName);
+    alert("Turniername gespeichert & an OBS Overlay übertragen!");
+  };
+
   const getLegAvg = (player: string) => {
     const darts = totalDartsMatch[player] || 0;
     if (darts === 0) return "0.0";
@@ -613,18 +630,23 @@ export default function X01MatchPage() {
               <p className="text-xs text-slate-400">Nutze diesen Link als Browserquelle in OBS (Transparenter Hintergrund aktiv).</p>
             </div>
 
-            <div className="space-y-3 font-mono text-xs">
+            <div className="space-y-4 font-mono text-xs">
               <div>
                 <label className="text-slate-400 block mb-1">Turnier- / Eventname unten:</label>
-                <input
-                  type="text"
-                  value={customTournamentName}
-                  onChange={(e) => {
-                    setCustomTournamentName(e.target.value);
-                    syncMatchDataLive(scores, legWins, activePlayerIndex);
-                  }}
-                  className="w-full bg-black/50 border border-white/10 rounded-xl px-3 py-2 text-white focus:border-cyan-400 outline-none"
-                />
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={customTournamentName}
+                    onChange={(e) => setCustomTournamentName(e.target.value)}
+                    className="flex-1 bg-black/50 border border-white/10 rounded-xl px-3 py-2 text-white focus:border-cyan-400 outline-none"
+                  />
+                  <button
+                    onClick={handleSaveTournamentName}
+                    className="px-3 py-2 bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 hover:bg-cyan-500/30 font-bold rounded-xl text-xs uppercase cursor-pointer"
+                  >
+                    Speichern
+                  </button>
+                </div>
               </div>
 
               <div>
