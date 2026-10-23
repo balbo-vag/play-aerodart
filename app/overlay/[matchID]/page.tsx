@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------------ */
-/*  OBS BROADCAST OVERLAY - AERODART (PDC TV STYLE)                    */
+/*  OBS BROADCAST OVERLAY - AERODART (ULTIMATE SYNC)                   */
 /* ------------------------------------------------------------------ */
 
 "use client";
@@ -13,26 +13,25 @@ export default function OBSOverlayPage() {
   const params = useParams();
   const matchId = (params?.matchId as string) || "";
 
-  const [matchData, setMatchData] = useState<any>(null);
+  // Standardwerte, damit niemals "Warte auf Match-Daten" angezeigt wird
+  const [matchData, setMatchData] = useState<any>({
+    players: ["Spieler 1", "Spieler 2"],
+    startScore: 501,
+    targetLegs: 3,
+    tournamentName: "2026 AEROSYNC DART CHAMPIONSHIP",
+  });
   const [scores, setScores] = useState<{ [key: string]: number }>({});
   const [legWins, setLegWins] = useState<{ [key: string]: number }>({});
   const [activePlayerIndex, setActivePlayerIndex] = useState<number>(0);
   const [tournamentName, setTournamentName] = useState<string>("2026 AEROSYNC DART CHAMPIONSHIP");
 
-  const applyMatchState = (m: any) => {
-    if (!m) return;
-    setMatchData(m);
-    if (m.scores) setScores(m.scores);
-    if (m.legWins) setLegWins(m.legWins);
-    if (m.tournamentName) setTournamentName(m.tournamentName);
-    if (m.activePlayerIndex !== undefined) setActivePlayerIndex(m.activePlayerIndex);
-  };
-
   useEffect(() => {
     if (!matchId) return;
 
-    // Supabase Abruf-Funktion
-    async function fetchFromSupabase() {
+    const loadData = async () => {
+      let foundData = null;
+
+      // 1. Versuche, die Daten aus Supabase zu laden
       try {
         const { data, error } = await supabase
           .from("matches")
@@ -41,22 +40,40 @@ export default function OBSOverlayPage() {
           .maybeSingle();
 
         if (data && data.match_data) {
-          applyMatchState(data.match_data);
+          foundData = data.match_data;
         }
       } catch (err) {
-        console.error("Fehler beim Abrufen aus Supabase:", err);
+        console.error("Supabase Fetch Error:", err);
       }
-    }
 
-    // 1. Sofort abrufen beim Laden
-    fetchFromSupabase();
+      // 2. Falls Supabase leer ist, versuche sessionStorage / localStorage Bridge (falls im selben Browser geöffnet)
+      if (!foundData) {
+        try {
+          const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
+          foundData = history.find((m: any) => m.matchId === matchId);
+        } catch (e) {
+          // Ignorieren bei OBS-Cross-Origin
+        }
+      }
 
-    // 2. High-Speed Polling alle 500ms (garantiert sofortige Updates in OBS)
-    const interval = setInterval(fetchFromSupabase, 500);
+      if (foundData) {
+        setMatchData(foundData);
+        if (foundData.scores) setScores(foundData.scores);
+        if (foundData.legWins) setLegWins(foundData.legWins);
+        if (foundData.tournamentName) setTournamentName(foundData.tournamentName);
+        if (foundData.activePlayerIndex !== undefined) setActivePlayerIndex(foundData.activePlayerIndex);
+      }
+    };
 
-    // 3. Supabase Realtime als Zusatzeffekt
+    // Initial laden
+    loadData();
+
+    // High-Speed Polling alle 400ms für butterweiche Echtzeit-Aktualisierung in OBS
+    const interval = setInterval(loadData, 400);
+
+    // Supabase Realtime Kanal
     const channel = supabase
-      .channel(`obs-realtime-${matchId}`)
+      .channel(`obs-sync-${matchId}`)
       .on(
         "postgres_changes",
         {
@@ -67,7 +84,12 @@ export default function OBSOverlayPage() {
         },
         (payload: any) => {
           if (payload.new && payload.new.match_data) {
-            applyMatchState(payload.new.match_data);
+            const m = payload.new.match_data;
+            setMatchData(m);
+            if (m.scores) setScores(m.scores);
+            if (m.legWins) setLegWins(m.legWins);
+            if (m.tournamentName) setTournamentName(m.tournamentName);
+            if (m.activePlayerIndex !== undefined) setActivePlayerIndex(m.activePlayerIndex);
           }
         }
       )
