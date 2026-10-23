@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------------ */
-/*  X01 MATCHID PAGE - AERODART                                        */
+/*  X01 MATCHID PAGE - AERODART (FINAL FIX)                            */
 /* ------------------------------------------------------------------ */
 
 "use client";
@@ -9,7 +9,6 @@ import { useRouter, useParams } from "next/navigation";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase";
 
-// Checkout-Tabelle für Restpunkte <= 170
 const CHECKOUT_WAYS: { [key: number]: string } = {
   170: "T20 T20 Bull", 167: "T20 T19 Bull", 164: "T20 T18 Bull", 161: "T20 T17 Bull",
   160: "T20 T20 D20", 158: "T20 T20 D19", 157: "T20 T19 D20", 156: "T20 T20 D18",
@@ -92,6 +91,56 @@ export default function X01MatchPage() {
   const [isObsModalOpen, setIsObsModalOpen] = useState<boolean>(false);
   const [customTournamentName, setCustomTournamentName] = useState<string>("2026 AEROSYNC DART CHAMPIONSHIP");
 
+  // Supabase Live Sync Funktion (ASYNCHRON KORREKT DEFINIERT)
+  const syncMatchDataLive = async (
+    updatedScores: any,
+    updatedWins: any,
+    activeIdx: number,
+    tName?: string,
+    mBase?: any
+  ) => {
+    const base = mBase || matchData;
+    if (!base) return;
+
+    const currentTName = tName !== undefined ? tName : customTournamentName;
+
+    const liveData = {
+      ...base,
+      scores: updatedScores,
+      legWins: updatedWins,
+      activePlayerIndex: activeIdx,
+      tournamentName: currentTName,
+    };
+
+    // 1. LocalStorage-Update
+    try {
+      const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
+      const updatedHistory = history.map((m: any) => (m.matchId === matchId ? liveData : m));
+      localStorage.setItem("aerodart_match_history", JSON.stringify(updatedHistory));
+    } catch (e) {
+      console.error("LocalStorage Fehler:", e);
+    }
+
+    // 2. Supabase Upsert
+    if (matchId) {
+      try {
+        await supabase.from("matches").upsert(
+          [
+            {
+              id: matchId,
+              user_id: base.userId || null,
+              match_data: liveData,
+              created_at: base.createdAt || new Date().toISOString(),
+            },
+          ],
+          { onConflict: "id" }
+        );
+      } catch (err) {
+        console.error("Supabase Sync Fehler:", err);
+      }
+    }
+  };
+
   useEffect(() => {
     if (matchId) {
       const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
@@ -131,101 +180,10 @@ export default function X01MatchPage() {
         setStatsHigh(initialStats);
         setPlayerTurnHistory(initialHistory);
 
-        // Zwangssync beim Initialisieren
         syncMatchDataLive(initialScores, match.legWins || {}, 0, tourName, match);
       }
     }
   }, [matchId]);
-
-  // Hilfsfunktion zur Echtzeit-Synchronisierung der Match-Daten für das OBS Overlay
-  const syncMatchDataLive = async (
-    updatedScores: any,
-    updatedWins: any,
-    activeIdx: number,
-    tName?: string,
-    mBase?: any
-  ) => {
-    const base = mBase || matchData;
-    if (!base) return;
-
-    const currentTName = tName !== undefined ? tName : customTournamentName;
-
-    const liveData = {
-      ...base,
-      scores: updatedScores,
-      legWins: updatedWins,
-      activePlayerIndex: activeIdx,
-      tournamentName: currentTName,
-    };
-
-    // 1. Im LocalStorage sichern
-    try {
-      const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
-      const updatedHistory = history.map((m: any) => (m.matchId === matchId ? liveData : m));
-      localStorage.setItem("aerodart_match_history", JSON.stringify(updatedHistory));
-    } catch (e) {
-      console.error("LocalStorage Sync Fehler:", e);
-    }
-
-    // 2. Direkt in Supabase abspeichern (Jeder Aufruf überschreibt das Match sofort)
-    if (matchId) {
-      try {
-        const { error } = await supabase.from("matches").upsert(
-          [
-            {
-              id: matchId,
-              user_id: base.userId || null,
-              match_data: liveData,
-              created_at: base.createdAt || new Date().toISOString(),
-            },
-          ],
-          { onConflict: "id" }
-        );
-
-        if (error) {
-          console.error("Supabase Speicherfehler:", error);
-        } else {
-          console.log("Match erfolgreich in Supabase aktualisiert!");
-        }
-      } catch (err) {
-        console.error("Supabase Network Fehler:", err);
-      }
-    }
-  };
-
-    // 1. LocalStorage-Update
-    const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
-    const updatedHistory = history.map((m: any) => (m.matchId === matchId ? liveData : m));
-    localStorage.setItem("aerodart_match_history", JSON.stringify(updatedHistory));
-
-    // 2. Supabase Live-Push & Database Upsert
-    if (matchId) {
-      try {
-        await supabase.from("matches").upsert(
-          [
-            {
-              id: matchId,
-              user_id: base.userId || null,
-              match_data: liveData,
-              created_at: base.createdAt || new Date().toISOString(),
-            },
-          ],
-          { onConflict: "id" }
-        );
-
-        // Live Realtime Broadcast
-        const channel = supabase.channel(`match-broadcast-${matchId}`);
-        await channel.subscribe();
-        await channel.send({
-          type: "broadcast",
-          event: "STATE_UPDATE",
-          payload: liveData,
-        });
-      } catch (err) {
-        console.error("Supabase Live Sync Fehler:", err);
-      }
-    }
-  };
 
   useEffect(() => {
     if (matchData && matchData.players && matchData.players.length > 0 && !isMatchFinished && !isLegFinished) {
