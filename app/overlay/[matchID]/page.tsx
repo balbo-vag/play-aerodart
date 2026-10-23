@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------------ */
-/*  OBS BROADCAST OVERLAY - AERODART (ULTIMATE SYNC)                   */
+/*  OBS BROADCAST OVERLAY - AERODART (DIRECT FIELD SYNC)               */
 /* ------------------------------------------------------------------ */
 
 "use client";
@@ -13,7 +13,6 @@ export default function OBSOverlayPage() {
   const params = useParams();
   const matchId = (params?.matchId as string) || "";
 
-  // Standardwerte, damit niemals "Warte auf Match-Daten" angezeigt wird
   const [matchData, setMatchData] = useState<any>({
     players: ["Spieler 1", "Spieler 2"],
     startScore: 501,
@@ -25,55 +24,65 @@ export default function OBSOverlayPage() {
   const [activePlayerIndex, setActivePlayerIndex] = useState<number>(0);
   const [tournamentName, setTournamentName] = useState<string>("2026 AEROSYNC DART CHAMPIONSHIP");
 
+  const parseAndSetData = (rawData: any) => {
+    if (!rawData) return;
+
+    // Manchmal steckt das Match in rawData.match_data oder direkt im Objekt
+    const m = rawData.match_data || rawData;
+    if (!m) return;
+
+    setMatchData(m);
+
+    // Scores extrahieren
+    if (m.scores) {
+      setScores(m.scores);
+    }
+
+    // Legs extrahieren
+    if (m.legWins) {
+      setLegWins(m.legWins);
+    }
+
+    // Aktiver Spieler
+    if (m.activePlayerIndex !== undefined) {
+      setActivePlayerIndex(Number(m.activePlayerIndex));
+    }
+
+    // Turniername (prüft verschiedene mögliche Schlüssel)
+    const tName = m.tournamentName || m.tournament_name || m.customTournamentName;
+    if (tName) {
+      setTournamentName(tName);
+    }
+  };
+
   useEffect(() => {
     if (!matchId) return;
 
-    const loadData = async () => {
-      let foundData = null;
-
-      // 1. Versuche, die Daten aus Supabase zu laden
+    const fetchMatch = async () => {
       try {
         const { data, error } = await supabase
           .from("matches")
-          .select("match_data")
+          .select("*")
           .eq("id", matchId)
           .maybeSingle();
 
-        if (data && data.match_data) {
-          foundData = data.match_data;
+        if (data) {
+          parseAndSetData(data);
         }
       } catch (err) {
-        console.error("Supabase Fetch Error:", err);
-      }
-
-      // 2. Falls Supabase leer ist, versuche sessionStorage / localStorage Bridge (falls im selben Browser geöffnet)
-      if (!foundData) {
-        try {
-          const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
-          foundData = history.find((m: any) => m.matchId === matchId);
-        } catch (e) {
-          // Ignorieren bei OBS-Cross-Origin
-        }
-      }
-
-      if (foundData) {
-        setMatchData(foundData);
-        if (foundData.scores) setScores(foundData.scores);
-        if (foundData.legWins) setLegWins(foundData.legWins);
-        if (foundData.tournamentName) setTournamentName(foundData.tournamentName);
-        if (foundData.activePlayerIndex !== undefined) setActivePlayerIndex(foundData.activePlayerIndex);
+        console.error("Fehler beim Laden des Overlays:", err);
       }
     };
 
-    // Initial laden
-    loadData();
+    // 1. Direkt beim Start laden
+    fetchMatch();
 
-    // High-Speed Polling alle 400ms für butterweiche Echtzeit-Aktualisierung in OBS
-    const interval = setInterval(loadData, 400);
+    // 2. High-Speed Polling (alle 400ms) – das greift garantiert, sobald der POST 200 liefert!
+    const interval = setInterval(fetchMatch, 400);
 
-    // Supabase Realtime Kanal
+    // 3. Supabase Realtime Kanal zusätzlich lauschen lassen
     const channel = supabase
-      .channel(`obs-sync-${matchId}`)
+      .channel(`obs-watcher-${matchId}`)
       .on(
         "postgres_changes",
         {
@@ -83,13 +92,8 @@ export default function OBSOverlayPage() {
           filter: `id=eq.${matchId}`,
         },
         (payload: any) => {
-          if (payload.new && payload.new.match_data) {
-            const m = payload.new.match_data;
-            setMatchData(m);
-            if (m.scores) setScores(m.scores);
-            if (m.legWins) setLegWins(m.legWins);
-            if (m.tournamentName) setTournamentName(m.tournamentName);
-            if (m.activePlayerIndex !== undefined) setActivePlayerIndex(m.activePlayerIndex);
+          if (payload.new) {
+            parseAndSetData(payload.new);
           }
         }
       )
@@ -105,8 +109,8 @@ export default function OBSOverlayPage() {
   const p1 = players[0] || "Spieler 1";
   const p2 = players[1] || "Spieler 2";
 
-  const p1Score = scores[p1] ?? matchData?.startScore ?? 501;
-  const p2Score = scores[p2] ?? matchData?.startScore ?? 501;
+  const p1Score = scores[p1] !== undefined ? scores[p1] : (matchData?.startScore ?? 501);
+  const p2Score = scores[p2] !== undefined ? scores[p2] : (matchData?.startScore ?? 501);
   const p1Legs = legWins[p1] || 0;
   const p2Legs = legWins[p2] || 0;
   const targetLegs = matchData?.targetLegs || matchData?.target_legs || 3;
@@ -233,5 +237,3 @@ export default function OBSOverlayPage() {
     </div>
   );
 }
-
-        {/* TURNIER / EVENT UNTEN */}
