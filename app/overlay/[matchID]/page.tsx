@@ -10,9 +10,100 @@ import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/lib/supabase";
 
 /* ------------------------------------------------------------------ */
-/*  Rein visuelle Komponente: Score-Kreis mit Abzugs-Animation         */
-/*  (liest nur den bereits berechneten Score, ändert keine Daten)      */
+/*  Rein visuelle Helfer (lesen nur die bereits vorhandenen Daten)     */
 /* ------------------------------------------------------------------ */
+
+type DartOpt = { label: string; val: number };
+
+const SETUP_DARTS: DartOpt[] = [
+  ...Array.from({ length: 20 }, (_, i) => ({ label: `T${20 - i}`, val: (20 - i) * 3 })),
+  { label: "Bull", val: 50 },
+  { label: "25", val: 25 },
+  ...Array.from({ length: 20 }, (_, i) => ({ label: `${20 - i}`, val: 20 - i })),
+];
+
+const DOUBLE_PREF = [20, 16, 8, 10, 12, 18, 4, 14, 6, 2, 19, 17, 15, 13, 11, 9, 7, 5, 3, 1];
+const FINISH_DARTS: DartOpt[] = [
+  ...DOUBLE_PREF.map((n) => ({ label: `D${n}`, val: n * 2 })),
+  { label: "Bull", val: 50 },
+];
+
+/** Berechnet einen professionellen Checkout-Weg (nur Anzeige, Double Out). */
+function getCheckoutRoute(score: number): string | null {
+  if (score < 2 || score > 170) return null;
+  for (let n = 1; n <= 3; n++) {
+    let best: { cost: number; route: string } | null = null;
+    const finishers = FINISH_DARTS;
+    if (n === 1) {
+      const f = finishers.findIndex((d) => d.val === score);
+      if (f >= 0) return finishers[f].label;
+      continue;
+    }
+    finishers.forEach((fin, fi) => {
+      const rest = score - fin.val;
+      if (rest <= 0) return;
+      if (n === 2) {
+        const i = SETUP_DARTS.findIndex((d) => d.val === rest);
+        if (i >= 0) {
+          const cost = fi * 3 + i;
+          if (!best || cost < best.cost) best = { cost, route: `${SETUP_DARTS[i].label} ${fin.label}` };
+        }
+      } else {
+        SETUP_DARTS.forEach((a, ai) => {
+          const rest2 = rest - a.val;
+          if (rest2 <= 0) return;
+          const bi = SETUP_DARTS.findIndex((d) => d.val === rest2);
+          if (bi >= 0) {
+            const cost = fi * 3 + ai + bi;
+            if (!best || cost < best.cost) {
+              best = { cost, route: `${a.label} ${SETUP_DARTS[bi].label} ${fin.label}` };
+            }
+          }
+        });
+      }
+    });
+    if (best) return (best as { cost: number; route: string }).route;
+  }
+  return null;
+}
+
+/** Zählt den Score nach Zugende weich herunter (wie Runterscrollen). */
+function useCountDown(target: number): { shown: number; counting: boolean } {
+  const [shown, setShown] = useState<number>(target);
+  const shownRef = useRef<number>(target);
+  const [counting, setCounting] = useState(false);
+
+  useEffect(() => {
+    const from = shownRef.current;
+    if (target >= from) {
+      shownRef.current = target;
+      setShown(target);
+      setCounting(false);
+      return;
+    }
+    const duration = Math.min(1400, 600 + (from - target) * 6);
+    const start = performance.now();
+    let raf = 0;
+    setCounting(true);
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const v = Math.round(from - (from - target) * eased);
+      shownRef.current = v;
+      setShown(v);
+      if (t < 1) raf = requestAnimationFrame(tick);
+      else {
+        shownRef.current = target;
+        setShown(target);
+        setCounting(false);
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target]);
+
+  return { shown, counting };
+}
 
 function ScoreOrb({
   score,
@@ -23,84 +114,46 @@ function ScoreOrb({
   isActive: boolean;
   pingSide: "left" | "right";
 }) {
-  const prev = useRef<number>(score);
-  const [deduction, setDeduction] = useState<{ id: number; value: number } | null>(null);
-
-  useEffect(() => {
-    if (score < prev.current) {
-      const diff = prev.current - score;
-      setDeduction({ id: Date.now(), value: diff });
-      const t = setTimeout(() => setDeduction(null), 1600);
-      prev.current = score;
-      return () => clearTimeout(t);
-    }
-    prev.current = score;
-  }, [score]);
-
+  const { shown, counting } = useCountDown(score);
   const isCheckout = score <= 170 && score > 0;
-  const isBig = !!deduction && deduction.value >= 100;
 
   return (
     <div className="relative">
-      {/* Schockwelle bei Abzug */}
+      {/* Puls-Ring während der Score herunterzählt */}
       <AnimatePresence>
-        {deduction && (
+        {counting && (
           <motion.span
-            key={`ring-${deduction.id}`}
-            initial={{ scale: 1, opacity: 0.8 }}
-            animate={{ scale: 2.2, opacity: 0 }}
+            key="ring"
+            initial={{ scale: 1, opacity: 0.7 }}
+            animate={{ scale: 1.9, opacity: 0 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.9, ease: "easeOut" }}
-            className={`pointer-events-none absolute inset-0 rounded-full border-2 ${
-              isBig ? "border-amber-300" : "border-cyan-300"
-            }`}
+            transition={{ duration: 0.9, ease: "easeOut", repeat: Infinity }}
+            className="pointer-events-none absolute inset-0 rounded-full border-2 border-cyan-300"
           />
         )}
       </AnimatePresence>
 
       <motion.div
-        animate={
-          deduction
-            ? { scale: [1, 1.18, 0.96, 1], rotate: isBig ? [0, -4, 4, 0] : 0 }
-            : { scale: 1, rotate: 0 }
-        }
-        transition={{ duration: 0.55, ease: "easeOut" }}
-        className={`relative flex h-20 w-20 items-center justify-center rounded-full border-2 transition-all duration-300 ${
+        animate={counting ? { scale: [1, 1.1, 1] } : { scale: 1 }}
+        transition={{ duration: 0.5, ease: "easeOut" }}
+        className={`relative flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-2 transition-all duration-300 ${
           isActive
             ? "border-cyan-300 bg-gradient-to-br from-[#12224a] to-[#0a1230] shadow-[0_0_30px_rgba(34,211,238,0.45),inset_0_0_18px_rgba(34,211,238,0.15)]"
             : "border-slate-700 bg-[#0d162d]"
         }`}
       >
-        {/* Farb-Flash beim Abzug */}
-        <AnimatePresence>
-          {deduction && (
-            <motion.span
-              key={`flash-${deduction.id}`}
-              initial={{ opacity: 0.85 }}
-              animate={{ opacity: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.8 }}
-              className={`pointer-events-none absolute inset-0 rounded-full ${
-                isBig ? "bg-amber-400/50" : "bg-cyan-300/40"
-              }`}
-            />
-          )}
-        </AnimatePresence>
-
-        <AnimatePresence mode="wait">
-          <motion.span
-            key={score}
-            initial={{ y: -18, scale: 1.3, opacity: 0, filter: "blur(4px)" }}
-            animate={{ y: 0, scale: 1, opacity: 1, filter: "blur(0px)" }}
-            exit={{ y: 14, scale: 0.8, opacity: 0 }}
-            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-            className={`absolute font-mono text-2xl font-black tracking-tighter ${
-              isCheckout ? "text-amber-300 drop-shadow-[0_0_10px_rgba(251,191,36,0.6)]" : "text-white"
-            }`}
-          >
-            {score}
-          </motion.span>
-        </AnimatePresence>
+        {counting && <span className="pointer-events-none absolute inset-0 bg-cyan-300/15" />}
+        <span
+          className={`relative font-mono text-2xl font-black tabular-nums tracking-tighter transition-colors duration-300 ${
+            counting
+              ? "text-cyan-200 drop-shadow-[0_0_12px_rgba(103,232,249,0.8)]"
+              : isCheckout
+              ? "text-amber-300 drop-shadow-[0_0_10px_rgba(251,191,36,0.6)]"
+              : "text-white"
+          }`}
+        >
+          {shown}
+        </span>
 
         {isActive && (
           <span
@@ -110,27 +163,40 @@ function ScoreOrb({
           />
         )}
       </motion.div>
+    </div>
+  );
+}
 
-      {/* Schwebende "-XX" Anzeige */}
-      <AnimatePresence>
-        {deduction && (
-          <motion.span
-            key={`minus-${deduction.id}`}
-            initial={{ y: 0, opacity: 0, scale: 0.6 }}
-            animate={{ y: -62, opacity: [0, 1, 1, 0], scale: [0.6, 1.25, 1, 1] }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 1.5, ease: "easeOut" }}
-            className={`pointer-events-none absolute left-1/2 top-0 -translate-x-1/2 whitespace-nowrap font-mono text-3xl font-black ${
-              isBig
-                ? "text-amber-300 drop-shadow-[0_0_14px_rgba(251,191,36,0.9)]"
-                : "text-rose-400 drop-shadow-[0_0_12px_rgba(251,113,133,0.8)]"
+/** Checkout-Weg, der seitlich aus der Punkte-Bar herausfährt. */
+function CheckoutPill({ route, side }: { route: string | null; side: "left" | "right" }) {
+  const isLeft = side === "left";
+  return (
+    <AnimatePresence>
+      {route && (
+        <motion.div
+          key={`${side}-${route}`}
+          initial={{ x: isLeft ? 90 : -90, opacity: 0, scaleX: 0.6 }}
+          animate={{ x: 0, opacity: 1, scaleX: 1 }}
+          exit={{ x: isLeft ? 90 : -90, opacity: 0, scaleX: 0.6 }}
+          transition={{ type: "spring", stiffness: 220, damping: 24 }}
+          style={{ transformOrigin: isLeft ? "right center" : "left center" }}
+          className={`absolute top-1/2 z-0 -translate-y-1/2 ${isLeft ? "right-full pr-1" : "left-full pl-1"}`}
+        >
+          <div
+            className={`flex items-center gap-3 border border-amber-400/50 bg-gradient-to-r from-[#1a1405]/95 to-[#0b1329]/95 px-5 py-3 shadow-[0_0_30px_rgba(251,191,36,0.25)] backdrop-blur-md ${
+              isLeft ? "rounded-l-2xl rounded-r-md bg-gradient-to-l" : "rounded-r-2xl rounded-l-md"
             }`}
           >
-            −{deduction.value}
-          </motion.span>
-        )}
-      </AnimatePresence>
-    </div>
+            <span className="font-mono text-[9px] font-bold uppercase tracking-[0.25em] text-amber-300/80">
+              Checkout
+            </span>
+            <span className="whitespace-nowrap font-mono text-xl font-black tracking-wider text-amber-300 drop-shadow-[0_0_10px_rgba(251,191,36,0.5)]">
+              {route}
+            </span>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -212,6 +278,11 @@ export default function OBSOverlayPage() {
   const p2Legs = legWins[p2] || 0;
   const targetLegs = matchData?.targetLegs || matchData?.target_legs || 3;
 
+  // Nur Anzeige: Checkout-Weg für den Spieler am Zug (nicht bei Straight Out)
+  const showCheckout = matchData?.checkoutMode !== "Straight Out";
+  const p1Route = showCheckout && activePlayerIndex === 0 ? getCheckoutRoute(p1Score) : null;
+  const p2Route = showCheckout && activePlayerIndex === 1 ? getCheckoutRoute(p2Score) : null;
+
   return (
     <div className="flex h-screen w-screen select-none flex-col items-center justify-end overflow-hidden bg-transparent pb-10 font-sans">
       <style>{`
@@ -264,7 +335,9 @@ export default function OBSOverlayPage() {
 
         {/* HAUPT SCOREBOARD BOX */}
         <div className="relative flex h-24 w-[640px] items-center justify-between rounded-3xl bg-gradient-to-r from-cyan-400/70 via-indigo-500/40 to-amber-400/70 p-[2px] shadow-[0_10px_40px_rgba(0,0,0,0.8),0_0_40px_rgba(34,211,238,0.18)]">
-          <div className="relative flex h-full w-full items-center justify-between overflow-visible rounded-[1.4rem] bg-[#060a17]/95 px-6 backdrop-blur-md">
+          <CheckoutPill route={p1Route} side="left" />
+          <CheckoutPill route={p2Route} side="right" />
+          <div className="relative z-10 flex h-full w-full items-center justify-between overflow-visible rounded-[1.4rem] bg-[#060a17] px-6">
             {/* Dezente Scanlines / Glanz */}
             <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[1.4rem]">
               <div className="absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/[0.06] to-transparent" />
