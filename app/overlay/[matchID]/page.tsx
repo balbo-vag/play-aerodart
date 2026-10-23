@@ -10,28 +10,43 @@ import { supabase } from "@/lib/supabase";
 
 export default function OBSOverlayPage() {
   const params = useParams();
-  const matchId = params?.matchId as string;
+  const matchId = (params?.matchId as string) || "fallback-id";
 
-  const [matchData, setMatchData] = useState<any>(null);
-  const [scores, setScores] = useState<{ [key: string]: number }>({});
-  const [legWins, setLegWins] = useState<{ [key: string]: number }>({});
+  // Direkt mit Standard-Daten initialisieren, damit SOFORT ein Scoreboard rendert
+  const [matchData, setMatchData] = useState<any>({
+    matchId: matchId,
+    mode: "x01",
+    startScore: 501,
+    targetLegs: 3,
+    players: ["Spieler 1", "Spieler 2"],
+    tournamentName: "2026 AEROSYNC DART CHAMPIONSHIP",
+  });
+
+  const [scores, setScores] = useState<{ [key: string]: number }>({
+    "Spieler 1": 501,
+    "Spieler 2": 501,
+  });
+  const [legWins, setLegWins] = useState<{ [key: string]: number }>({
+    "Spieler 1": 0,
+    "Spieler 2": 0,
+  });
   const [activePlayerIndex, setActivePlayerIndex] = useState<number>(0);
   const [tournamentName, setTournamentName] = useState<string>("2026 AEROSYNC DART CHAMPIONSHIP");
 
-  // Initiales Laden und Supabase Realtime Subscription für OBS
+  // Initiales Laden aus LocalStorage / Supabase
   useEffect(() => {
     async function fetchMatch() {
       if (!matchId) return;
 
-      // 1. LocalStorage Fallback
-      const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
-      const localMatch = history.find((m: any) => m.matchId === matchId);
-      if (localMatch) {
-        setMatchData(localMatch);
-        setScores(localMatch.scores || {});
-        setLegWins(localMatch.legWins || {});
-        if (localMatch.tournamentName) setTournamentName(localMatch.tournamentName);
-        if (localMatch.activePlayerIndex !== undefined) setActivePlayerIndex(localMatch.activePlayerIndex);
+      // 1. LocalStorage prüfen
+      try {
+        const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
+        const localMatch = history.find((m: any) => m.matchId === matchId);
+        if (localMatch) {
+          applyMatchState(localMatch);
+        }
+      } catch (e) {
+        console.error("LocalStorage Fehler:", e);
       }
 
       // 2. Supabase Abruf
@@ -43,20 +58,19 @@ export default function OBSOverlayPage() {
           .maybeSingle();
 
         if (data && data.match_data) {
-          setMatchData(data.match_data);
-          setScores(data.match_data.scores || {});
-          setLegWins(data.match_data.legWins || {});
-          if (data.match_data.tournamentName) setTournamentName(data.match_data.tournamentName);
-          if (data.match_data.activePlayerIndex !== undefined) setActivePlayerIndex(data.match_data.activePlayerIndex);
+          applyMatchState(data.match_data);
         }
       } catch (err) {
-        console.error("Fehler beim Laden des OBS Overlays:", err);
+        console.error("Fehler beim Laden aus Supabase:", err);
       }
     }
 
     fetchMatch();
 
-    // Supabase Realtime Live-Sync für OBS
+    // 3. Intervall-Polling als Backup für maximale Verlässlichkeit
+    const interval = setInterval(fetchMatch, 2000);
+
+    // 4. Supabase Realtime Subscription für OBS
     const channel = supabase
       .channel(`obs-match-${matchId}`)
       .on(
@@ -69,37 +83,37 @@ export default function OBSOverlayPage() {
         },
         (payload: any) => {
           if (payload.new && payload.new.match_data) {
-            const m = payload.new.match_data;
-            setMatchData(m);
-            setScores(m.scores || {});
-            setLegWins(m.legWins || {});
-            if (m.tournamentName) setTournamentName(m.tournamentName);
-            if (m.activePlayerIndex !== undefined) setActivePlayerIndex(m.activePlayerIndex);
+            applyMatchState(payload.new.match_data);
           }
         }
       )
       .subscribe();
 
     return () => {
+      clearInterval(interval);
       supabase.removeChannel(channel);
     };
   }, [matchId]);
 
-  if (!matchData || !matchData.players || matchData.players.length < 2) {
-    return (
-      <div className="w-screen h-screen bg-transparent flex items-center justify-center font-mono text-cyan-400 text-sm">
-        <span>Warte auf Match-Daten...</span>
-      </div>
-    );
-  }
+  const applyMatchState = (m: any) => {
+    if (!m) return;
+    setMatchData(m);
 
-  const p1 = matchData.players[0];
-  const p2 = matchData.players[1];
-  const p1Score = scores[p1] ?? matchData.startScore;
-  const p2Score = scores[p2] ?? matchData.startScore;
+    if (m.scores) setScores(m.scores);
+    if (m.legWins) setLegWins(m.legWins);
+    if (m.tournamentName) setTournamentName(m.tournamentName);
+    if (m.activePlayerIndex !== undefined) setActivePlayerIndex(m.activePlayerIndex);
+  };
+
+  const players = matchData?.players || ["Spieler 1", "Spieler 2"];
+  const p1 = players[0] || "Spieler 1";
+  const p2 = players[1] || "Spieler 2";
+
+  const p1Score = scores[p1] ?? matchData?.startScore ?? 501;
+  const p2Score = scores[p2] ?? matchData?.startScore ?? 501;
   const p1Legs = legWins[p1] || 0;
   const p2Legs = legWins[p2] || 0;
-  const targetLegs = matchData.targetLegs || 3;
+  const targetLegs = matchData?.targetLegs || 3;
 
   return (
     <div className="w-screen h-screen bg-transparent flex items-end justify-center pb-10 font-sans select-none overflow-hidden">
@@ -108,12 +122,24 @@ export default function OBSOverlayPage() {
         
         {/* SPIELER NAMENSLEISTE OBEN */}
         <div className="flex w-[560px] h-11 bg-[#0b1329] border-t-2 border-x-2 border-cyan-500/50 rounded-t-2xl overflow-hidden shadow-2xl">
-          <div className={`flex-1 flex items-center justify-center px-4 transition-all ${activePlayerIndex === 0 ? "bg-gradient-to-r from-cyan-600 to-blue-700 text-white" : "bg-gradient-to-r from-slate-800 to-slate-900 text-slate-400"}`}>
-            <span className="font-black text-sm uppercase tracking-wider truncate">{p1}</span>
+          <div
+            className={`flex-1 flex items-center justify-center px-4 transition-all ${
+              activePlayerIndex === 0
+                ? "bg-gradient-to-r from-cyan-600 to-blue-700 text-white font-black"
+                : "bg-gradient-to-r from-slate-800 to-slate-900 text-slate-400 font-bold"
+            }`}
+          >
+            <span className="text-sm uppercase tracking-wider truncate">{p1}</span>
           </div>
           <div className="w-px bg-white/20" />
-          <div className={`flex-1 flex items-center justify-center px-4 transition-all ${activePlayerIndex === 1 ? "bg-gradient-to-l from-cyan-600 to-blue-700 text-white" : "bg-gradient-to-l from-slate-800 to-slate-900 text-slate-400"}`}>
-            <span className="font-black text-sm uppercase tracking-wider truncate">{p2}</span>
+          <div
+            className={`flex-1 flex items-center justify-center px-4 transition-all ${
+              activePlayerIndex === 1
+                ? "bg-gradient-to-l from-cyan-600 to-blue-700 text-white font-black"
+                : "bg-gradient-to-l from-slate-800 to-slate-900 text-slate-400 font-bold"
+            }`}
+          >
+            <span className="text-sm uppercase tracking-wider truncate">{p2}</span>
           </div>
         </div>
 
@@ -121,7 +147,13 @@ export default function OBSOverlayPage() {
         <div className="relative flex items-center justify-between w-[640px] h-24 bg-[#060a17]/95 border-2 border-cyan-500/40 rounded-3xl px-6 shadow-[0_10px_40px_rgba(0,0,0,0.8)] backdrop-blur-md">
           
           {/* SPIELER 1 KREIS (SCORE) */}
-          <div className={`relative flex items-center justify-center w-20 h-20 rounded-full bg-[#0d162d] border-2 transition-all ${activePlayerIndex === 0 ? "border-cyan-400 shadow-[0_0_20px_rgba(34,211,238,0.3)]" : "border-slate-700"}`}>
+          <div
+            className={`relative flex items-center justify-center w-20 h-20 rounded-full bg-[#0d162d] border-2 transition-all ${
+              activePlayerIndex === 0
+                ? "border-cyan-400 shadow-[0_0_20px_rgba(34,211,238,0.3)]"
+                : "border-slate-700"
+            }`}
+          >
             <span className="font-mono font-black text-2xl text-white tracking-tighter">{p1Score}</span>
             {activePlayerIndex === 0 && (
               <span className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-cyan-400 rounded-full animate-ping" />
@@ -141,7 +173,13 @@ export default function OBSOverlayPage() {
           </div>
 
           {/* SPIELER 2 KREIS (SCORE) */}
-          <div className={`relative flex items-center justify-center w-20 h-20 rounded-full bg-[#0d162d] border-2 transition-all ${activePlayerIndex === 1 ? "border-cyan-400 shadow-[0_0_20px_rgba(34,211,238,0.3)]" : "border-slate-700"}`}>
+          <div
+            className={`relative flex items-center justify-center w-20 h-20 rounded-full bg-[#0d162d] border-2 transition-all ${
+              activePlayerIndex === 1
+                ? "border-cyan-400 shadow-[0_0_20px_rgba(34,211,238,0.3)]"
+                : "border-slate-700"
+            }`}
+          >
             <span className="font-mono font-black text-2xl text-white tracking-tighter">{p2Score}</span>
             {activePlayerIndex === 1 && (
               <span className="absolute -top-1 -left-1 w-3.5 h-3.5 bg-cyan-400 rounded-full animate-ping" />
