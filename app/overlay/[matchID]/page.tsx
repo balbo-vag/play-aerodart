@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------------ */
-/*  OBS BROADCAST OVERLAY - AERODART (DIRECT FIELD SYNC)               */
+/*  OBS BROADCAST OVERLAY - AERODART (BULLETPROOF SYNC)                */
 /* ------------------------------------------------------------------ */
 
 "use client";
@@ -24,41 +24,40 @@ export default function OBSOverlayPage() {
   const [activePlayerIndex, setActivePlayerIndex] = useState<number>(0);
   const [tournamentName, setTournamentName] = useState<string>("2026 AEROSYNC DART CHAMPIONSHIP");
 
-  const parseAndSetData = (rawData: any) => {
-    if (!rawData) return;
-
-    // Manchmal steckt das Match in rawData.match_data oder direkt im Objekt
-    const m = rawData.match_data || rawData;
+  const updateUIFromObject = (m: any) => {
     if (!m) return;
 
-    setMatchData(m);
+    // Wenn es im Supabase-Format unter match_data liegt
+    const data = m.match_data || m;
 
-    // Scores extrahieren
-    if (m.scores) {
-      setScores(m.scores);
+    if (data.players && Array.isArray(data.players) && data.players.length >= 2) {
+      setMatchData(data);
     }
 
-    // Legs extrahieren
-    if (m.legWins) {
-      setLegWins(m.legWins);
-    }
-
-    // Aktiver Spieler
-    if (m.activePlayerIndex !== undefined) {
-      setActivePlayerIndex(Number(m.activePlayerIndex));
-    }
-
-    // Turniername (prüft verschiedene mögliche Schlüssel)
-    const tName = m.tournamentName || m.tournament_name || m.customTournamentName;
-    if (tName) {
-      setTournamentName(tName);
-    }
+    if (data.scores) setScores(data.scores);
+    if (data.legWins) setLegWins(data.legWins);
+    if (data.activePlayerIndex !== undefined) setActivePlayerIndex(Number(data.activePlayerIndex));
+    
+    const tName = data.tournamentName || data.tournament_name || data.customTournamentName;
+    if (tName) setTournamentName(tName);
   };
 
   useEffect(() => {
     if (!matchId) return;
 
-    const fetchMatch = async () => {
+    const fetchAllSources = async () => {
+      // 1. Zuerst im lokalen Speicher des Browsers nachschauen (findet es sofort, wenn im selben Browser getestet)
+      try {
+        const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
+        const foundLocal = history.find((m: any) => m.matchId === matchId);
+        if (foundLocal) {
+          updateUIFromObject(foundLocal);
+        }
+      } catch (e) {
+        // Cross-Origin in OBS ignorieren
+      }
+
+      // 2. Supabase direkt abfragen
       try {
         const { data, error } = await supabase
           .from("matches")
@@ -67,22 +66,22 @@ export default function OBSOverlayPage() {
           .maybeSingle();
 
         if (data) {
-          parseAndSetData(data);
+          updateUIFromObject(data);
         }
       } catch (err) {
-        console.error("Fehler beim Laden des Overlays:", err);
+        console.error("Overlay Supabase Fehler:", err);
       }
     };
 
-    // 1. Direkt beim Start laden
-    fetchMatch();
+    // Initial laden
+    fetchAllSources();
 
-    // 2. High-Speed Polling (alle 400ms) – das greift garantiert, sobald der POST 200 liefert!
-    const interval = setInterval(fetchMatch, 400);
+    // Alle 300ms blitzschnell synchronisieren
+    const interval = setInterval(fetchAllSources, 300);
 
-    // 3. Supabase Realtime Kanal zusätzlich lauschen lassen
+    // Supabase Realtime Kanal
     const channel = supabase
-      .channel(`obs-watcher-${matchId}`)
+      .channel(`obs-ultimate-${matchId}`)
       .on(
         "postgres_changes",
         {
@@ -93,7 +92,7 @@ export default function OBSOverlayPage() {
         },
         (payload: any) => {
           if (payload.new) {
-            parseAndSetData(payload.new);
+            updateUIFromObject(payload.new);
           }
         }
       )
@@ -117,7 +116,6 @@ export default function OBSOverlayPage() {
 
   return (
     <div className="w-screen h-screen bg-transparent flex items-end justify-center pb-10 font-sans select-none overflow-hidden">
-      {/* PDC TV STYLE SCOREBOARD CONTAINER */}
       <div className="relative flex flex-col items-center">
         
         {/* SPIELER NAMENSLEISTE OBEN */}
@@ -146,7 +144,6 @@ export default function OBSOverlayPage() {
         {/* HAUPT SCOREBOARD BOX */}
         <div className="relative flex items-center justify-between w-[640px] h-24 bg-[#060a17]/95 border-2 border-cyan-500/40 rounded-3xl px-6 shadow-[0_10px_40px_rgba(0,0,0,0.8)] backdrop-blur-md">
           
-          {/* SPIELER 1 KREIS (SCORE MIT ANIMATION) */}
           <div
             className={`relative flex items-center justify-center w-20 h-20 rounded-full bg-[#0d162d] border-2 transition-all duration-300 ${
               activePlayerIndex === 0
@@ -171,7 +168,6 @@ export default function OBSOverlayPage() {
             )}
           </div>
 
-          {/* LEGS / MODUS MITTE */}
           <div className="flex flex-col items-center justify-center space-y-0.5 px-4 font-mono">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
               First to {targetLegs}
@@ -201,7 +197,6 @@ export default function OBSOverlayPage() {
             </div>
           </div>
 
-          {/* SPIELER 2 KREIS (SCORE MIT ANIMATION) */}
           <div
             className={`relative flex items-center justify-center w-20 h-20 rounded-full bg-[#0d162d] border-2 transition-all duration-300 ${
               activePlayerIndex === 1
@@ -228,7 +223,6 @@ export default function OBSOverlayPage() {
 
         </div>
 
-        {/* TURNIER / EVENT UNTEN */}
         <div className="mt-1.5 px-5 py-1 bg-[#090d16]/90 border border-white/10 rounded-full text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-slate-400 shadow-md">
           {tournamentName}
         </div>
