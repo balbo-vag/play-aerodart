@@ -8,6 +8,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import Sidebar from "@/components/Sidebar";
+import SupportTicketForm from "@/components/SupportTicketForm";
 import { supabase } from "@/lib/supabase";
 
 const STATUS_OPTIONS: { value: string; label: string; icon: string; dot: string }[] = [
@@ -21,6 +22,7 @@ const TABS = [
   { id: "profile", label: "Profil", icon: "👤" },
   { id: "sound", label: "Sound & Effekte", icon: "🔊" },
   { id: "match", label: "Match", icon: "🎯" },
+  { id: "support", label: "Support", icon: "🎫" },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -157,6 +159,7 @@ export default function SettingsPage() {
 
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
+  const [userEmail, setUserEmail] = useState("");
   const [username, setUsername] = useState("Spieler");
   const [acceptRequests, setAcceptRequests] = useState(true);
   const [userStatus, setUserStatus] = useState("online");
@@ -176,6 +179,7 @@ export default function SettingsPage() {
         return;
       }
       setUserId(session.user.id);
+      if (session.user.email) setUserEmail(session.user.email);
 
       // Profil-Daten aus Supabase abrufen
       const { data: profile } = await supabase
@@ -234,11 +238,14 @@ export default function SettingsPage() {
 
       await supabase
         .from("user_settings")
-        .upsert({
-          user_id: userId,
-          settings_data: settingsPayload,
-          updated_at: new Date().toISOString(),
-        }, { onConflict: "user_id" });
+        .upsert(
+          {
+            user_id: userId,
+            settings_data: settingsPayload,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "user_id" }
+        );
     }
 
     setLoading(false);
@@ -261,25 +268,42 @@ export default function SettingsPage() {
       <Sidebar />
 
       <main className="relative z-10 mx-auto max-w-5xl flex-1 space-y-7 p-6 pb-28 lg:ml-64 lg:p-10">
-        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col gap-5 border-b border-white/[0.08] pb-6 sm:flex-row sm:items-center sm:justify-between">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="flex flex-col gap-5 border-b border-white/[0.08] pb-6 sm:flex-row sm:items-center sm:justify-between"
+        >
           <div>
             <h1 className="flex items-center gap-3 font-mono text-3xl font-black tracking-tight text-white">
               <span>⚙️</span>
-              <span className="bg-clip-text text-transparent bg-gradient-to-r from-white via-cyan-300 to-white">
+              <span className="bg-gradient-to-r from-white via-cyan-300 to-white bg-clip-text text-transparent">
                 EINSTELLUNGEN
               </span>
             </h1>
-            <p className="mt-1 font-mono text-xs text-slate-400">Verwalte deine Profil-Optionen, Status & Match-Präferenzen</p>
+            <p className="mt-1 font-mono text-xs text-slate-400">
+              Verwalte deine Profil-Optionen, Status & Match-Präferenzen
+            </p>
           </div>
 
-          <motion.button whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.95 }} onClick={handleSaveAll} className="group relative cursor-pointer overflow-hidden rounded-xl bg-cyan-400 px-7 py-3 font-mono text-xs font-black uppercase tracking-wider text-slate-950 shadow-[0_0_30px_rgba(34,211,238,0.4)]">
-            <span className="relative z-10">Speichern</span>
-          </motion.button>
+          {activeTab !== "support" && (
+            <motion.button
+              whileHover={{ scale: 1.04 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={handleSaveAll}
+              className="group relative cursor-pointer overflow-hidden rounded-xl bg-cyan-400 px-7 py-3 font-mono text-xs font-black uppercase tracking-wider text-slate-950 shadow-[0_0_30px_rgba(34,211,238,0.4)]"
+            >
+              <span className="relative z-10">Speichern</span>
+            </motion.button>
+          )}
         </motion.div>
 
         <AnimatePresence>
           {savedMessage && (
-            <motion.div initial={{ opacity: 0, y: -12, height: 0 }} animate={{ opacity: 1, y: 0, height: "auto" }} exit={{ opacity: 0, y: -12, height: 0 }}>
+            <motion.div
+              initial={{ opacity: 0, y: -12, height: 0 }}
+              animate={{ opacity: 1, y: 0, height: "auto" }}
+              exit={{ opacity: 0, y: -12, height: 0 }}
+            >
               <div className="flex items-center gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 font-mono text-xs text-emerald-300 backdrop-blur-xl">
                 <span className="grid h-6 w-6 place-items-center rounded-full bg-emerald-400/20">✓</span>
                 Einstellungen erfolgreich gespeichert!
@@ -292,8 +316,20 @@ export default function SettingsPage() {
           {TABS.map((tab) => {
             const active = activeTab === tab.id;
             return (
-              <button type="button" key={tab.id} onClick={() => setActiveTab(tab.id)} className={`relative flex flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 font-mono text-xs font-bold transition-colors ${active ? "text-cyan-300" : "text-slate-400 hover:text-white"}`}>
-                {active && <motion.span layoutId="settings-tab-pill" className="absolute inset-0 rounded-xl border border-cyan-400/35 bg-cyan-400/10 shadow-[0_0_25px_rgba(34,211,238,0.18)]" />}
+              <button
+                type="button"
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`relative flex flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 font-mono text-xs font-bold transition-colors ${
+                  active ? "text-cyan-300" : "text-slate-400 hover:text-white"
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="settings-tab-pill"
+                    className="absolute inset-0 rounded-xl border border-cyan-400/35 bg-cyan-400/10 shadow-[0_0_25px_rgba(34,211,238,0.18)]"
+                  />
+                )}
                 <span className="relative">{tab.icon}</span>
                 <span className="relative">{tab.label}</span>
               </button>
@@ -302,7 +338,13 @@ export default function SettingsPage() {
         </div>
 
         <AnimatePresence mode="wait">
-          <motion.div key={activeTab} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="space-y-6">
+          <motion.div
+            key={activeTab}
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            className="space-y-6"
+          >
             {activeTab === "profile" && (
               <>
                 <div className="relative overflow-hidden rounded-3xl border border-white/[0.08] bg-gradient-to-br from-white/[0.06] to-transparent p-6 backdrop-blur-2xl">
@@ -311,7 +353,9 @@ export default function SettingsPage() {
                       <div className="relative grid h-16 w-16 place-items-center rounded-full bg-gradient-to-tr from-cyan-400 to-blue-600 text-2xl font-black uppercase text-slate-950">
                         {username?.[0] || "U"}
                       </div>
-                      <span className={`absolute bottom-0 right-0 h-4 w-4 rounded-full border-[3px] border-[#070b14] ${currentStatus.dot}`} />
+                      <span
+                        className={`absolute bottom-0 right-0 h-4 w-4 rounded-full border-[3px] border-[#070b14] ${currentStatus.dot}`}
+                      />
                     </div>
                     <div className="min-w-0">
                       <div className="truncate text-xl font-black text-white">{username || "Spieler"}</div>
@@ -325,7 +369,12 @@ export default function SettingsPage() {
                 <Card title="Spieler-Profil & Status" subtitle="Wird in Supabase gespeichert" icon="👤">
                   <div className="space-y-1.5">
                     <label className="block font-mono text-xs text-slate-400">Benutzername</label>
-                    <input type="text" value={username} onChange={(e) => setUsername(e.target.value)} className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-4 py-3 font-mono text-sm text-white focus:outline-none" />
+                    <input
+                      type="text"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-4 py-3 font-mono text-sm text-white focus:outline-none"
+                    />
                   </div>
 
                   <div className="space-y-1.5">
@@ -334,7 +383,16 @@ export default function SettingsPage() {
                       {STATUS_OPTIONS.map((s) => {
                         const active = userStatus === s.value;
                         return (
-                          <button type="button" key={s.value} onClick={() => setUserStatus(s.value)} className={`cursor-pointer rounded-xl border px-3 py-3 font-mono text-xs font-bold transition-all ${active ? "border-cyan-400 bg-cyan-500/20 text-white shadow-[0_0_22px_rgba(34,211,238,0.25)]" : "border-white/10 bg-black/30 text-slate-400"}`}>
+                          <button
+                            type="button"
+                            key={s.value}
+                            onClick={() => setUserStatus(s.value)}
+                            className={`cursor-pointer rounded-xl border px-3 py-3 font-mono text-xs font-bold transition-all ${
+                              active
+                                ? "border-cyan-400 bg-cyan-500/20 text-white shadow-[0_0_22px_rgba(34,211,238,0.25)]"
+                                : "border-white/10 bg-black/30 text-slate-400"
+                            }`}
+                          >
                             {s.icon} {s.label}
                           </button>
                         );
@@ -343,7 +401,11 @@ export default function SettingsPage() {
                   </div>
 
                   <Row title="Freundschaftsanfragen" desc="Anfragen von anderen Spielern erlauben" icon="🤝">
-                    <Toggle checked={acceptRequests} onChange={() => setAcceptRequests(!acceptRequests)} label="Freundschaftsanfragen" />
+                    <Toggle
+                      checked={acceptRequests}
+                      onChange={() => setAcceptRequests(!acceptRequests)}
+                      label="Freundschaftsanfragen"
+                    />
                   </Row>
                 </Card>
               </>
@@ -352,10 +414,18 @@ export default function SettingsPage() {
             {activeTab === "sound" && (
               <Card title="Sound & Effekte" icon="🔊">
                 <Row title="Soundeffekte" desc="Treffer- und Klick-Sounds abspielen" icon="🔔">
-                  <Toggle checked={soundEnabled} onChange={() => setSoundEnabled(!soundEnabled)} label="Soundeffekte" />
+                  <Toggle
+                    checked={soundEnabled}
+                    onChange={() => setSoundEnabled(!soundEnabled)}
+                    label="Soundeffekte"
+                  />
                 </Row>
                 <Row title="Checkout-Feier" desc="Animation und Effekt bei 180 und Checkout" icon="🎆">
-                  <Toggle checked={celebrationEffects} onChange={() => setCelebrationEffects(!celebrationEffects)} label="Checkout-Feier" />
+                  <Toggle
+                    checked={celebrationEffects}
+                    onChange={() => setCelebrationEffects(!celebrationEffects)}
+                    label="Checkout-Feier"
+                  />
                 </Row>
               </Card>
             )}
@@ -363,8 +433,19 @@ export default function SettingsPage() {
             {activeTab === "match" && (
               <Card title="Match-Voreinstellungen" icon="🎯">
                 <Row title="Start Score" desc="Vorausgewählter Startwert" icon="🔢">
-                  <Segmented idPrefix="score" value={defaultStartScore} onChange={setDefaultStartScore} options={[301, 501, 701, 1001].map((n) => ({ value: n, label: String(n) }))} />
+                  <Segmented
+                    idPrefix="score"
+                    value={defaultStartScore}
+                    onChange={setDefaultStartScore}
+                    options={[301, 501, 701, 1001].map((n) => ({ value: n, label: String(n) }))}
+                  />
                 </Row>
+              </Card>
+            )}
+
+            {activeTab === "support" && (
+              <Card title="Support & Tickets" subtitle="Melde Fehler oder sende uns Feedback" icon="🎫">
+                <SupportTicketForm userEmail={userEmail} userName={username} />
               </Card>
             )}
           </motion.div>
