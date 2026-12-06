@@ -336,7 +336,7 @@ export default function DashboardPage() {
               transition={{ delay: 0.1, duration: 0.6 }}
               whileHover={{ y: -5, scale: 1.01 }}
               onMouseMove={handleCardMove}
-              style={{ "--glow": "rgba(34,211,238,.16)", "--edge": "rgba(34,211,238,.85)" } as React.CSSProperties}
+              style={{ "--glow": "rgba(34,211,238,.16)", "--edge": "rgba(34,211,238,.85)" } as any}
               className="db-card group relative min-h-[240px] cursor-pointer overflow-hidden rounded-3xl border border-white/[0.12] bg-gradient-to-br from-white/[0.07] via-white/[0.02] to-cyan-500/[0.06] p-8 backdrop-blur-2xl"
             >
               <div className="relative z-10 flex h-full flex-col justify-between space-y-5">
@@ -365,7 +365,7 @@ export default function DashboardPage() {
               transition={{ delay: 0.2, duration: 0.6 }}
               whileHover={{ y: -5, scale: 1.01 }}
               onMouseMove={handleCardMove}
-              style={{ "--glow": "rgba(129,140,248,.18)", "--edge": "rgba(129,140,248,.9)" } as React.CSSProperties}
+              style={{ "--glow": "rgba(129,140,248,.18)", "--edge": "rgba(129,140,248,.9)" } as any}
               className="db-card group relative min-h-[240px] cursor-pointer overflow-hidden rounded-3xl border border-white/[0.12] bg-gradient-to-br from-white/[0.07] via-white/[0.02] to-indigo-500/[0.07] p-8 backdrop-blur-2xl"
             >
               <div className="relative z-10 flex h-full flex-col justify-between space-y-5">
