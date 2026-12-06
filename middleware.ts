@@ -17,12 +17,11 @@ const RATE_LIMITED_PATHS = [
   "/login",
 ];
 
-// Rate Limiter nur initialisieren, wenn Env-Variablen gesetzt sind
 const ratelimit =
   process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
     ? new Ratelimit({
         redis: Redis.fromEnv(),
-        limiter: Ratelimit.slidingWindow(5, "60 s"), // Max. 5 Anfragen pro 60 Sek.
+        limiter: Ratelimit.slidingWindow(5, "60 s"),
         analytics: true,
       })
     : null;
@@ -30,14 +29,14 @@ const ratelimit =
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // 1. Rate Limiting für alle Auth-/Login-Endpunkte (Issues 7-12)
+  // 1. Rate Limiting (Issues 7–12)
   if (ratelimit && RATE_LIMITED_PATHS.some((path) => pathname.startsWith(path))) {
     const ip = request.headers.get("x-forwarded-for")?.split(",")[0] ?? "127.0.0.1";
     const { success, remaining } = await ratelimit.limit(ip);
 
     if (!success) {
       return NextResponse.json(
-        { error: "Too many requests. Please try again later." },
+        { error: "Too many requests" },
         {
           status: 429,
           headers: {
@@ -49,7 +48,7 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // 2. Strikte CORS-Validierung statt Wildcard '*' (Issue 4)
+  // 2. CORS ohne Wildcard '*' (Issue 4)
   const origin = request.headers.get("origin") ?? "";
   const response = NextResponse.next();
 
@@ -63,8 +62,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    "/api/:path*",
-    "/login",
-  ],
+  matcher: ["/api/:path*", "/login"],
 };
