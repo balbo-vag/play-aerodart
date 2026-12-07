@@ -1,7 +1,3 @@
-/* ------------------------------------------------------------------ */
-/*  PLAY ONLINE / MATCHMAKING PAGE - AERODART                         */
-/* ------------------------------------------------------------------ */
-
 "use client";
 
 import React, { useEffect, useState, useRef } from "react";
@@ -45,29 +41,31 @@ export default function PlayOnlinePage() {
   const [username, setUsername] = useState("Spieler");
   const [userElo, setUserElo] = useState<number>(1000);
 
-  // Spielpräferenzen
   const [startScore, setStartScore] = useState<number>(501);
   const [legsToWin, setLegsToWin] = useState<number>(3);
   const [inMode, setInMode] = useState<string>("straight");
   const [outMode, setOutMode] = useState<string>("double");
   const [ranked, setRanked] = useState<boolean>(true);
 
-  // Queue-Status
   const [isSearching, setIsSearching] = useState(false);
   const [searchSeconds, setSearchSeconds] = useState(0);
   const [playersInQueue, setPlayersInQueue] = useState<number>(0);
   const [matchingInQueue, setMatchingInQueue] = useState<number>(0);
+
+  // Pop-Up States
   const [foundMatch, setFoundMatch] = useState<FoundMatch | null>(null);
+  const [hasAccepted, setHasAccepted] = useState(false);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const isSearchingRef = useRef(false);
   const userIdRef = useRef<string | null>(null);
+  const declinedBySelfRef = useRef(false);
 
   useEffect(() => {
     isSearchingRef.current = isSearching;
   }, [isSearching]);
 
-  // Queue-Zähler aktualisieren
   const refreshQueueStats = async (
     sScore = startScore,
     sLegs = legsToWin,
@@ -94,7 +92,6 @@ export default function PlayOnlinePage() {
     }
   };
 
-  // Initialisierung: Session + Profil laden
   useEffect(() => {
     async function init() {
       const {
@@ -124,7 +121,6 @@ export default function PlayOnlinePage() {
 
     init();
 
-    // Beim Verlassen der Seite aus der Queue austragen
     return () => {
       if (isSearchingRef.current && userIdRef.current) {
         supabase
@@ -136,14 +132,13 @@ export default function PlayOnlinePage() {
     };
   }, [router]);
 
-  // Queue-Zähler bei Filter-Wechsel neu berechnen
   useEffect(() => {
     if (!loading) {
       refreshQueueStats(startScore, legsToWin, inMode, outMode, ranked);
     }
   }, [startScore, legsToWin, inMode, outMode, ranked, loading]);
 
-  // Realtime-Listener für Queue-Zähler & eingehende Matches
+  // Realtime: Queue-Zähler & neues Match für Spieler 1
   useEffect(() => {
     if (!userId) return;
 
@@ -173,6 +168,8 @@ export default function PlayOnlinePage() {
           if (!match?.id) return;
 
           setIsSearching(false);
+          setHasAccepted(false);
+          declinedBySelfRef.current = false;
           setFoundMatch({
             matchId: match.id,
             opponentName: match.player2_username || "Gegner",
@@ -188,36 +185,56 @@ export default function PlayOnlinePage() {
     };
   }, [userId, startScore, legsToWin, inMode, outMode, ranked]);
 
-  // Such-Timer hochzählen
+  // Realtime: Auf Antwort des Gegners im Pop-Up warten
+  useEffect(() => {
+    if (!foundMatch) return;
+
+    const statusChannel = supabase
+      .channel(`match-ready-${foundMatch.matchId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "online_matches",
+          filter: `id=eq.${foundMatch.matchId}`,
+        },
+        (payload) => {
+          const updated = payload.new as any;
+          if (updated.status === "active") {
+            router.push(`/dashboard/play-online/${foundMatch.matchId}`);
+          } else if (updated.status === "declined") {
+            setFoundMatch(null);
+            setHasAccepted(false);
+            if (!declinedBySelfRef.current) {
+              setStatusNotice("Der Gegner hat abgelehnt – wir suchen automatisch weiter...");
+              handleStartSearch();
+            }
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(statusChannel);
+    };
+  }, [foundMatch, router]);
+
+  // Timer
   useEffect(() => {
     if (!isSearching) {
       setSearchSeconds(0);
       return;
     }
-
-    const timer = setInterval(() => {
-      setSearchSeconds((s) => s + 1);
-    }, 1000);
-
+    const timer = setInterval(() => setSearchSeconds((s) => s + 1), 1000);
     return () => clearInterval(timer);
   }, [isSearching]);
 
-  // Automatische Weiterleitung, sobald ein Gegner gefunden wurde
-  useEffect(() => {
-    if (!foundMatch) return;
-
-    const redirectTimer = setTimeout(() => {
-      // Passe diesen Pfad an, falls deine Online-Match-Seite anders heißt
-      router.push(`/dashboard/play-online/${foundMatch.matchId}`);
-    }, 2200);
-
-    return () => clearTimeout(redirectTimer);
-  }, [foundMatch, router]);
-
-  // Suche starten
   const handleStartSearch = async () => {
     setError(null);
     setIsSearching(true);
+    setHasAccepted(false);
+    declinedBySelfRef.current = false;
 
     const { data, error: rpcError } = await supabase.rpc("join_matchmaking_queue", {
       p_start_score: startScore,
@@ -236,6 +253,7 @@ export default function PlayOnlinePage() {
 
     if (data?.matched && data?.match_id) {
       setIsSearching(false);
+      setStatusNotice(null);
       setFoundMatch({
         matchId: data.match_id,
         opponentName: data.opponent_username || "Gegner",
@@ -244,12 +262,43 @@ export default function PlayOnlinePage() {
     }
   };
 
-  // Suche abbrechen
   const handleCancelSearch = async () => {
     setIsSearching(false);
+    setStatusNotice(null);
     if (userId) {
       await supabase.from("matchmaking_queue").delete().eq("user_id", userId);
     }
+  };
+
+  const handleAcceptMatch = async () => {
+    if (!foundMatch) return;
+    setHasAccepted(true);
+
+    const { data } = await supabase.rpc("respond_to_match", {
+      p_match_id: foundMatch.matchId,
+      p_accept: true,
+    });
+
+    if (data?.status === "active") {
+      router.push(`/dashboard/play-online/${foundMatch.matchId}`);
+    }
+  };
+
+  const handleDeclineAndContinue = async () => {
+    if (!foundMatch) return;
+    declinedBySelfRef.current = true;
+    const matchId = foundMatch.matchId;
+
+    setFoundMatch(null);
+    setHasAccepted(false);
+
+    await supabase.rpc("respond_to_match", {
+      p_match_id: matchId,
+      p_accept: false,
+    });
+
+    setStatusNotice("Gegner übersprungen – suche nach einem neuen Gegner...");
+    handleStartSearch();
   };
 
   const formatTimer = (sec: number) => {
@@ -268,14 +317,12 @@ export default function PlayOnlinePage() {
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#02030a] pb-16 font-sans text-slate-100 selection:bg-cyan-400 selection:text-black lg:pl-64">
-      {/* Hintergrund */}
       <div className="pointer-events-none absolute -top-40 left-1/4 h-[600px] w-[600px] rounded-full bg-indigo-600/15 blur-[170px]" />
       <div className="pointer-events-none absolute right-[-10%] bottom-0 h-[550px] w-[550px] rounded-full bg-cyan-500/15 blur-[170px]" />
 
       <Sidebar />
 
       <main className="relative z-10 mx-auto max-w-4xl space-y-7 px-6 py-8 sm:py-10">
-        {/* HEADER */}
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
@@ -299,7 +346,6 @@ export default function PlayOnlinePage() {
             </p>
           </div>
 
-          {/* Live-Indikator */}
           <div className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 backdrop-blur-xl">
             <span className="relative flex h-2.5 w-2.5">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
@@ -318,38 +364,14 @@ export default function PlayOnlinePage() {
           </div>
         )}
 
+        {statusNotice && (
+          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 font-mono text-xs text-amber-300">
+            {statusNotice}
+          </div>
+        )}
+
         <AnimatePresence mode="wait">
-          {/* ZUSTAND 1: GEGNER GEFUNDEN */}
-          {foundMatch ? (
-            <motion.section
-              key="found"
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0 }}
-              className="rounded-3xl border border-emerald-400/40 bg-gradient-to-br from-emerald-500/15 via-[#070b14] to-cyan-500/15 p-10 text-center shadow-[0_0_50px_rgba(16,185,129,0.2)] backdrop-blur-2xl space-y-5"
-            >
-              <div className="inline-flex rounded-full border border-emerald-400/40 bg-emerald-500/20 px-4 py-1 font-mono text-xs font-bold uppercase tracking-widest text-emerald-300">
-                ✓ Gegner gefunden!
-              </div>
-
-              <div className="flex flex-col items-center justify-center gap-6 py-4 sm:flex-row sm:gap-10">
-                <div>
-                  <div className="text-xl font-black text-white">{username}</div>
-                  <div className="font-mono text-xs text-cyan-300">{userElo} ELO</div>
-                </div>
-                <div className="font-mono text-2xl font-black text-slate-500">VS</div>
-                <div>
-                  <div className="text-xl font-black text-white">{foundMatch.opponentName}</div>
-                  <div className="font-mono text-xs text-indigo-300">{foundMatch.opponentElo} ELO</div>
-                </div>
-              </div>
-
-              <p className="font-mono text-xs text-slate-400">
-                {startScore} · First to {legsToWin} · {inMode.toUpperCase()} IN / {outMode.toUpperCase()} OUT · Match startet...
-              </p>
-            </motion.section>
-          ) : isSearching ? (
-            /* ZUSTAND 2: AKTIVE SUCHE */
+          {isSearching ? (
             <motion.section
               key="searching"
               initial={{ opacity: 0, y: 16 }}
@@ -373,21 +395,11 @@ export default function PlayOnlinePage() {
               </div>
 
               <div className="mx-auto flex max-w-md flex-wrap justify-center gap-2 font-mono text-[11px]">
-                <span className="rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-slate-300">
-                  {startScore}
-                </span>
-                <span className="rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-slate-300">
-                  First to {legsToWin}
-                </span>
-                <span className="rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-slate-300">
-                  {IN_MODES.find((m) => m.value === inMode)?.label}
-                </span>
-                <span className="rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-slate-300">
-                  {OUT_MODES.find((m) => m.value === outMode)?.label}
-                </span>
-                <span className="rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-indigo-300">
-                  {ranked ? "Rangliste (ELO)" : "Unranked"}
-                </span>
+                <span className="rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-slate-300">{startScore}</span>
+                <span className="rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-slate-300">First to {legsToWin}</span>
+                <span className="rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-slate-300">{IN_MODES.find((m) => m.value === inMode)?.label}</span>
+                <span className="rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-slate-300">{OUT_MODES.find((m) => m.value === outMode)?.label}</span>
+                <span className="rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-indigo-300">{ranked ? "Rangliste (ELO)" : "Unranked"}</span>
               </div>
 
               <button
@@ -399,7 +411,6 @@ export default function PlayOnlinePage() {
               </button>
             </motion.section>
           ) : (
-            /* ZUSTAND 3: PRÄFERENZEN AUSWÄHLEN */
             <motion.section
               key="config"
               initial={{ opacity: 0, y: 16 }}
@@ -408,19 +419,15 @@ export default function PlayOnlinePage() {
               className="rounded-3xl bg-gradient-to-br from-white/[0.12] via-white/[0.03] to-indigo-500/20 p-px shadow-2xl"
             >
               <div className="space-y-6 rounded-[1.45rem] bg-[#070b14]/95 p-6 sm:p-8 backdrop-blur-2xl">
-                {/* Match-Typ: Ranked vs Casual */}
+                {/* Spielmodus */}
                 <div className="space-y-2.5">
-                  <label className="block font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
-                    Spielmodus
-                  </label>
+                  <label className="block font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Spielmodus</label>
                   <div className="grid grid-cols-2 gap-3">
                     <button
                       type="button"
                       onClick={() => setRanked(true)}
                       className={`cursor-pointer rounded-2xl border p-4 text-left transition-all ${
-                        ranked
-                          ? "border-indigo-400 bg-indigo-500/20 shadow-[0_0_25px_rgba(99,102,241,0.25)]"
-                          : "border-white/10 bg-black/30 hover:border-white/20"
+                        ranked ? "border-indigo-400 bg-indigo-500/20 shadow-[0_0_25px_rgba(99,102,241,0.25)]" : "border-white/10 bg-black/30 hover:border-white/20"
                       }`}
                     >
                       <div className="font-mono text-xs font-black uppercase text-white">🏆 Rangliste</div>
@@ -430,9 +437,7 @@ export default function PlayOnlinePage() {
                       type="button"
                       onClick={() => setRanked(false)}
                       className={`cursor-pointer rounded-2xl border p-4 text-left transition-all ${
-                        !ranked
-                          ? "border-cyan-400 bg-cyan-500/20 shadow-[0_0_25px_rgba(34,211,238,0.25)]"
-                          : "border-white/10 bg-black/30 hover:border-white/20"
+                        !ranked ? "border-cyan-400 bg-cyan-500/20 shadow-[0_0_25px_rgba(34,211,238,0.25)]" : "border-white/10 bg-black/30 hover:border-white/20"
                       }`}
                     >
                       <div className="font-mono text-xs font-black uppercase text-white">🎯 Freundschaftsspiel</div>
@@ -443,9 +448,7 @@ export default function PlayOnlinePage() {
 
                 {/* Start-Score */}
                 <div className="space-y-2.5">
-                  <label className="block font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
-                    Start-Score
-                  </label>
+                  <label className="block font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Start-Score</label>
                   <div className="grid grid-cols-3 gap-3">
                     {SCORE_OPTIONS.map((score) => (
                       <button
@@ -453,9 +456,7 @@ export default function PlayOnlinePage() {
                         key={score}
                         onClick={() => setStartScore(score)}
                         className={`cursor-pointer rounded-2xl border py-3.5 font-mono text-base font-black transition-all ${
-                          startScore === score
-                            ? "border-cyan-400 bg-cyan-400 text-slate-950 shadow-[0_0_24px_rgba(34,211,238,0.35)]"
-                            : "border-white/10 bg-black/30 text-slate-300 hover:border-white/25 hover:text-white"
+                          startScore === score ? "border-cyan-400 bg-cyan-400 text-slate-950 shadow-[0_0_24px_rgba(34,211,238,0.35)]" : "border-white/10 bg-black/30 text-slate-300 hover:border-white/25 hover:text-white"
                         }`}
                       >
                         {score}
@@ -466,9 +467,7 @@ export default function PlayOnlinePage() {
 
                 {/* Legs */}
                 <div className="space-y-2.5">
-                  <label className="block font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
-                    Match-Länge (Legs)
-                  </label>
+                  <label className="block font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Match-Länge (Legs)</label>
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     {LEGS_OPTIONS.map((opt) => (
                       <button
@@ -476,9 +475,7 @@ export default function PlayOnlinePage() {
                         key={opt.value}
                         onClick={() => setLegsToWin(opt.value)}
                         className={`cursor-pointer rounded-2xl border p-3 text-center transition-all ${
-                          legsToWin === opt.value
-                            ? "border-cyan-400 bg-cyan-500/20 text-white shadow-[0_0_20px_rgba(34,211,238,0.2)]"
-                            : "border-white/10 bg-black/30 text-slate-400 hover:border-white/25 hover:text-white"
+                          legsToWin === opt.value ? "border-cyan-400 bg-cyan-500/20 text-white shadow-[0_0_20px_rgba(34,211,238,0.2)]" : "border-white/10 bg-black/30 text-slate-400 hover:border-white/25 hover:text-white"
                         }`}
                       >
                         <div className="font-mono text-xs font-bold">{opt.label}</div>
@@ -488,12 +485,10 @@ export default function PlayOnlinePage() {
                   </div>
                 </div>
 
-                {/* In- & Out-Modus */}
+                {/* In / Out */}
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                   <div className="space-y-2.5">
-                    <label className="block font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
-                      Check-In Modus
-                    </label>
+                    <label className="block font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Check-In Modus</label>
                     <div className="grid grid-cols-3 gap-2">
                       {IN_MODES.map((m) => (
                         <button
@@ -501,9 +496,7 @@ export default function PlayOnlinePage() {
                           key={m.value}
                           onClick={() => setInMode(m.value)}
                           className={`cursor-pointer rounded-xl border px-2 py-2.5 font-mono text-[11px] font-bold transition-all ${
-                            inMode === m.value
-                              ? "border-indigo-400 bg-indigo-500/25 text-white"
-                              : "border-white/10 bg-black/30 text-slate-400 hover:text-white"
+                            inMode === m.value ? "border-indigo-400 bg-indigo-500/25 text-white" : "border-white/10 bg-black/30 text-slate-400 hover:text-white"
                           }`}
                         >
                           {m.label.replace(" In", "")}
@@ -511,11 +504,8 @@ export default function PlayOnlinePage() {
                       ))}
                     </div>
                   </div>
-
                   <div className="space-y-2.5">
-                    <label className="block font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
-                      Check-Out Modus
-                    </label>
+                    <label className="block font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Check-Out Modus</label>
                     <div className="grid grid-cols-3 gap-2">
                       {OUT_MODES.map((m) => (
                         <button
@@ -523,9 +513,7 @@ export default function PlayOnlinePage() {
                           key={m.value}
                           onClick={() => setOutMode(m.value)}
                           className={`cursor-pointer rounded-xl border px-2 py-2.5 font-mono text-[11px] font-bold transition-all ${
-                            outMode === m.value
-                              ? "border-indigo-400 bg-indigo-500/25 text-white"
-                              : "border-white/10 bg-black/30 text-slate-400 hover:text-white"
+                            outMode === m.value ? "border-indigo-400 bg-indigo-500/25 text-white" : "border-white/10 bg-black/30 text-slate-400 hover:text-white"
                           }`}
                         >
                           {m.label.replace(" Out", "")}
@@ -535,7 +523,6 @@ export default function PlayOnlinePage() {
                   </div>
                 </div>
 
-                {/* Start-Button + Hinweis zu passenden Spielern */}
                 <div className="border-t border-white/[0.08] pt-5 space-y-3">
                   {matchingInQueue > 0 && (
                     <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-center font-mono text-xs text-emerald-300">
@@ -558,6 +545,64 @@ export default function PlayOnlinePage() {
           )}
         </AnimatePresence>
       </main>
+
+      {/* POP-UP: GEGNER GEFUNDEN (ANNEHMEN ODER WEITERSUCHEN) */}
+      <AnimatePresence>
+        {foundMatch && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+          >
+            <motion.div
+              initial={{ scale: 0.92, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.92, y: 20 }}
+              className="w-full max-w-md rounded-3xl border border-cyan-400/35 bg-[#070b14] p-7 text-center shadow-[0_0_60px_rgba(34,211,238,0.25)] space-y-6"
+            >
+              <div className="inline-flex rounded-full border border-cyan-400/35 bg-cyan-500/15 px-3.5 py-1 font-mono text-[11px] font-bold uppercase tracking-widest text-cyan-300">
+                🎯 Gegner gefunden
+              </div>
+
+              <div className="space-y-1">
+                <p className="text-xs text-slate-400">Möchtest du gegen diesen Spieler antreten?</p>
+                <div className="pt-2 text-2xl font-black text-white">{foundMatch.opponentName}</div>
+                <div className="font-mono text-xs font-bold text-indigo-300">{foundMatch.opponentElo} ELO</div>
+              </div>
+
+              <div className="flex flex-wrap justify-center gap-2 font-mono text-[11px]">
+                <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-slate-300">{startScore}</span>
+                <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-slate-300">First to {legsToWin}</span>
+                <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-slate-300">{outMode.toUpperCase()} OUT</span>
+              </div>
+
+              {hasAccepted ? (
+                <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 py-3.5 font-mono text-xs text-emerald-300">
+                  ✓ Angenommen – warte auf Bestätigung von {foundMatch.opponentName}...
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={handleDeclineAndContinue}
+                    className="cursor-pointer rounded-2xl border border-white/15 bg-white/5 py-3.5 font-mono text-xs font-bold uppercase text-slate-300 hover:border-rose-400/40 hover:bg-rose-500/15 hover:text-rose-300 transition-all"
+                  >
+                    Weitersuchen
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleAcceptMatch}
+                    className="cursor-pointer rounded-2xl bg-cyan-400 py-3.5 font-mono text-xs font-black uppercase text-slate-950 shadow-[0_0_24px_rgba(34,211,238,0.4)] hover:bg-cyan-300 transition-all"
+                  >
+                    Annehmen
+                  </button>
+                </div>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
