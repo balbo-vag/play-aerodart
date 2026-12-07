@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
+import Sidebar from "@/components/Sidebar";
+import BottomNav from "@/components/BottomNav";
 import { supabase } from "@/lib/supabase";
 
 interface Board {
@@ -14,14 +15,6 @@ interface Board {
   local_url?: string;
   created_at?: string;
 }
-
-const NAV_ITEMS = [
-  { label: "Dashboard", href: "/dashboard", icon: "⚡" },
-  { label: "Online Match", href: "/dashboard/online", icon: "🎯" },
-  { label: "AeroFLY Setup", href: "/dashboard/fly", icon: "📡" },
-  { label: "Boards", href: "/dashboard/boards", icon: "📺" },
-  { label: "Statistiken", href: "/dashboard/stats", icon: "📊" },
-];
 
 function Backdrop() {
   return (
@@ -57,84 +50,22 @@ function Backdrop() {
   );
 }
 
-function PermanentSidebar({ userEmail }: { userEmail?: string }) {
-  const pathname = usePathname();
-  const router = useRouter();
-
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
-    router.push("/login");
-  };
-
-  return (
-    <aside className="sticky top-0 z-20 flex h-screen w-64 shrink-0 flex-col justify-between border-r border-white/[0.08] bg-[#040711]/95 p-5 backdrop-blur-2xl">
-      <div>
-        <Link href="/dashboard" className="mb-8 flex items-center gap-3 px-2">
-          <div className="grid h-9 w-9 place-items-center rounded-xl border border-cyan-400/30 bg-cyan-500/10 font-mono text-base font-black text-cyan-300 shadow-[0_0_20px_rgba(34,211,238,0.2)]">
-            A
-          </div>
-          <div>
-            <div className="font-mono text-sm font-black tracking-wider text-white">
-              AERODART <span className="text-cyan-400">FLY</span>
-            </div>
-            <div className="font-mono text-[10px] text-slate-500">AUTOSCORING OS</div>
-          </div>
-        </Link>
-
-        <nav className="space-y-1.5">
-          {NAV_ITEMS.map((item) => {
-            const active = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-xs font-semibold transition-all ${
-                  active
-                    ? "border border-cyan-400/30 bg-cyan-500/15 text-cyan-300 shadow-[0_0_20px_rgba(34,211,238,0.15)]"
-                    : "border border-transparent text-slate-400 hover:bg-white/[0.04] hover:text-white"
-                }`}
-              >
-                <span className="text-sm">{item.icon}</span>
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-      </div>
-
-      <div className="space-y-3 border-t border-white/[0.08] pt-4">
-        {userEmail && (
-          <div className="truncate px-2 font-mono text-[11px] text-slate-400" title={userEmail}>
-            {userEmail}
-          </div>
-        )}
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="w-full cursor-pointer rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-left font-mono text-xs font-semibold text-slate-300 transition-colors hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-300"
-        >
-          Abmelden
-        </button>
-      </div>
-    </aside>
-  );
-}
-
 export default function BoardsPage() {
   const router = useRouter();
   const [userId, setUserId] = useState<string | null>(null);
-  const [userEmail, setUserEmail] = useState<string | undefined>(undefined);
   const [boards, setBoards] = useState<Board[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [statusMsg, setStatusMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
+  // Neues Board registrieren
   const [showCreateForm, setShowCreateForm] = useState<boolean>(false);
   const [newBoardId, setNewBoardId] = useState<string>("");
   const [newBoardName, setNewBoardName] = useState<string>("");
   const [newLocalUrl, setNewLocalUrl] = useState<string>("http://localhost:1420/");
   const [savingNew, setSavingNew] = useState<boolean>(false);
 
+  // Bestehendes Board bearbeiten
   const [editingBoardOriginalId, setEditingBoardOriginalId] = useState<string | null>(null);
   const [editId, setEditId] = useState<string>("");
   const [editName, setEditName] = useState<string>("");
@@ -156,7 +87,6 @@ export default function BoardsPage() {
       }
 
       setUserId(currentUser.id);
-      setUserEmail(currentUser.email);
       setNewBoardId(currentUser.id);
       await fetchBoards(currentUser.id);
       setLoading(false);
@@ -177,6 +107,7 @@ export default function BoardsPage() {
       return;
     }
 
+    // Falls noch kein Eintrag in "boards" existiert, aus "aerofly_devices" synchronisieren
     if (!data || data.length === 0) {
       const { data: deviceData } = await supabase
         .from("aerofly_devices")
@@ -314,16 +245,15 @@ export default function BoardsPage() {
   const activeCount = boards.filter((b) => b.is_active).length;
 
   return (
-    <div className="flex min-h-screen bg-[#02030a] text-white selection:bg-cyan-400 selection:text-black">
-      {/* Dauerhaft sichtbare linke Sidebar */}
-      <PermanentSidebar userEmail={userEmail} />
+    <div className="relative min-h-screen overflow-hidden bg-[#02030a] pb-36 font-sans text-white selection:bg-cyan-400 selection:text-black lg:pl-64">
+      <Backdrop />
 
-      {/* Hauptbereich */}
-      <main className="relative flex-1 overflow-x-hidden p-6 lg:p-10">
-        <Backdrop />
+      {/* Deine originale Sidebar */}
+      <Sidebar />
 
+      <main className="relative z-10 mx-auto max-w-6xl px-6 py-10">
         {loading ? (
-          <div className="relative z-10 flex h-[70vh] flex-col items-center justify-center gap-4">
+          <div className="flex min-h-[65vh] flex-col items-center justify-center gap-4">
             <div className="relative h-12 w-12">
               <span className="absolute inset-0 animate-ping rounded-full bg-cyan-400/30" />
               <span className="absolute inset-2 animate-spin rounded-full border-2 border-cyan-400/20 border-t-cyan-300" />
@@ -331,7 +261,8 @@ export default function BoardsPage() {
             <span className="font-mono text-xs uppercase tracking-[0.3em] text-cyan-300">Lade Boards...</span>
           </div>
         ) : (
-          <div className="relative z-10 mx-auto max-w-6xl">
+          <>
+            {/* Header */}
             <motion.div
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
@@ -346,6 +277,7 @@ export default function BoardsPage() {
                   </span>
                   AeroFLY Systeme
                 </div>
+
                 <h1 className="text-3xl font-black tracking-tight text-white lg:text-4xl">
                   Board{" "}
                   <span
@@ -359,8 +291,9 @@ export default function BoardsPage() {
                     Übersicht
                   </span>
                 </h1>
+
                 <p className="text-xs text-slate-400 lg:text-sm">
-                  Verwalte deine registrierten AeroFLY-Boards, passe Board-ID & Namen an und starte die lokale Steuerung.
+                  Verwalte deine registrierten AeroFLY-Boards, ändere Board-ID & Namen und verbinde dich direkt.
                 </p>
               </div>
 
@@ -387,6 +320,7 @@ export default function BoardsPage() {
               </div>
             </motion.div>
 
+            {/* Statusmeldung */}
             {statusMsg && (
               <div
                 className={`mb-6 rounded-2xl border px-4 py-3 font-mono text-xs ${
@@ -399,6 +333,7 @@ export default function BoardsPage() {
               </div>
             )}
 
+            {/* Formular: Neues Board registrieren */}
             {showCreateForm && (
               <motion.form
                 initial={{ opacity: 0, y: -10 }}
@@ -417,7 +352,7 @@ export default function BoardsPage() {
                       required
                       value={newBoardName}
                       onChange={(e) => setNewBoardName(e.target.value)}
-                      placeholder="z.B. Wohnzimmer Board"
+                      placeholder="z.B. AeroFLY Wohnzimmer"
                       className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-xs text-white outline-none focus:border-cyan-400"
                     />
                   </div>
@@ -465,6 +400,7 @@ export default function BoardsPage() {
               </motion.form>
             )}
 
+            {/* Board-Karten */}
             {boards.length === 0 ? (
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
@@ -474,7 +410,7 @@ export default function BoardsPage() {
                 <div className="mb-3 text-4xl">📺</div>
                 <h3 className="mb-1 text-lg font-bold text-white">Noch kein Board registriert</h3>
                 <p className="mb-6 text-xs text-slate-400">
-                  Registriere jetzt dein AeroFLY-System, um deine Board-ID zu verwalten und dich direkt zu verbinden.
+                  Registriere jetzt dein AeroFLY-Board, um deine Board-ID zu verwalten und dich direkt zu verbinden.
                 </p>
                 <button
                   type="button"
@@ -664,9 +600,14 @@ export default function BoardsPage() {
                 })}
               </div>
             )}
-          </div>
+          </>
         )}
       </main>
+
+      {/* BottomNav nur auf Mobile anzeigen */}
+      <div className="lg:hidden">
+        <BottomNav />
+      </div>
     </div>
   );
 }
