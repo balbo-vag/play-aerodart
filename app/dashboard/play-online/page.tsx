@@ -309,63 +309,103 @@ export default function PlayOnlinePage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#02030a] font-mono text-xs uppercase tracking-[0.3em] text-slate-300">
-        Lade Online-Lobby...
+      <div className="flex min-h-screen items-center justify-center bg-[#05070f] text-slate-300">
+        <div className="flex flex-col items-center gap-4">
+          <span className="h-10 w-10 animate-spin rounded-full border-2 border-white/10 border-t-cyan-400 motion-reduce:animate-none" />
+          <span className="text-sm font-medium tracking-wide">Lade Online-Lobby...</span>
+        </div>
       </div>
     );
   }
 
+  const focusRing =
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070f]";
+  const chip =
+    "rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-medium text-slate-300";
+  const segment = (active: boolean) =>
+    `cursor-pointer rounded-xl px-2 py-2.5 text-sm font-semibold transition-colors ${focusRing} ${
+      active
+        ? "bg-white text-slate-950 shadow-[0_6px_20px_-8px_rgba(255,255,255,0.5)]"
+        : "text-slate-400 hover:bg-white/[0.06] hover:text-white"
+    }`;
+  const sectionLabel = "text-sm font-semibold text-slate-200";
+  const sectionHint = "text-xs text-slate-500";
+
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#02030a] pb-16 font-sans text-slate-100 selection:bg-cyan-400 selection:text-black lg:pl-64">
-      <div className="pointer-events-none absolute -top-40 left-1/4 h-[600px] w-[600px] rounded-full bg-indigo-600/15 blur-[170px]" />
-      <div className="pointer-events-none absolute right-[-10%] bottom-0 h-[550px] w-[550px] rounded-full bg-cyan-500/15 blur-[170px]" />
+    <div className="relative min-h-screen overflow-hidden bg-[#05070f] pb-16 font-sans text-slate-100 antialiased selection:bg-cyan-400 selection:text-black lg:pl-64">
+      {/* Hintergrund: feines Raster + ein ruhiger Lichtschein */}
+      <div
+        className="pointer-events-none absolute inset-0 opacity-[0.35]"
+        style={{
+          backgroundImage:
+            "linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px)",
+          backgroundSize: "48px 48px",
+          maskImage: "radial-gradient(ellipse at top, black 30%, transparent 75%)",
+          WebkitMaskImage: "radial-gradient(ellipse at top, black 30%, transparent 75%)",
+        }}
+      />
+      <div className="pointer-events-none absolute -top-56 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-indigo-600/20 blur-[160px]" />
 
       <Sidebar />
 
-      <main className="relative z-10 mx-auto max-w-4xl space-y-7 px-6 py-8 sm:py-10">
-        <motion.div
+      <main className="relative z-10 mx-auto max-w-6xl space-y-8 px-5 py-8 sm:px-8 sm:py-12">
+        {/* Header */}
+        <motion.header
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          className="flex flex-col gap-4 border-b border-white/[0.08] pb-6 sm:flex-row sm:items-end sm:justify-between"
+          className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between"
         >
-          <div>
+          <div className="space-y-4">
             <Link
               href="/dashboard"
-              className="mb-3 inline-flex items-center gap-1.5 font-mono text-[11px] text-slate-400 hover:text-cyan-300 transition-colors"
+              className={`inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-slate-400 transition-colors hover:border-white/20 hover:text-white ${focusRing}`}
             >
               ← Zurück zum Dashboard
             </Link>
-            <h1 className="flex items-center gap-3 font-mono text-3xl font-black tracking-tight text-white">
-              <span>🌐</span>
-              <span className="bg-gradient-to-r from-white via-indigo-300 to-cyan-300 bg-clip-text text-transparent">
-                ONLINE MATCHMAKING
-              </span>
-            </h1>
-            <p className="mt-1 font-mono text-xs text-slate-400">
-              Wähle deine Regeln & finde live einen passenden Gegner ({username} · {userElo} ELO)
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 backdrop-blur-xl">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
-            </span>
-            <div className="font-mono text-xs">
-              <span className="font-bold text-white">{playersInQueue}</span>{" "}
-              <span className="text-slate-400">in der Queue</span>
+            <div>
+              <h1 className="flex items-center gap-3 text-3xl font-bold tracking-tight text-white sm:text-4xl">
+                <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/[0.06] text-2xl ring-1 ring-white/10">🌐</span>
+                Online Matchmaking
+              </h1>
+              <p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-400">
+                Wähle deine Regeln & finde live einen passenden Gegner
+              </p>
             </div>
           </div>
-        </motion.div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] py-2 pl-2 pr-4 backdrop-blur-xl">
+              <span className="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-400 text-sm font-bold text-slate-950">
+                {username.charAt(0).toUpperCase()}
+              </span>
+              <div className="leading-tight">
+                <div className="text-sm font-semibold text-white">{username}</div>
+                <div className="text-xs tabular-nums text-slate-400">{userElo} ELO</div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2.5 rounded-2xl border border-emerald-400/20 bg-emerald-400/[0.06] px-4 py-3 backdrop-blur-xl">
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:animate-none" />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
+              </span>
+              <span className="text-sm">
+                <span className="font-semibold tabular-nums text-white">{playersInQueue}</span>{" "}
+                <span className="text-slate-400">in der Queue</span>
+              </span>
+            </div>
+          </div>
+        </motion.header>
 
         {error && (
-          <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 font-mono text-xs text-rose-300">
+          <div role="alert" className="flex items-start gap-3 rounded-2xl border border-rose-500/25 bg-rose-500/[0.08] px-4 py-3.5 text-sm text-rose-200">
+            <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-rose-400" />
             {error}
           </div>
         )}
 
         {statusNotice && (
-          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 font-mono text-xs text-amber-300">
+          <div role="status" className="flex items-start gap-3 rounded-2xl border border-amber-400/25 bg-amber-400/[0.08] px-4 py-3.5 text-sm text-amber-200">
+            <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-amber-400" />
             {statusNotice}
           </div>
         )}
@@ -377,35 +417,48 @@ export default function PlayOnlinePage() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -12 }}
-              className="rounded-3xl border border-indigo-400/35 bg-[#070b14]/95 p-10 text-center shadow-[0_0_50px_rgba(99,102,241,0.18)] backdrop-blur-2xl space-y-6"
+              className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-[#0a0e1a]/90 px-6 py-12 text-center backdrop-blur-2xl sm:py-16"
             >
-              <div className="mx-auto relative flex h-24 w-24 items-center justify-center">
-                <span className="absolute inset-0 rounded-full border-2 border-indigo-500/30 animate-ping" />
-                <span className="absolute inset-2 rounded-full border-2 border-t-cyan-400 border-r-indigo-400 border-b-transparent border-l-transparent animate-spin" />
-                <span className="text-3xl">🎯</span>
+              {/* Dartscheiben-Radar */}
+              <div className="relative mx-auto h-48 w-48">
+                <div
+                  className="absolute inset-0 rounded-full ring-1 ring-white/10"
+                  style={{
+                    background:
+                      "repeating-conic-gradient(from 9deg, rgba(255,255,255,0.06) 0deg 18deg, transparent 18deg 36deg)",
+                  }}
+                />
+                <div className="absolute inset-[16%] rounded-full border border-white/10" />
+                <div className="absolute inset-[32%] rounded-full border border-white/10" />
+                <div
+                  className="absolute inset-0 animate-[spin_2.6s_linear_infinite] rounded-full motion-reduce:animate-none"
+                  style={{ background: "conic-gradient(from 0deg, rgba(34,211,238,0.5), rgba(99,102,241,0.15) 60deg, transparent 90deg)" }}
+                />
+                <div className="absolute inset-[42%] rounded-full bg-emerald-500 ring-4 ring-[#0a0e1a]" />
+                <div className="absolute inset-[46%] rounded-full bg-rose-500 shadow-[0_0_24px_rgba(244,63,94,0.7)]" />
               </div>
 
-              <div className="space-y-1.5">
-                <h2 className="font-mono text-xl font-black uppercase tracking-wider text-white">
-                  Suche nach Gegner...
-                </h2>
-                <div className="font-mono text-2xl font-bold tabular-nums text-cyan-300">
+              <div className="mt-8 space-y-2">
+                <h2 className="text-xl font-semibold text-white">Suche nach Gegner...</h2>
+                <div className="text-5xl font-bold tabular-nums tracking-tight text-white">
                   {formatTimer(searchSeconds)}
                 </div>
               </div>
 
-              <div className="mx-auto flex max-w-md flex-wrap justify-center gap-2 font-mono text-[11px]">
-                <span className="rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-slate-300">{startScore}</span>
-                <span className="rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-slate-300">First to {legsToWin}</span>
-                <span className="rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-slate-300">{IN_MODES.find((m) => m.value === inMode)?.label}</span>
-                <span className="rounded-lg border border-white/10 bg-white/5 px-3 py-1 text-slate-300">{OUT_MODES.find((m) => m.value === outMode)?.label}</span>
-                <span className="rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-indigo-300">{ranked ? "Rangliste (ELO)" : "Unranked"}</span>
+              <div className="mx-auto mt-7 flex max-w-lg flex-wrap justify-center gap-2">
+                <span className={chip}>{startScore}</span>
+                <span className={chip}>First to {legsToWin}</span>
+                <span className={chip}>{IN_MODES.find((m) => m.value === inMode)?.label}</span>
+                <span className={chip}>{OUT_MODES.find((m) => m.value === outMode)?.label}</span>
+                <span className="rounded-full border border-indigo-400/30 bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-200">
+                  {ranked ? "Rangliste (ELO)" : "Unranked"}
+                </span>
               </div>
 
               <button
                 type="button"
                 onClick={handleCancelSearch}
-                className="cursor-pointer rounded-2xl border border-rose-500/40 bg-rose-500/15 px-8 py-3 font-mono text-xs font-bold uppercase tracking-wider text-rose-300 transition-all hover:bg-rose-500/25"
+                className={`mt-9 cursor-pointer rounded-full border border-white/15 bg-white/[0.04] px-7 py-3 text-sm font-semibold text-slate-200 transition-colors hover:border-rose-400/40 hover:bg-rose-500/10 hover:text-rose-200 ${focusRing}`}
               >
                 Suche abbrechen
               </button>
@@ -416,47 +469,65 @@ export default function PlayOnlinePage() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -12 }}
-              className="rounded-3xl bg-gradient-to-br from-white/[0.12] via-white/[0.03] to-indigo-500/20 p-px shadow-2xl"
+              className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]"
             >
-              <div className="space-y-6 rounded-[1.45rem] bg-[#070b14]/95 p-6 sm:p-8 backdrop-blur-2xl">
+              {/* Einstellungen */}
+              <div className="space-y-8 rounded-[2rem] border border-white/[0.08] bg-[#0a0e1a]/80 p-6 backdrop-blur-2xl sm:p-8">
                 {/* Spielmodus */}
-                <div className="space-y-2.5">
-                  <label className="block font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Spielmodus</label>
-                  <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-3">
+                  <label className={sectionLabel}>Spielmodus</label>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <button
                       type="button"
+                      aria-pressed={ranked}
                       onClick={() => setRanked(true)}
-                      className={`cursor-pointer rounded-2xl border p-4 text-left transition-all ${
-                        ranked ? "border-indigo-400 bg-indigo-500/20 shadow-[0_0_25px_rgba(99,102,241,0.25)]" : "border-white/10 bg-black/30 hover:border-white/20"
+                      className={`group relative cursor-pointer overflow-hidden rounded-2xl border p-5 text-left transition-colors ${focusRing} ${
+                        ranked
+                          ? "border-indigo-400/60 bg-gradient-to-br from-indigo-500/25 to-indigo-500/[0.04]"
+                          : "border-white/[0.08] bg-white/[0.02] hover:border-white/20"
                       }`}
                     >
-                      <div className="font-mono text-xs font-black uppercase text-white">🏆 Rangliste</div>
-                      <div className="mt-1 text-[11px] text-slate-400">Zählt für dein ELO-Rating</div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-2xl">🏆</span>
+                        <span className={`h-4 w-4 rounded-full border-2 ${ranked ? "border-indigo-300 bg-indigo-300 shadow-[inset_0_0_0_3px_#0a0e1a]" : "border-white/20"}`} />
+                      </div>
+                      <div className="mt-4 text-base font-semibold text-white">Rangliste</div>
+                      <div className="mt-1 text-sm text-slate-400">Zählt für dein ELO-Rating</div>
                     </button>
                     <button
                       type="button"
+                      aria-pressed={!ranked}
                       onClick={() => setRanked(false)}
-                      className={`cursor-pointer rounded-2xl border p-4 text-left transition-all ${
-                        !ranked ? "border-cyan-400 bg-cyan-500/20 shadow-[0_0_25px_rgba(34,211,238,0.25)]" : "border-white/10 bg-black/30 hover:border-white/20"
+                      className={`group relative cursor-pointer overflow-hidden rounded-2xl border p-5 text-left transition-colors ${focusRing} ${
+                        !ranked
+                          ? "border-cyan-400/60 bg-gradient-to-br from-cyan-500/20 to-cyan-500/[0.03]"
+                          : "border-white/[0.08] bg-white/[0.02] hover:border-white/20"
                       }`}
                     >
-                      <div className="font-mono text-xs font-black uppercase text-white">🎯 Freundschaftsspiel</div>
-                      <div className="mt-1 text-[11px] text-slate-400">Ohne ELO-Wertung</div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-2xl">🎯</span>
+                        <span className={`h-4 w-4 rounded-full border-2 ${!ranked ? "border-cyan-300 bg-cyan-300 shadow-[inset_0_0_0_3px_#0a0e1a]" : "border-white/20"}`} />
+                      </div>
+                      <div className="mt-4 text-base font-semibold text-white">Freundschaftsspiel</div>
+                      <div className="mt-1 text-sm text-slate-400">Ohne ELO-Wertung</div>
                     </button>
                   </div>
                 </div>
 
                 {/* Start-Score */}
-                <div className="space-y-2.5">
-                  <label className="block font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Start-Score</label>
+                <div className="space-y-3">
+                  <label className={sectionLabel}>Start-Score</label>
                   <div className="grid grid-cols-3 gap-3">
                     {SCORE_OPTIONS.map((score) => (
                       <button
                         type="button"
                         key={score}
+                        aria-pressed={startScore === score}
                         onClick={() => setStartScore(score)}
-                        className={`cursor-pointer rounded-2xl border py-3.5 font-mono text-base font-black transition-all ${
-                          startScore === score ? "border-cyan-400 bg-cyan-400 text-slate-950 shadow-[0_0_24px_rgba(34,211,238,0.35)]" : "border-white/10 bg-black/30 text-slate-300 hover:border-white/25 hover:text-white"
+                        className={`cursor-pointer rounded-2xl border py-5 text-3xl font-bold tabular-nums tracking-tight transition-colors ${focusRing} ${
+                          startScore === score
+                            ? "border-cyan-300 bg-cyan-400 text-slate-950 shadow-[0_12px_40px_-12px_rgba(34,211,238,0.7)]"
+                            : "border-white/[0.08] bg-white/[0.02] text-slate-300 hover:border-white/20 hover:text-white"
                         }`}
                       >
                         {score}
@@ -466,55 +537,52 @@ export default function PlayOnlinePage() {
                 </div>
 
                 {/* Legs */}
-                <div className="space-y-2.5">
-                  <label className="block font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Match-Länge (Legs)</label>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="space-y-3">
+                  <label className={sectionLabel}>Match-Länge (Legs)</label>
+                  <div className="grid grid-cols-2 gap-1 rounded-2xl bg-white/[0.03] p-1 ring-1 ring-white/[0.06] sm:grid-cols-4">
                     {LEGS_OPTIONS.map((opt) => (
                       <button
                         type="button"
                         key={opt.value}
+                        aria-pressed={legsToWin === opt.value}
                         onClick={() => setLegsToWin(opt.value)}
-                        className={`cursor-pointer rounded-2xl border p-3 text-center transition-all ${
-                          legsToWin === opt.value ? "border-cyan-400 bg-cyan-500/20 text-white shadow-[0_0_20px_rgba(34,211,238,0.2)]" : "border-white/10 bg-black/30 text-slate-400 hover:border-white/25 hover:text-white"
-                        }`}
+                        className={`${segment(legsToWin === opt.value)} py-3`}
                       >
-                        <div className="font-mono text-xs font-bold">{opt.label}</div>
-                        <div className="mt-0.5 font-mono text-[10px] text-slate-400">{opt.sub}</div>
+                        <div>{opt.label}</div>
+                        <div className="mt-0.5 text-xs font-medium text-slate-500">{opt.sub}</div>
                       </button>
                     ))}
                   </div>
                 </div>
 
                 {/* In / Out */}
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                  <div className="space-y-2.5">
-                    <label className="block font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Check-In Modus</label>
-                    <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                  <div className="space-y-3">
+                    <label className={sectionLabel}>Check-In Modus</label>
+                    <div className="grid grid-cols-3 gap-1 rounded-2xl bg-white/[0.03] p-1 ring-1 ring-white/[0.06]">
                       {IN_MODES.map((m) => (
                         <button
                           type="button"
                           key={m.value}
+                          aria-pressed={inMode === m.value}
                           onClick={() => setInMode(m.value)}
-                          className={`cursor-pointer rounded-xl border px-2 py-2.5 font-mono text-[11px] font-bold transition-all ${
-                            inMode === m.value ? "border-indigo-400 bg-indigo-500/25 text-white" : "border-white/10 bg-black/30 text-slate-400 hover:text-white"
-                          }`}
+                          className={segment(inMode === m.value)}
                         >
                           {m.label.replace(" In", "")}
                         </button>
                       ))}
                     </div>
                   </div>
-                  <div className="space-y-2.5">
-                    <label className="block font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">Check-Out Modus</label>
-                    <div className="grid grid-cols-3 gap-2">
+                  <div className="space-y-3">
+                    <label className={sectionLabel}>Check-Out Modus</label>
+                    <div className="grid grid-cols-3 gap-1 rounded-2xl bg-white/[0.03] p-1 ring-1 ring-white/[0.06]">
                       {OUT_MODES.map((m) => (
                         <button
                           type="button"
                           key={m.value}
+                          aria-pressed={outMode === m.value}
                           onClick={() => setOutMode(m.value)}
-                          className={`cursor-pointer rounded-xl border px-2 py-2.5 font-mono text-[11px] font-bold transition-all ${
-                            outMode === m.value ? "border-indigo-400 bg-indigo-500/25 text-white" : "border-white/10 bg-black/30 text-slate-400 hover:text-white"
-                          }`}
+                          className={segment(outMode === m.value)}
                         >
                           {m.label.replace(" Out", "")}
                         </button>
@@ -522,11 +590,37 @@ export default function PlayOnlinePage() {
                     </div>
                   </div>
                 </div>
+              </div>
 
-                <div className="border-t border-white/[0.08] pt-5 space-y-3">
+              {/* Zusammenfassung + Start */}
+              <aside className="lg:sticky lg:top-8 lg:self-start">
+                <div className="space-y-5 rounded-[2rem] border border-white/[0.08] bg-gradient-to-b from-white/[0.06] to-white/[0.01] p-6 backdrop-blur-2xl">
+                  <div className="flex items-baseline justify-between">
+                    <span className={sectionLabel}>Dein Match</span>
+                    <span className={sectionHint}>{ranked ? "Rangliste (ELO)" : "Unranked"}</span>
+                  </div>
+
+                  <div className="text-6xl font-bold tabular-nums tracking-tighter text-white">{startScore}</div>
+
+                  <dl className="divide-y divide-white/[0.06] text-sm">
+                    <div className="flex justify-between py-2.5">
+                      <dt className="text-slate-500">Legs</dt>
+                      <dd className="font-medium text-slate-200">First to {legsToWin}</dd>
+                    </div>
+                    <div className="flex justify-between py-2.5">
+                      <dt className="text-slate-500">Check-In</dt>
+                      <dd className="font-medium text-slate-200">{IN_MODES.find((m) => m.value === inMode)?.label}</dd>
+                    </div>
+                    <div className="flex justify-between py-2.5">
+                      <dt className="text-slate-500">Check-Out</dt>
+                      <dd className="font-medium text-slate-200">{OUT_MODES.find((m) => m.value === outMode)?.label}</dd>
+                    </div>
+                  </dl>
+
                   {matchingInQueue > 0 && (
-                    <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-center font-mono text-xs text-emerald-300">
-                      ⚡ {matchingInQueue} Spieler mit exakt diesen Einstellungen wartet gerade!
+                    <div className="flex items-start gap-2.5 rounded-2xl border border-emerald-400/25 bg-emerald-400/[0.08] px-4 py-3 text-sm text-emerald-200">
+                      <span>⚡</span>
+                      <span>{matchingInQueue} Spieler mit exakt diesen Einstellungen wartet gerade!</span>
                     </div>
                   )}
 
@@ -535,12 +629,12 @@ export default function PlayOnlinePage() {
                     whileTap={{ scale: 0.98 }}
                     type="button"
                     onClick={handleStartSearch}
-                    className="w-full cursor-pointer rounded-2xl bg-gradient-to-r from-indigo-500 via-cyan-400 to-indigo-500 py-4 font-mono text-sm font-black uppercase tracking-widest text-slate-950 shadow-[0_0_35px_rgba(34,211,238,0.35)] transition-all hover:brightness-110"
+                    className={`w-full cursor-pointer rounded-2xl bg-white py-4 text-base font-semibold text-slate-950 shadow-[0_16px_40px_-14px_rgba(255,255,255,0.55)] transition-colors hover:bg-cyan-300 ${focusRing}`}
                   >
                     Gegner suchen →
                   </motion.button>
                 </div>
-              </div>
+              </aside>
             </motion.section>
           )}
         </AnimatePresence>
@@ -553,52 +647,69 @@ export default function PlayOnlinePage() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#02030a]/80 p-4 backdrop-blur-lg"
           >
             <motion.div
-              initial={{ scale: 0.92, y: 20 }}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="found-match-title"
+              initial={{ scale: 0.94, y: 20 }}
               animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.92, y: 20 }}
-              className="w-full max-w-md rounded-3xl border border-cyan-400/35 bg-[#070b14] p-7 text-center shadow-[0_0_60px_rgba(34,211,238,0.25)] space-y-6"
+              exit={{ scale: 0.94, y: 20 }}
+              className="w-full max-w-lg overflow-hidden rounded-[2rem] border border-white/10 bg-[#0a0e1a] shadow-[0_40px_120px_-30px_rgba(34,211,238,0.35)]"
             >
-              <div className="inline-flex rounded-full border border-cyan-400/35 bg-cyan-500/15 px-3.5 py-1 font-mono text-[11px] font-bold uppercase tracking-widest text-cyan-300">
-                🎯 Gegner gefunden
-              </div>
-
-              <div className="space-y-1">
-                <p className="text-xs text-slate-400">Möchtest du gegen diesen Spieler antreten?</p>
-                <div className="pt-2 text-2xl font-black text-white">{foundMatch.opponentName}</div>
-                <div className="font-mono text-xs font-bold text-indigo-300">{foundMatch.opponentElo} ELO</div>
-              </div>
-
-              <div className="flex flex-wrap justify-center gap-2 font-mono text-[11px]">
-                <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-slate-300">{startScore}</span>
-                <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-slate-300">First to {legsToWin}</span>
-                <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-slate-300">{outMode.toUpperCase()} OUT</span>
-              </div>
-
-              {hasAccepted ? (
-                <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 py-3.5 font-mono text-xs text-emerald-300">
-                  ✓ Angenommen – warte auf Bestätigung von {foundMatch.opponentName}...
+              <div className="space-y-6 p-7 text-center">
+                <div id="found-match-title" className="inline-flex items-center gap-2 rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3.5 py-1 text-xs font-semibold text-cyan-200">
+                  🎯 Gegner gefunden
                 </div>
-              ) : (
-                <div className="grid grid-cols-2 gap-3 pt-1">
-                  <button
-                    type="button"
-                    onClick={handleDeclineAndContinue}
-                    className="cursor-pointer rounded-2xl border border-white/15 bg-white/5 py-3.5 font-mono text-xs font-bold uppercase text-slate-300 hover:border-rose-400/40 hover:bg-rose-500/15 hover:text-rose-300 transition-all"
-                  >
-                    Weitersuchen
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleAcceptMatch}
-                    className="cursor-pointer rounded-2xl bg-cyan-400 py-3.5 font-mono text-xs font-black uppercase text-slate-950 shadow-[0_0_24px_rgba(34,211,238,0.4)] hover:bg-cyan-300 transition-all"
-                  >
-                    Annehmen
-                  </button>
+
+                <p className="text-sm text-slate-400">Möchtest du gegen diesen Spieler antreten?</p>
+
+                {/* Versus */}
+                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+                  <div className="min-w-0 rounded-2xl bg-white/[0.03] p-4 ring-1 ring-white/[0.06]">
+                    <div className="truncate text-base font-semibold text-slate-300">{username}</div>
+                    <div className="mt-0.5 text-xs tabular-nums text-slate-500">{userElo} ELO</div>
+                  </div>
+                  <span className="text-sm font-bold text-slate-600">vs</span>
+                  <div className="min-w-0 rounded-2xl bg-gradient-to-br from-indigo-500/20 to-cyan-400/10 p-4 ring-1 ring-cyan-400/30">
+                    <div className="truncate text-lg font-bold text-white">{foundMatch.opponentName}</div>
+                    <div className="mt-0.5 text-xs font-semibold tabular-nums text-cyan-200">{foundMatch.opponentElo} ELO</div>
+                  </div>
                 </div>
-              )}
+
+                <div className="flex flex-wrap justify-center gap-2">
+                  <span className={chip}>{startScore}</span>
+                  <span className={chip}>First to {legsToWin}</span>
+                  <span className={chip}>{outMode.toUpperCase()} OUT</span>
+                </div>
+              </div>
+
+              <div className="border-t border-white/[0.06] bg-white/[0.02] p-5">
+                {hasAccepted ? (
+                  <div role="status" className="flex items-center justify-center gap-2.5 rounded-2xl border border-emerald-400/25 bg-emerald-400/[0.08] py-3.5 text-sm text-emerald-200">
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-emerald-300/30 border-t-emerald-300 motion-reduce:animate-none" />
+                    ✓ Angenommen – warte auf Bestätigung von {foundMatch.opponentName}...
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={handleDeclineAndContinue}
+                      className={`cursor-pointer rounded-2xl border border-white/15 bg-transparent py-3.5 text-sm font-semibold text-slate-300 transition-colors hover:border-rose-400/40 hover:bg-rose-500/10 hover:text-rose-200 ${focusRing}`}
+                    >
+                      Weitersuchen
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleAcceptMatch}
+                      className={`cursor-pointer rounded-2xl bg-cyan-400 py-3.5 text-sm font-semibold text-slate-950 shadow-[0_12px_32px_-10px_rgba(34,211,238,0.8)] transition-colors hover:bg-cyan-300 ${focusRing}`}
+                    >
+                      Annehmen
+                    </button>
+                  </div>
+                )}
+              </div>
             </motion.div>
           </motion.div>
         )}
