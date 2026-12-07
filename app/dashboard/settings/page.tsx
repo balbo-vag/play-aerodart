@@ -27,6 +27,9 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]["id"];
 
+const FOCUS_RING =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070f]";
+
 function Toggle({ checked, onChange, label }: { checked: boolean; onChange: () => void; label: string }) {
   return (
     <button
@@ -35,16 +38,14 @@ function Toggle({ checked, onChange, label }: { checked: boolean; onChange: () =
       aria-checked={checked}
       aria-label={label}
       onClick={onChange}
-      className={`relative h-7 w-12 shrink-0 cursor-pointer rounded-full border transition-all duration-300 ${
-        checked
-          ? "border-transparent bg-cyan-400 shadow-[0_0_22px_rgba(34,211,238,0.5)]"
-          : "border-white/10 bg-white/10"
+      className={`relative h-7 w-12 shrink-0 cursor-pointer rounded-full transition-colors duration-300 ${FOCUS_RING} ${
+        checked ? "bg-cyan-400" : "bg-white/[0.12]"
       }`}
     >
       <motion.span
         layout
         transition={{ type: "spring", stiffness: 500, damping: 32 }}
-        className={`absolute top-1 h-5 w-5 rounded-full bg-slate-950 shadow-md ${checked ? "right-1" : "left-1"}`}
+        className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow-md ${checked ? "right-1" : "left-1"}`}
       />
     </button>
   );
@@ -65,19 +66,19 @@ function Row({
 }) {
   return (
     <div
-      className={`group flex flex-col gap-3 rounded-2xl border border-white/[0.06] bg-black/30 p-4 transition-all duration-300 hover:border-cyan-500/30 hover:bg-black/40 sm:flex-row sm:items-center sm:justify-between ${
+      className={`flex flex-col gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 transition-colors duration-200 hover:border-white/[0.16] sm:flex-row sm:items-center sm:justify-between ${
         disabled ? "opacity-45" : ""
       }`}
     >
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-3.5">
         {icon && (
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-base transition-colors group-hover:border-cyan-500/35 group-hover:bg-cyan-500/10">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/[0.05] text-lg ring-1 ring-white/10">
             {icon}
           </span>
         )}
         <div>
-          <span className="block text-xs font-bold text-white">{title}</span>
-          <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-400">{desc}</span>
+          <span className="block text-sm font-semibold text-white">{title}</span>
+          <span className="mt-0.5 block text-sm leading-relaxed text-slate-400">{desc}</span>
         </div>
       </div>
       <div className="shrink-0">{children}</div>
@@ -97,15 +98,16 @@ function Segmented<T extends string | number>({
   idPrefix: string;
 }) {
   return (
-    <div className="flex gap-1 rounded-xl border border-white/10 bg-white/5 p-1">
+    <div className="flex gap-1 rounded-2xl bg-white/[0.03] p-1 ring-1 ring-white/[0.06]">
       {options.map((o) => {
         const active = o.value === value;
         return (
           <button
             type="button"
             key={String(o.value)}
+            aria-pressed={active}
             onClick={() => onChange(o.value)}
-            className={`relative cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+            className={`relative cursor-pointer rounded-xl px-3.5 py-2 text-sm font-semibold tabular-nums transition-colors ${FOCUS_RING} ${
               active ? "text-slate-950" : "text-slate-400 hover:text-white"
             }`}
           >
@@ -113,7 +115,7 @@ function Segmented<T extends string | number>({
               <motion.span
                 layoutId={`seg-${idPrefix}`}
                 transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                className="absolute inset-0 rounded-lg bg-cyan-400 shadow-[0_0_18px_rgba(34,211,238,0.5)]"
+                className="absolute inset-0 rounded-xl bg-white shadow-[0_6px_20px_-8px_rgba(255,255,255,0.5)]"
               />
             )}
             <span className="relative">{o.label}</span>
@@ -136,23 +138,23 @@ function Card({
   children: React.ReactNode;
 }) {
   return (
-    <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-white/[0.12] via-white/[0.03] to-cyan-500/20 p-px shadow-xl">
-      <div className="relative space-y-5 rounded-[1.45rem] bg-[#070b14]/95 p-6 backdrop-blur-2xl">
-        <div className="pointer-events-none absolute -right-20 -top-20 h-52 w-52 rounded-full bg-cyan-500/10 blur-[80px]" />
-        <div className="relative flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-2xl border border-cyan-500/35 bg-cyan-500/10 text-lg shadow-[0_0_22px_rgba(34,211,238,0.25)]">
+    <section className="relative overflow-hidden rounded-[2rem] border border-white/[0.08] bg-[#0a0e1a]/80 p-6 backdrop-blur-2xl sm:p-7">
+      <div className="relative space-y-6">
+        <div className="flex items-center gap-3.5">
+          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/[0.06] text-xl ring-1 ring-white/10">
             {icon}
           </span>
           <div>
-            <h2 className="font-mono text-sm font-bold uppercase tracking-[0.16em] text-cyan-300">{title}</h2>
-            {subtitle && <p className="mt-0.5 text-[11px] text-slate-500">{subtitle}</p>}
+            <h2 className="text-lg font-semibold tracking-tight text-white">{title}</h2>
+            {subtitle && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
           </div>
         </div>
-        <div className="relative space-y-3">{children}</div>
+        <div className="space-y-3">{children}</div>
       </div>
     </section>
   );
 }
+
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -257,42 +259,56 @@ export default function SettingsPage() {
 
   if (loading) {
     return (
-      <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#02030a] font-mono text-slate-100">
-        <span className="text-xs uppercase tracking-[0.3em] text-slate-300">Lade Einstellungen...</span>
+      <div className="flex min-h-screen items-center justify-center bg-[#05070f] font-sans text-slate-300">
+        <div className="flex flex-col items-center gap-4">
+          <span className="h-10 w-10 animate-spin rounded-full border-2 border-white/10 border-t-cyan-400 motion-reduce:animate-none" />
+          <span className="text-sm font-medium tracking-wide">Lade Einstellungen...</span>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="relative flex min-h-screen overflow-hidden bg-[#02030a] font-sans text-slate-100 selection:bg-cyan-400 selection:text-black">
+    <div className="relative flex min-h-screen overflow-hidden bg-[#05070f] font-sans text-slate-100 antialiased selection:bg-cyan-400 selection:text-black">
+      {/* Hintergrund: feines Raster + ein ruhiger Lichtschein */}
+      <div
+        className="pointer-events-none absolute inset-0 opacity-[0.35]"
+        style={{
+          backgroundImage:
+            "linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px)",
+          backgroundSize: "48px 48px",
+          maskImage: "radial-gradient(ellipse at top, black 30%, transparent 75%)",
+          WebkitMaskImage: "radial-gradient(ellipse at top, black 30%, transparent 75%)",
+        }}
+      />
+      <div className="pointer-events-none absolute -top-56 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-indigo-600/20 blur-[160px]" />
+
       <Sidebar />
 
-      <main className="relative z-10 mx-auto max-w-5xl flex-1 space-y-7 p-6 pb-28 lg:ml-64 lg:p-10">
+      <main className="relative z-10 mx-auto max-w-5xl flex-1 space-y-8 p-5 pb-28 sm:p-8 lg:ml-64 lg:p-10">
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          className="flex flex-col gap-5 border-b border-white/[0.08] pb-6 sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between"
         >
-          <div>
-            <h1 className="flex items-center gap-3 font-mono text-3xl font-black tracking-tight text-white">
-              <span>⚙️</span>
-              <span className="bg-gradient-to-r from-white via-cyan-300 to-white bg-clip-text text-transparent">
-                EINSTELLUNGEN
-              </span>
+          <div className="space-y-3">
+            <h1 className="flex items-center gap-3 text-3xl font-bold tracking-tight text-white sm:text-4xl">
+              <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/[0.06] text-2xl ring-1 ring-white/10">⚙️</span>
+              EINSTELLUNGEN
             </h1>
-            <p className="mt-1 font-mono text-xs text-slate-400">
+            <p className="max-w-xl text-base leading-relaxed text-slate-400">
               Verwalte deine Profil-Optionen, Status & Match-Präferenzen
             </p>
           </div>
 
           {activeTab !== "support" && (
             <motion.button
-              whileHover={{ scale: 1.04 }}
-              whileTap={{ scale: 0.95 }}
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.97 }}
               onClick={handleSaveAll}
-              className="group relative cursor-pointer overflow-hidden rounded-xl bg-cyan-400 px-7 py-3 font-mono text-xs font-black uppercase tracking-wider text-slate-950 shadow-[0_0_30px_rgba(34,211,238,0.4)]"
+              className={`cursor-pointer rounded-full bg-white px-8 py-3 text-sm font-semibold text-slate-950 shadow-[0_16px_40px_-14px_rgba(255,255,255,0.55)] transition-colors hover:bg-cyan-300 ${FOCUS_RING}`}
             >
-              <span className="relative z-10">Speichern</span>
+              Speichern
             </motion.button>
           )}
         </motion.div>
@@ -304,7 +320,7 @@ export default function SettingsPage() {
               animate={{ opacity: 1, y: 0, height: "auto" }}
               exit={{ opacity: 0, y: -12, height: 0 }}
             >
-              <div className="flex items-center gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 font-mono text-xs text-emerald-300 backdrop-blur-xl">
+              <div role="status" className="flex items-center gap-3 rounded-2xl border border-emerald-400/25 bg-emerald-400/[0.08] px-4 py-3.5 text-sm text-emerald-200">
                 <span className="grid h-6 w-6 place-items-center rounded-full bg-emerald-400/20">✓</span>
                 Einstellungen erfolgreich gespeichert!
               </div>
@@ -312,22 +328,23 @@ export default function SettingsPage() {
           )}
         </AnimatePresence>
 
-        <div className="flex gap-1.5 overflow-x-auto rounded-2xl border border-white/[0.08] bg-white/[0.03] p-1.5 backdrop-blur-2xl">
+        <div className="flex gap-1 overflow-x-auto rounded-2xl bg-white/[0.03] p-1 ring-1 ring-white/[0.06]">
           {TABS.map((tab) => {
             const active = activeTab === tab.id;
             return (
               <button
                 type="button"
                 key={tab.id}
+                aria-pressed={active}
                 onClick={() => setActiveTab(tab.id)}
-                className={`relative flex flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 font-mono text-xs font-bold transition-colors ${
-                  active ? "text-cyan-300" : "text-slate-400 hover:text-white"
+                className={`relative flex flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${FOCUS_RING} ${
+                  active ? "text-slate-950" : "text-slate-400 hover:text-white"
                 }`}
               >
                 {active && (
                   <motion.span
                     layoutId="settings-tab-pill"
-                    className="absolute inset-0 rounded-xl border border-cyan-400/35 bg-cyan-400/10 shadow-[0_0_25px_rgba(34,211,238,0.18)]"
+                    className="absolute inset-0 rounded-xl bg-white shadow-[0_6px_20px_-8px_rgba(255,255,255,0.5)]"
                   />
                 )}
                 <span className="relative">{tab.icon}</span>
@@ -347,19 +364,23 @@ export default function SettingsPage() {
           >
             {activeTab === "profile" && (
               <>
-                <div className="relative overflow-hidden rounded-3xl border border-white/[0.08] bg-gradient-to-br from-white/[0.06] to-transparent p-6 backdrop-blur-2xl">
+                <div className="relative overflow-hidden rounded-[2rem] border border-white/[0.08] bg-[#0a0e1a]/80 p-6 backdrop-blur-2xl sm:p-7">
+                  <div className="pointer-events-none absolute -right-20 -top-24 h-56 w-56 rounded-full bg-indigo-500/20 blur-[90px]" />
                   <div className="relative flex items-center gap-5">
                     <div className="relative shrink-0">
-                      <div className="relative grid h-16 w-16 place-items-center rounded-full bg-gradient-to-tr from-cyan-400 to-blue-600 text-2xl font-black uppercase text-slate-950">
+                      <div
+                        className="relative grid h-20 w-20 place-items-center rounded-3xl text-3xl font-bold uppercase text-slate-950"
+                        style={{ background: "linear-gradient(135deg, #22d3ee, #818cf8)" }}
+                      >
                         {username?.[0] || "U"}
                       </div>
                       <span
-                        className={`absolute bottom-0 right-0 h-4 w-4 rounded-full border-[3px] border-[#070b14] ${currentStatus.dot}`}
+                        className={`absolute -bottom-1 -right-1 h-5 w-5 rounded-full border-[3px] border-[#0a0e1a] ${currentStatus.dot}`}
                       />
                     </div>
                     <div className="min-w-0">
-                      <div className="truncate text-xl font-black text-white">{username || "Spieler"}</div>
-                      <div className="mt-1 font-mono text-xs text-slate-400">
+                      <div className="truncate text-2xl font-bold tracking-tight text-white">{username || "Spieler"}</div>
+                      <div className="mt-1 text-sm text-slate-400">
                         {currentStatus.icon} {currentStatus.label}
                       </div>
                     </div>
@@ -367,18 +388,18 @@ export default function SettingsPage() {
                 </div>
 
                 <Card title="Spieler-Profil & Status" subtitle="Wird in Supabase gespeichert" icon="👤">
-                  <div className="space-y-1.5">
-                    <label className="block font-mono text-xs text-slate-400">Benutzername</label>
+                  <div className="space-y-2">
+                    <label className="block text-sm font-medium text-slate-300">Benutzername</label>
                     <input
                       type="text"
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
-                      className="w-full rounded-xl border border-white/[0.1] bg-black/40 px-4 py-3 font-mono text-sm text-white focus:outline-none"
+                      className="w-full rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-base text-white transition-colors focus:border-cyan-300/60 focus:bg-white/[0.05] focus:outline-none focus:ring-2 focus:ring-cyan-300/20"
                     />
                   </div>
 
-                  <div className="space-y-1.5">
-                    <label className="block font-mono text-xs text-slate-400">Online-Status</label>
+                  <div className="space-y-2">
+                    <label className="block text-sm font-medium text-slate-300">Online-Status</label>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                       {STATUS_OPTIONS.map((s) => {
                         const active = userStatus === s.value;
@@ -386,11 +407,12 @@ export default function SettingsPage() {
                           <button
                             type="button"
                             key={s.value}
+                            aria-pressed={active}
                             onClick={() => setUserStatus(s.value)}
-                            className={`cursor-pointer rounded-xl border px-3 py-3 font-mono text-xs font-bold transition-all ${
+                            className={`cursor-pointer rounded-2xl border px-3 py-3 text-sm font-semibold transition-colors ${FOCUS_RING} ${
                               active
-                                ? "border-cyan-400 bg-cyan-500/20 text-white shadow-[0_0_22px_rgba(34,211,238,0.25)]"
-                                : "border-white/10 bg-black/30 text-slate-400"
+                                ? "border-cyan-300/70 bg-cyan-400/[0.14] text-white shadow-[inset_0_0_0_1px_rgba(103,232,249,0.25)]"
+                                : "border-white/[0.08] bg-white/[0.02] text-slate-400 hover:border-white/20 hover:text-white"
                             }`}
                           >
                             {s.icon} {s.label}

@@ -153,16 +153,16 @@ export default function MatchesPage() {
     { id: "running", label: "Läuft", count: runningCount },
   ];
 
+  const focusRing =
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070f]";
+
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#02030a] pb-36 font-sans text-slate-100 selection:bg-cyan-400 selection:text-black lg:pl-64">
+    <div className="relative min-h-screen overflow-hidden bg-[#05070f] pb-36 font-sans text-slate-100 antialiased selection:bg-cyan-400 selection:text-black lg:pl-64">
       <style>{`
-        @keyframes mp-aurora { 0%,100% { transform: translate(0,0) scale(1) } 33% { transform: translate(50px,-30px) scale(1.12) } 66% { transform: translate(-40px,25px) scale(.95) } }
-        @keyframes mp-shimmer { to { background-position: 200% center } }
-        @keyframes mp-pulse { 0%,100% { opacity: .55 } 50% { opacity: 1 } }
         @keyframes mp-spin { to { transform: rotate(360deg) } }
         .mp-card::before {
           content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-          background: radial-gradient(360px circle at var(--mx,50%) var(--my,50%), rgba(34,211,238,.13), transparent 60%);
+          background: radial-gradient(420px circle at var(--mx,50%) var(--my,50%), rgba(34,211,238,.10), transparent 60%);
           opacity: 0; transition: opacity .3s;
         }
         .mp-card:hover::before { opacity: 1 }
@@ -171,76 +171,70 @@ export default function MatchesPage() {
         }
       `}</style>
 
-      {/* Hintergrund */}
+      {/* Hintergrund: feines Raster + ein ruhiger Lichtschein */}
       <div
         className="pointer-events-none absolute inset-0 opacity-[0.35]"
         style={{
           backgroundImage:
-            "linear-gradient(rgba(148,163,184,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,.08) 1px, transparent 1px)",
-          backgroundSize: "56px 56px",
-          maskImage: "radial-gradient(ellipse at 50% 0%, black 20%, transparent 75%)",
-          WebkitMaskImage: "radial-gradient(ellipse at 50% 0%, black 20%, transparent 75%)",
+            "linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px)",
+          backgroundSize: "48px 48px",
+          maskImage: "radial-gradient(ellipse at top, black 30%, transparent 75%)",
+          WebkitMaskImage: "radial-gradient(ellipse at top, black 30%, transparent 75%)",
         }}
       />
-      <div className="pointer-events-none absolute -top-40 left-1/4 h-[680px] w-[680px] rounded-full bg-cyan-500/15 blur-[170px]" style={{ animation: "mp-aurora 20s ease-in-out infinite" }} />
-      <div className="pointer-events-none absolute right-[-10%] top-1/4 h-[620px] w-[620px] rounded-full bg-indigo-600/15 blur-[170px]" style={{ animation: "mp-aurora 25s ease-in-out infinite reverse" }} />
-      <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.6) 100%)" }} />
+      <div className="pointer-events-none absolute -top-56 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-indigo-600/20 blur-[160px]" />
 
       <Sidebar />
 
-      <main className="relative z-10 mx-auto max-w-5xl space-y-7 px-6 py-10">
+      <main className="relative z-10 mx-auto max-w-5xl space-y-8 px-5 py-10 sm:px-8 sm:py-12">
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-          className="space-y-3"
+          className="space-y-4"
         >
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.25em] text-slate-300 backdrop-blur-xl">
-            <span className="h-1.5 w-1.5 rounded-full bg-cyan-300 shadow-[0_0_10px_#22d3ee]" />
+          <span className="inline-flex items-center gap-2 rounded-full border border-cyan-300/20 bg-cyan-300/[0.06] px-3 py-1 text-xs font-medium text-cyan-100">
+            <span className="h-1.5 w-1.5 rounded-full bg-cyan-300" />
             Historie
           </span>
-          <h1 className="text-4xl font-black tracking-tight text-white sm:text-5xl">
-            Deine{" "}
-            <span
-              className="bg-clip-text text-transparent"
-              style={{
-                backgroundImage: "linear-gradient(90deg,#67e8f9,#3b82f6,#a78bfa,#67e8f9)",
-                backgroundSize: "200% auto",
-                animation: "mp-shimmer 6s linear infinite",
-              }}
-            >
-              Matches
-            </span>{" "}
-            & Historie
+          <h1 className="text-4xl font-bold leading-[1.05] tracking-tight text-white sm:text-5xl">
+            Deine Matches & Historie
           </h1>
-          <p className="text-xs text-slate-400">
+          <p className="max-w-xl text-base leading-relaxed text-slate-400">
             Nur Spiele, die mit deinem Account ("{currentUsername || "Lade..."}") absolviert wurden.
           </p>
         </motion.div>
 
         {/* Filter */}
         {!loading && matches.length > 0 && (
-          <div className="flex w-fit gap-1.5 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-1.5 backdrop-blur-2xl">
+          <div className="flex w-fit gap-1 rounded-2xl bg-white/[0.03] p-1 ring-1 ring-white/[0.06]">
             {FILTERS.map((f) => {
               const active = filter === f.id;
               return (
                 <button
                   type="button"
                   key={f.id}
+                  aria-pressed={active}
                   onClick={() => setFilter(f.id)}
-                  className={`relative flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 font-mono text-xs font-bold transition-colors ${
-                    active ? "text-cyan-300" : "text-slate-400 hover:text-white"
+                  className={`relative flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${focusRing} ${
+                    active ? "text-slate-950" : "text-slate-400 hover:text-white"
                   }`}
                 >
                   {active && (
                     <motion.span
                       layoutId="matches-filter-pill"
                       transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                      className="absolute inset-0 rounded-xl border border-cyan-400/35 bg-cyan-400/10 shadow-[0_0_22px_rgba(34,211,238,0.18)]"
+                      className="absolute inset-0 rounded-xl bg-white shadow-[0_6px_20px_-8px_rgba(255,255,255,0.5)]"
                     />
                   )}
                   <span className="relative">{f.label}</span>
-                  <span className="relative rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[10px] tabular-nums">{f.count}</span>
+                  <span
+                    className={`relative rounded-full px-2 py-0.5 text-xs tabular-nums ${
+                      active ? "bg-slate-950/10 text-slate-700" : "bg-white/[0.06] text-slate-400"
+                    }`}
+                  >
+                    {f.count}
+                  </span>
                 </button>
               );
             })}
@@ -248,40 +242,40 @@ export default function MatchesPage() {
         )}
 
         {loading ? (
-          <div className="flex flex-col items-center gap-5 py-20">
-            <div className="relative h-14 w-14">
-              <div className="absolute inset-0 rounded-full border-2 border-transparent border-r-cyan-400/40 border-t-cyan-400" style={{ animation: "mp-spin 1.1s linear infinite" }} />
-              <div className="absolute inset-[22px] rounded-full bg-cyan-300 shadow-[0_0_18px_#22d3ee]" style={{ animation: "mp-pulse 1.4s ease-in-out infinite" }} />
-            </div>
-            <span className="font-mono text-xs uppercase tracking-[0.25em] text-cyan-400">Lade deine Matches...</span>
+          <div className="flex flex-col items-center gap-4 py-24">
+            <span
+              className="h-10 w-10 rounded-full border-2 border-white/10 border-t-cyan-400"
+              style={{ animation: "mp-spin 1s linear infinite" }}
+            />
+            <span className="text-sm font-medium text-slate-400">Lade deine Matches...</span>
           </div>
         ) : matches.length === 0 ? (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="relative space-y-3 overflow-hidden rounded-3xl border border-dashed border-white/10 bg-white/[0.02] p-12 text-center backdrop-blur-xl"
+            className="relative overflow-hidden rounded-[2rem] border border-dashed border-white/10 bg-white/[0.02] px-6 py-16 text-center"
           >
-            <div className="pointer-events-none absolute -top-16 left-1/2 h-48 w-48 -translate-x-1/2 rounded-full bg-cyan-500/10 blur-[70px]" />
-            <span className="relative text-5xl">🎯</span>
-            <h3 className="relative text-lg font-bold text-white">Noch keine eigenen Matches</h3>
-            <p className="relative text-xs text-slate-400">
+            <div className="pointer-events-none absolute -top-20 left-1/2 h-48 w-48 -translate-x-1/2 rounded-full bg-indigo-500/15 blur-[80px]" />
+            <div className="relative mx-auto grid h-16 w-16 place-items-center rounded-3xl bg-white/[0.05] text-4xl ring-1 ring-white/10">🎯</div>
+            <h3 className="relative mt-5 text-xl font-semibold text-white">Noch keine eigenen Matches</h3>
+            <p className="relative mx-auto mt-2 max-w-sm text-sm leading-relaxed text-slate-400">
               Starte ein neues Spiel, um deine Statistiken hier einzusehen.
             </p>
             <motion.button
-              whileHover={{ scale: 1.04 }}
-              whileTap={{ scale: 0.96 }}
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.97 }}
               onClick={() => router.push("/dashboard/new-game")}
-              className="relative mt-2 cursor-pointer rounded-xl bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-500 px-6 py-3 text-xs font-bold uppercase tracking-wider text-slate-950 shadow-[0_0_28px_rgba(34,211,238,0.35)] transition-shadow hover:shadow-[0_0_42px_rgba(34,211,238,0.55)]"
+              className={`relative mt-6 cursor-pointer rounded-full bg-white px-7 py-3 text-sm font-semibold text-slate-950 shadow-[0_16px_40px_-14px_rgba(255,255,255,0.55)] transition-colors hover:bg-cyan-300 ${focusRing}`}
             >
               Neues Spiel starten
             </motion.button>
           </motion.div>
         ) : filtered.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-white/10 bg-white/[0.02] p-10 text-center font-mono text-xs text-slate-500">
+          <div className="rounded-[2rem] border border-dashed border-white/10 bg-white/[0.02] px-6 py-12 text-center text-sm text-slate-500">
             Keine Matches in dieser Ansicht.
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {filtered.map((match, i) => {
               const mId = match.matchId || match.id;
               const mode = match.startScore ? `X01 (${match.startScore})` : "Match";
@@ -304,46 +298,50 @@ export default function MatchesPage() {
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: Math.min(i, 8) * 0.06, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                  whileHover={{ y: -3 }}
+                  whileHover={{ y: -2 }}
                   onMouseMove={(e) => {
                     const r = e.currentTarget.getBoundingClientRect();
                     e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
                     e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
                   }}
-                  className="mp-card group relative flex flex-col justify-between gap-4 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.035] p-5 backdrop-blur-xl transition-colors duration-300 hover:border-cyan-500/30 sm:flex-row sm:items-center"
+                  className="mp-card group relative flex flex-col justify-between gap-5 overflow-hidden rounded-3xl border border-white/[0.08] bg-[#0a0e1a]/80 p-5 pl-7 backdrop-blur-xl transition-colors duration-300 hover:border-white/20 sm:flex-row sm:items-center"
                 >
                   {/* Status-Streifen */}
                   <span
-                    className={`absolute inset-y-0 left-0 w-1 ${
-                      isCompleted
-                        ? "bg-gradient-to-b from-emerald-300 to-cyan-400 shadow-[0_0_14px_rgba(52,211,153,0.6)]"
-                        : "bg-gradient-to-b from-amber-300 to-orange-500 shadow-[0_0_14px_rgba(251,191,36,0.6)]"
+                    className={`absolute inset-y-4 left-3 w-1 rounded-full ${
+                      isCompleted ? "bg-emerald-400" : "bg-amber-400"
                     }`}
                   />
 
-                  <div className="relative min-w-0 space-y-2 pl-2">
-                    <div className="flex flex-wrap items-center gap-2 font-mono text-[10px]">
-                      <span className="rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-0.5 font-bold text-cyan-300">
+                  <div className="relative min-w-0 space-y-2.5">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span
+                        className={`rounded-full px-2.5 py-1 font-semibold ${
+                          isCompleted
+                            ? "bg-emerald-400/10 text-emerald-200 ring-1 ring-emerald-400/20"
+                            : "bg-amber-400/10 text-amber-200 ring-1 ring-amber-400/20"
+                        }`}
+                      >
                         {mode} • {isCompleted ? "BEENDET" : "LÄUFT"}
                       </span>
-                      <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 font-bold text-amber-300">
+                      <span className="rounded-full bg-white/[0.05] px-2.5 py-1 font-medium text-slate-300 ring-1 ring-white/10">
                         STATS COUNTED
                       </span>
-                      <span className="text-slate-400">{dateStr}</span>
+                      <span className="tabular-nums text-slate-500">{dateStr}</span>
                     </div>
 
-                    <h3 className="truncate text-lg font-bold text-white transition-colors group-hover:text-cyan-300">
+                    <h3 className="truncate text-xl font-semibold tracking-tight text-white">
                       {playersText}
                     </h3>
 
                     {match.winner && (
-                      <p className="font-mono text-xs text-amber-400">
-                        🏆 Gewinner: <strong className="text-white">{match.winner}</strong>
+                      <p className="text-sm text-slate-400">
+                        🏆 Gewinner: <strong className="font-semibold text-white">{match.winner}</strong>
                       </p>
                     )}
                   </div>
 
-                  <div className="relative flex shrink-0 items-center gap-3">
+                  <div className="relative flex shrink-0 items-center gap-2.5">
                     <AnimatePresence mode="wait" initial={false}>
                       {isConfirming ? (
                         <motion.div
@@ -358,13 +356,13 @@ export default function MatchesPage() {
                               setConfirmId(null);
                               handleDeleteMatch(mId);
                             }}
-                            className="cursor-pointer rounded-xl border border-rose-400/60 bg-rose-500/30 px-3.5 py-2 text-xs font-bold text-rose-100 shadow-[0_0_20px_rgba(244,63,94,0.3)] transition-all hover:bg-rose-500/50"
+                            className="cursor-pointer rounded-full bg-rose-500 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-rose-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300/70"
                           >
                             Sicher löschen?
                           </button>
                           <button
                             onClick={() => setConfirmId(null)}
-                            className="cursor-pointer rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-slate-300 transition-all hover:bg-white/10"
+                            className={`cursor-pointer rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-white ${focusRing}`}
                           >
                             Abbrechen
                           </button>
@@ -377,7 +375,7 @@ export default function MatchesPage() {
                           exit={{ opacity: 0 }}
                           whileTap={{ scale: 0.95 }}
                           onClick={() => setConfirmId(mId)}
-                          className="cursor-pointer rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs font-bold text-rose-300 transition-all hover:bg-rose-500/20 hover:shadow-[0_0_20px_rgba(244,63,94,0.2)]"
+                          className="cursor-pointer rounded-full border border-white/10 bg-transparent px-4 py-2 text-sm font-medium text-slate-400 transition-colors hover:border-rose-400/40 hover:bg-rose-500/10 hover:text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300/60"
                         >
                           🗑️ Löschen
                         </motion.button>
@@ -385,10 +383,10 @@ export default function MatchesPage() {
                     </AnimatePresence>
 
                     <motion.button
-                      whileHover={{ scale: 1.04 }}
-                      whileTap={{ scale: 0.95 }}
+                      whileHover={{ scale: 1.03 }}
+                      whileTap={{ scale: 0.96 }}
                       onClick={() => router.push(`/dashboard/matches/${mId}`)}
-                      className="cursor-pointer rounded-xl border border-cyan-500/40 bg-slate-900 px-4 py-2 font-mono text-xs font-bold text-cyan-300 transition-all hover:bg-cyan-400 hover:text-slate-950 hover:shadow-[0_0_25px_rgba(34,211,238,0.45)]"
+                      className={`cursor-pointer rounded-full bg-white px-5 py-2 text-sm font-semibold text-slate-950 transition-colors hover:bg-cyan-300 ${focusRing}`}
                     >
                       Details ➔
                     </motion.button>

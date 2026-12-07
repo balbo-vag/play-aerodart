@@ -18,18 +18,18 @@ import { supabase } from "@/lib/supabase";
 /*  Kleine UI-Bausteine (nur Darstellung, keine Spiellogik)            */
 /* ------------------------------------------------------------------ */
 
+const FOCUS_RING =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070f]";
+
 function SectionLabel({ step, children }: { step?: number; children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-2.5">
+    <div className="flex items-center gap-3">
       {step !== undefined && (
-        <span className="grid h-5 w-5 place-items-center rounded-md border border-cyan-400/40 bg-cyan-400/10 text-[10px] font-black text-cyan-300">
+        <span className="grid h-6 w-6 place-items-center rounded-full bg-white/[0.08] text-xs font-bold tabular-nums text-slate-200 ring-1 ring-white/10">
           {step}
         </span>
       )}
-      <label className="block text-[11px] font-black uppercase tracking-[0.22em] text-cyan-300">
-        {children}
-      </label>
-      <span className="h-px flex-1 bg-gradient-to-r from-cyan-400/30 to-transparent" />
+      <label className="block text-sm font-semibold text-slate-200">{children}</label>
     </div>
   );
 }
@@ -48,13 +48,13 @@ function OptionButton({
   return (
     <motion.button
       type="button"
-      whileHover={{ y: -2 }}
-      whileTap={{ scale: 0.95 }}
+      aria-pressed={active}
+      whileTap={{ scale: 0.97 }}
       onClick={onClick}
-      className={`relative cursor-pointer overflow-hidden rounded-2xl border font-extrabold transition-all duration-300 ${
+      className={`relative cursor-pointer rounded-2xl border font-semibold transition-colors duration-200 ${FOCUS_RING} ${
         active
-          ? "border-cyan-300/80 bg-gradient-to-br from-cyan-400 to-blue-500 text-slate-950 shadow-[0_0_28px_rgba(34,211,238,0.4)]"
-          : "border-white/10 bg-white/[0.03] text-slate-300 backdrop-blur-xl hover:border-cyan-400/30 hover:bg-white/[0.06]"
+          ? "border-cyan-300/70 bg-cyan-400/[0.14] text-white shadow-[inset_0_0_0_1px_rgba(103,232,249,0.25)]"
+          : "border-white/[0.08] bg-white/[0.02] text-slate-300 hover:border-white/20 hover:bg-white/[0.05] hover:text-white"
       } ${className}`}
     >
       {children}
@@ -66,10 +66,9 @@ function CloseButton({ onClose }: { onClose: () => void }) {
   return (
     <motion.button
       type="button"
-      whileHover={{ rotate: 90 }}
-      whileTap={{ scale: 0.9 }}
+      whileTap={{ scale: 0.94 }}
       onClick={onClose}
-      className="cursor-pointer rounded-xl border border-white/10 bg-white/5 px-3.5 py-1.5 text-xs text-slate-400 transition-colors hover:border-rose-400/40 hover:text-white"
+      className={`cursor-pointer rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-medium text-slate-300 transition-colors hover:border-white/20 hover:bg-white/[0.08] hover:text-white ${FOCUS_RING}`}
     >
       Schließen ✕
     </motion.button>
@@ -80,13 +79,12 @@ function PrimaryCta({ onClick, children }: { onClick: () => void; children: Reac
   return (
     <motion.button
       type="button"
-      whileHover={{ scale: 1.015 }}
-      whileTap={{ scale: 0.97 }}
+      whileHover={{ scale: 1.01 }}
+      whileTap={{ scale: 0.98 }}
       onClick={onClick}
-      className="group relative mt-2 w-full cursor-pointer overflow-hidden rounded-2xl bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-500 py-4 text-xs font-black uppercase tracking-[0.18em] text-slate-950 shadow-[0_0_40px_rgba(34,211,238,0.35)] transition-shadow hover:shadow-[0_0_60px_rgba(34,211,238,0.55)]"
+      className={`mt-2 w-full cursor-pointer rounded-2xl bg-white py-4 text-base font-semibold text-slate-950 shadow-[0_16px_40px_-14px_rgba(255,255,255,0.55)] transition-colors hover:bg-cyan-300 ${FOCUS_RING}`}
     >
-      <span className="relative z-10">{children}</span>
-      <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/40 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
+      {children}
     </motion.button>
   );
 }
@@ -121,26 +119,25 @@ function PlayerPanel({
           value={playerNameInput}
           onChange={(e) => setPlayerNameInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && onAddPlayer()}
-          className="flex-1 rounded-xl border border-white/10 bg-black/50 px-4 py-3 text-xs font-medium text-white placeholder-slate-600 transition-all focus:border-cyan-400/60 focus:shadow-[0_0_25px_rgba(34,211,238,0.15)] focus:outline-none"
+          className="min-w-0 flex-1 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm font-medium text-white placeholder-slate-500 transition-colors focus:border-cyan-300/60 focus:bg-white/[0.05] focus:outline-none focus:ring-2 focus:ring-cyan-300/20"
         />
         <motion.button
           type="button"
-          whileHover={{ scale: 1.03 }}
-          whileTap={{ scale: 0.95 }}
+          whileTap={{ scale: 0.96 }}
           onClick={onAddPlayer}
-          className="cursor-pointer rounded-xl border border-white/10 bg-white/10 px-5 py-3 text-xs font-bold text-white transition-all hover:bg-white/20"
+          className={`cursor-pointer rounded-2xl bg-white/[0.08] px-5 py-3 text-sm font-semibold text-white ring-1 ring-white/10 transition-colors hover:bg-white/[0.14] ${FOCUS_RING}`}
         >
           Hinzufügen
         </motion.button>
       </div>
 
-      <div className="space-y-3.5 rounded-2xl border border-white/10 bg-black/30 p-4 backdrop-blur-xl">
-        <div className="flex items-center justify-between text-xs font-bold">
-          <span className="text-slate-300">
+      <div className="space-y-4 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
+        <div className="flex items-center justify-between text-sm">
+          <span className="font-medium text-slate-300">
             Bot Stärke (AVG):{" "}
-            <strong className="rounded-md bg-cyan-400/10 px-2 py-0.5 text-cyan-300 tabular-nums">{botAvg}</strong>
+            <strong className="rounded-lg bg-cyan-400/10 px-2 py-0.5 font-bold tabular-nums text-cyan-200">{botAvg}</strong>
           </span>
-          <span className="text-[10px] text-slate-500">20 - 120</span>
+          <span className="text-xs text-slate-500">20 - 120</span>
         </div>
 
         <input
@@ -155,18 +152,17 @@ function PlayerPanel({
 
         <motion.button
           type="button"
-          whileHover={{ scale: 1.01 }}
-          whileTap={{ scale: 0.97 }}
+          whileTap={{ scale: 0.98 }}
           onClick={onAddBot}
-          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-cyan-500/40 bg-cyan-950/60 py-3 text-xs font-bold text-cyan-300 transition-all hover:bg-cyan-900/60 hover:shadow-[0_0_25px_rgba(34,211,238,0.2)]"
+          className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-cyan-300/25 bg-cyan-400/[0.08] py-3 text-sm font-semibold text-cyan-100 transition-colors hover:border-cyan-300/45 hover:bg-cyan-400/[0.14] ${FOCUS_RING}`}
         >
           🤖 Bot hinzufügen ({botAvg} AVG)
         </motion.button>
       </div>
 
-      <div className="flex min-h-[72px] flex-wrap items-center gap-2 rounded-2xl border border-dashed border-white/10 bg-black/40 p-4">
+      <div className="flex min-h-[72px] flex-wrap items-center gap-2 rounded-2xl border border-dashed border-white/10 bg-white/[0.01] p-4">
         {players.length === 0 ? (
-          <p className="w-full text-center text-xs text-slate-500">Noch keine Spieler hinzugefügt.</p>
+          <p className="w-full text-center text-sm text-slate-500">Noch keine Spieler hinzugefügt.</p>
         ) : (
           players.map((player, idx) => (
             <motion.div
@@ -174,13 +170,13 @@ function PlayerPanel({
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.8 }}
               key={idx}
-              className="flex items-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-1.5 text-xs font-bold text-cyan-200 shadow-[0_0_18px_rgba(34,211,238,0.1)]"
+              className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] py-1.5 pl-3.5 pr-2 text-sm font-medium text-slate-100"
             >
               <span>{player.includes("Bot") ? `🤖 ${player}` : `👤 ${player}`}</span>
               <button
                 type="button"
                 onClick={() => onRemovePlayer(idx)}
-                className="ml-1 cursor-pointer text-sm text-slate-400 transition-colors hover:text-rose-400"
+                className="grid h-6 w-6 cursor-pointer place-items-center rounded-full text-xs text-slate-400 transition-colors hover:bg-rose-500/15 hover:text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300/60"
               >
                 ✕
               </button>
@@ -211,22 +207,21 @@ function ConfigShell({
       transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
       className="overflow-hidden"
     >
-      <div className="relative rounded-[1.75rem] bg-gradient-to-br from-cyan-400/50 via-white/[0.06] to-indigo-500/50 p-px shadow-[0_0_60px_rgba(34,211,238,0.15)]">
-        <div className="relative space-y-7 overflow-hidden rounded-[1.7rem] bg-[#070b14]/95 p-6 backdrop-blur-2xl sm:p-8">
-          <div className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-cyan-500/10 blur-[90px]" />
-          <div className="relative flex items-center justify-between gap-4 border-b border-white/[0.08] pb-5">
-            <div>
-              <h2 className="text-xl font-black tracking-tight text-white">{title}</h2>
-              <p className="mt-1 text-xs text-slate-400">{subtitle}</p>
-            </div>
-            <CloseButton onClose={onClose} />
+      <div className="relative space-y-8 overflow-hidden rounded-[2rem] border border-white/10 bg-[#0a0e1a]/90 p-6 backdrop-blur-2xl sm:p-8">
+        <div className="pointer-events-none absolute -right-24 -top-28 h-64 w-64 rounded-full bg-indigo-500/15 blur-[100px]" />
+        <div className="relative flex items-start justify-between gap-4 border-b border-white/[0.06] pb-6">
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight text-white">{title}</h2>
+            <p className="mt-1.5 max-w-lg text-sm leading-relaxed text-slate-400">{subtitle}</p>
           </div>
-          <div className="relative space-y-7">{children}</div>
+          <CloseButton onClose={onClose} />
         </div>
+        <div className="relative space-y-8">{children}</div>
       </div>
     </motion.div>
   );
 }
+
 
 /* ------------------------------------------------------------------ */
 /*  Seite                                                              */
@@ -410,20 +405,18 @@ export default function NewGamePage() {
   };
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#02030a] pb-36 font-sans text-slate-100 selection:bg-cyan-400 selection:text-black lg:pl-64">
+    <div className="relative min-h-screen overflow-hidden bg-[#05070f] pb-36 font-sans text-slate-100 antialiased selection:bg-cyan-400 selection:text-black lg:pl-64">
       <style>{`
-        @keyframes ng-aurora { 0%,100% { transform: translate(0,0) scale(1) } 33% { transform: translate(50px,-30px) scale(1.12) } 66% { transform: translate(-40px,25px) scale(.95) } }
-        @keyframes ng-shimmer { to { background-position: 200% center } }
         @keyframes ng-ping { 0% { transform: scale(1); opacity: .7 } 100% { transform: scale(2.6); opacity: 0 } }
         .ng-card::before {
           content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-          background: radial-gradient(340px circle at var(--mx,50%) var(--my,50%), rgba(34,211,238,.16), transparent 60%);
+          background: radial-gradient(420px circle at var(--mx,50%) var(--my,50%), rgba(34,211,238,.13), transparent 60%);
           opacity: 0; transition: opacity .3s;
         }
         .ng-card.ng-live:hover::before { opacity: 1 }
         .ng-card::after {
           content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
-          background: radial-gradient(240px circle at var(--mx,50%) var(--my,50%), rgba(34,211,238,.85), transparent 65%);
+          background: radial-gradient(280px circle at var(--mx,50%) var(--my,50%), rgba(34,211,238,.8), transparent 65%);
           -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
           -webkit-mask-composite: xor; mask-composite: exclude;
           opacity: 0; transition: opacity .3s;
@@ -434,79 +427,68 @@ export default function NewGamePage() {
         }
       `}</style>
 
-      {/* Hintergrund: Grid + Aurora + Vignette */}
+      {/* Hintergrund: feines Raster + ein ruhiger Lichtschein */}
       <div
         className="pointer-events-none absolute inset-0 opacity-[0.35]"
         style={{
           backgroundImage:
-            "linear-gradient(rgba(148,163,184,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,.08) 1px, transparent 1px)",
-          backgroundSize: "56px 56px",
-          maskImage: "radial-gradient(ellipse at 50% 0%, black 20%, transparent 75%)",
-          WebkitMaskImage: "radial-gradient(ellipse at 50% 0%, black 20%, transparent 75%)",
+            "linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px)",
+          backgroundSize: "48px 48px",
+          maskImage: "radial-gradient(ellipse at top, black 30%, transparent 75%)",
+          WebkitMaskImage: "radial-gradient(ellipse at top, black 30%, transparent 75%)",
         }}
       />
-      <div className="pointer-events-none absolute -top-40 left-1/4 h-[680px] w-[680px] rounded-full bg-cyan-500/15 blur-[170px]" style={{ animation: "ng-aurora 20s ease-in-out infinite" }} />
-      <div className="pointer-events-none absolute right-[-10%] top-1/4 h-[620px] w-[620px] rounded-full bg-indigo-600/15 blur-[170px]" style={{ animation: "ng-aurora 25s ease-in-out infinite reverse" }} />
-      <div className="pointer-events-none absolute bottom-0 left-1/3 h-[460px] w-[460px] rounded-full bg-fuchsia-600/[0.07] blur-[160px]" style={{ animation: "ng-aurora 30s ease-in-out infinite" }} />
-      <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.6) 100%)" }} />
+      <div className="pointer-events-none absolute -top-56 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-indigo-600/20 blur-[160px]" />
 
       {/* Seitenleiste */}
       <Sidebar onOpenProfile={() => setIsProfileOpen(true)} />
 
       {/* Header */}
-      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-white/[0.08] bg-[#02030a]/60 px-6 py-4 shadow-[0_4px_30px_rgba(0,0,0,0.35)] backdrop-blur-3xl sm:px-8 sm:py-5">
-        <Link href="/dashboard" prefetch={true} className="flex cursor-pointer items-center">
-          <div className="relative h-10 w-36">
-            <Image
-              src="/logo.png"
-              alt="AeroDart Logo"
-              fill
-              className="object-contain object-left drop-shadow-[0_0_14px_rgba(34,211,238,0.35)]"
-              priority
-            />
-          </div>
-        </Link>
-        <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.95 }}>
-          <Link
-            href="/dashboard"
-            prefetch={true}
-            className="inline-block rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2.5 text-xs font-semibold text-cyan-300 shadow-[0_0_20px_rgba(34,211,238,0.15)] backdrop-blur-xl transition-all hover:bg-cyan-500/20 hover:shadow-[0_0_30px_rgba(34,211,238,0.3)]"
-          >
-            ← Dashboard
+      <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-[#05070f]/70 backdrop-blur-2xl">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-5 py-3.5 sm:px-8">
+          <Link href="/dashboard" prefetch={true} className={`flex cursor-pointer items-center rounded-xl ${FOCUS_RING}`}>
+            <div className="relative h-10 w-36">
+              <Image
+                src="/logo.png"
+                alt="AeroDart Logo"
+                fill
+                className="object-contain object-left"
+                priority
+              />
+            </div>
           </Link>
-        </motion.div>
+          <motion.div whileTap={{ scale: 0.96 }}>
+            <Link
+              href="/dashboard"
+              prefetch={true}
+              className={`inline-flex items-center rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-medium text-slate-300 transition-colors hover:border-white/20 hover:text-white ${FOCUS_RING}`}
+            >
+              ← Dashboard
+            </Link>
+          </motion.div>
+        </div>
       </header>
 
       {/* Main Content */}
-      <main className="relative z-10 mx-auto max-w-5xl space-y-9 px-6 py-10">
+      <main className="relative z-10 mx-auto max-w-5xl space-y-10 px-5 py-10 sm:px-8 sm:py-12">
         {/* Titel */}
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-          className="space-y-3"
+          className="space-y-4"
         >
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.25em] text-slate-300 backdrop-blur-xl">
+          <div className="inline-flex items-center gap-2 rounded-full border border-cyan-300/20 bg-cyan-300/[0.06] px-3 py-1 text-xs font-medium text-cyan-100">
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full rounded-full bg-cyan-400" style={{ animation: "ng-ping 1.8s ease-out infinite" }} />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-cyan-300" />
             </span>
             Neues Spiel
           </div>
-          <h1 className="text-4xl font-black tracking-tight text-white sm:text-5xl">
-            Wähle deinen{" "}
-            <span
-              className="bg-clip-text text-transparent"
-              style={{
-                backgroundImage: "linear-gradient(90deg,#67e8f9,#3b82f6,#a78bfa,#67e8f9)",
-                backgroundSize: "200% auto",
-                animation: "ng-shimmer 6s linear infinite",
-              }}
-            >
-              Spielmodus
-            </span>
+          <h1 className="text-4xl font-bold leading-[1.05] tracking-tight text-white sm:text-5xl">
+            Wähle deinen Spielmodus
           </h1>
-          <p className="max-w-xl text-sm leading-relaxed text-slate-400">
+          <p className="max-w-xl text-base leading-relaxed text-slate-400">
             Klicke auf einen Modus, um ihn im nächsten Schritt anzupassen.
           </p>
         </motion.div>
@@ -525,7 +507,7 @@ export default function NewGamePage() {
                 <SectionLabel step={1}>Start Score</SectionLabel>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {[301, 501, 701, 1001].map((score) => (
-                    <OptionButton key={score} active={startScore === score} onClick={() => setStartScore(score)} className="py-3.5 text-sm tabular-nums">
+                    <OptionButton key={score} active={startScore === score} onClick={() => setStartScore(score)} className="py-5 text-2xl tabular-nums tracking-tight">
                       {score}
                     </OptionButton>
                   ))}
@@ -537,7 +519,7 @@ export default function NewGamePage() {
                 <SectionLabel step={2}>Checkout Modus</SectionLabel>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   {["Straight Out", "Double Out", "Master Out"].map((mode) => (
-                    <OptionButton key={mode} active={checkoutMode === mode} onClick={() => setCheckoutMode(mode)} className="py-3.5 text-xs">
+                    <OptionButton key={mode} active={checkoutMode === mode} onClick={() => setCheckoutMode(mode)} className="py-3.5 text-sm">
                       {mode}
                     </OptionButton>
                   ))}
@@ -548,13 +530,13 @@ export default function NewGamePage() {
               <div className="space-y-3">
                 <SectionLabel step={3}>Leg Modus & Anzahl</SectionLabel>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <OptionButton active={legMode === "First to"} onClick={() => setLegMode("First to")} className="flex items-center justify-between px-4 py-3.5 text-xs">
+                  <OptionButton active={legMode === "First to"} onClick={() => setLegMode("First to")} className="flex items-center justify-between px-4 py-3.5 text-sm">
                     <span>First to...</span>
-                    <span className="text-[10px] opacity-80">Fester Modus</span>
+                    <span className="text-xs font-normal text-slate-400">Fester Modus</span>
                   </OptionButton>
-                  <OptionButton active={legMode === "Individuelle Legs"} onClick={() => setLegMode("Individuelle Legs")} className="flex items-center justify-between px-4 py-3.5 text-xs">
+                  <OptionButton active={legMode === "Individuelle Legs"} onClick={() => setLegMode("Individuelle Legs")} className="flex items-center justify-between px-4 py-3.5 text-sm">
                     <span>Individuelle Legs</span>
-                    <span className="text-[10px] opacity-80">Popup nach jedem Leg</span>
+                    <span className="text-xs font-normal text-slate-400">Popup nach jedem Leg</span>
                   </OptionButton>
                 </div>
 
@@ -567,17 +549,18 @@ export default function NewGamePage() {
                       className="overflow-hidden"
                     >
                       <div className="flex flex-wrap items-center gap-3 pt-2">
-                        <span className="text-xs font-medium text-slate-400">Benötigte Legs zum Sieg:</span>
-                        <div className="flex gap-2">
+                        <span className="text-sm text-slate-400">Benötigte Legs zum Sieg:</span>
+                        <div className="flex gap-1 rounded-2xl bg-white/[0.03] p-1 ring-1 ring-white/[0.06]">
                           {[1, 2, 3, 5, 7].map((num) => (
                             <button
                               type="button"
                               key={num}
+                              aria-pressed={targetLegs === num}
                               onClick={() => setTargetLegs(num)}
-                              className={`h-10 w-10 cursor-pointer rounded-xl border text-xs font-bold transition-all ${
+                              className={`h-10 w-10 cursor-pointer rounded-xl text-sm font-semibold tabular-nums transition-colors ${FOCUS_RING} ${
                                 targetLegs === num
-                                  ? "border-cyan-400 bg-cyan-400/20 text-cyan-300 shadow-[0_0_20px_rgba(34,211,238,0.3)]"
-                                  : "border-white/10 bg-black/30 text-slate-400 hover:border-cyan-400/30 hover:text-white"
+                                  ? "bg-white text-slate-950 shadow-[0_6px_20px_-8px_rgba(255,255,255,0.5)]"
+                                  : "text-slate-400 hover:bg-white/[0.06] hover:text-white"
                               }`}
                             >
                               {num}
@@ -611,9 +594,8 @@ export default function NewGamePage() {
               onClose={() => setSelectedMode(null)}
             >
               {/* INFO BOX */}
-              <div className="relative overflow-hidden rounded-2xl border border-cyan-500/20 bg-cyan-500/[0.08] p-5 text-xs leading-relaxed text-slate-300">
-                <span className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-cyan-300 to-blue-500" />
-                <strong className="mb-1 block text-cyan-300">Regeln:</strong>
+              <div className="rounded-2xl border border-cyan-300/20 bg-cyan-300/[0.06] p-5 text-sm leading-relaxed text-slate-300">
+                <strong className="mb-1 block font-semibold text-cyan-100">Regeln:</strong>
                 Du startest mit 27 Punkten. Reihum wirfst du 3 Darts auf die jeweiligen Doppel (D1 bis D20, zum Schluss Bull). Triffst du kein Doppel, wird der doppelte Wert des Ziels von deiner Punktzahl abgezogen.
               </div>
 
@@ -643,20 +625,20 @@ export default function NewGamePage() {
                   <OptionButton
                     active={cricketVariant === "standard"}
                     onClick={() => setCricketVariant("standard")}
-                    className="p-4 text-left"
+                    className="p-5 text-left"
                   >
-                    <div className="font-bold text-sm">Standard Cricket</div>
-                    <div className="text-[11px] font-normal text-slate-400 mt-1">
+                    <div className="text-base font-semibold">Standard Cricket</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
                       Punkte sammeln auf offene Zahlen, solange der Gegner sie nicht geschlossen hat.
                     </div>
                   </OptionButton>
                   <OptionButton
                     active={cricketVariant === "cutthroat"}
                     onClick={() => setCricketVariant("cutthroat")}
-                    className="p-4 text-left"
+                    className="p-5 text-left"
                   >
-                    <div className="font-bold text-sm">Cut-Throat Cricket</div>
-                    <div className="text-[11px] font-normal text-slate-400 mt-1">
+                    <div className="text-base font-semibold">Cut-Throat Cricket</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
                       Strafpunkte fliegen zum Gegner, wer am Ende die wenigsten Punkte hat, gewinnt.
                     </div>
                   </OptionButton>
@@ -675,7 +657,7 @@ export default function NewGamePage() {
         </AnimatePresence>
 
         {/* MODUS LISTE */}
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {gameModes.map((mode, i) => {
             const isSelected = selectedMode === mode.id;
             return (
@@ -684,7 +666,7 @@ export default function NewGamePage() {
                 initial={{ opacity: 0, y: 24 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.08 * i, duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-                whileHover={mode.active ? { y: -4, scale: 1.01 } : {}}
+                whileHover={mode.active ? { y: -3 } : {}}
                 whileTap={mode.active ? { scale: 0.98 } : {}}
                 onMouseMove={handleCardMove}
                 onClick={() => {
@@ -698,34 +680,29 @@ export default function NewGamePage() {
                     }
                   }
                 }}
-                className={`ng-card group relative flex flex-col justify-between overflow-hidden rounded-3xl border p-7 shadow-xl backdrop-blur-2xl transition-colors duration-300 ${
+                className={`ng-card group relative flex flex-col justify-between overflow-hidden rounded-3xl border p-7 backdrop-blur-2xl transition-colors duration-300 ${
                   mode.active
                     ? `ng-live cursor-pointer ${
                         isSelected
-                          ? "border-cyan-400/60 bg-cyan-400/[0.07] shadow-[0_0_45px_rgba(34,211,238,0.2)]"
-                          : "border-white/[0.08] bg-white/[0.035] hover:border-cyan-400/30"
+                          ? "border-cyan-300/60 bg-cyan-400/[0.08]"
+                          : "border-white/[0.08] bg-[#0a0e1a]/80 hover:border-white/20"
                       }`
-                    : "cursor-not-allowed border-white/[0.06] bg-white/[0.02] opacity-55"
+                    : "cursor-not-allowed border-white/[0.05] bg-white/[0.015] opacity-55"
                 }`}
               >
-                {/* Große Hintergrundnummer */}
-                <span className="pointer-events-none absolute -right-2 -top-4 select-none text-7xl font-black text-white/[0.03] transition-colors group-hover:text-cyan-300/[0.07]">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-
-                <div className="relative space-y-3.5">
-                  <div className="flex items-center justify-between gap-3">
-                    <h3 className="text-base font-bold tracking-tight text-white transition-colors group-hover:text-cyan-300">
+                <div className="relative space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <h3 className="text-xl font-semibold tracking-tight text-white">
                       {mode.title}
                     </h3>
-                    <span className="rounded-xl border border-cyan-500/20 bg-cyan-500/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-cyan-300">
+                    <span className="shrink-0 rounded-full border border-white/10 bg-white/[0.05] px-3 py-1 text-xs font-medium text-slate-300">
                       {mode.tag}
                     </span>
                   </div>
-                  <p className="text-xs leading-relaxed text-slate-400">{mode.desc}</p>
+                  <p className="text-sm leading-relaxed text-slate-400">{mode.desc}</p>
                 </div>
 
-                <div className="relative mt-6 flex items-center justify-between border-t border-white/[0.06] pt-4 text-xs font-medium">
+                <div className="relative mt-6 flex items-center justify-between border-t border-white/[0.06] pt-4 text-sm">
                   <span className="flex items-center gap-2 text-slate-500">
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
@@ -737,7 +714,7 @@ export default function NewGamePage() {
                   <span
                     className={
                       mode.active
-                        ? "font-semibold text-cyan-400 transition-transform duration-300 group-hover:translate-x-1.5"
+                        ? "font-semibold text-cyan-300 transition-transform duration-300 group-hover:translate-x-1"
                         : "text-slate-600"
                     }
                   >

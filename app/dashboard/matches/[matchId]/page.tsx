@@ -57,13 +57,10 @@ export default function MatchDetailPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#02030a] text-white">
+      <div className="flex min-h-screen items-center justify-center bg-[#05070f] font-sans text-slate-300">
         <div className="flex flex-col items-center gap-4">
-          <div className="relative h-12 w-12">
-            <span className="absolute inset-0 animate-ping rounded-full bg-cyan-400/30" />
-            <span className="absolute inset-2 animate-spin rounded-full border-2 border-cyan-400/20 border-t-cyan-300" />
-          </div>
-          <span className="font-mono text-xs uppercase tracking-[0.3em] text-cyan-300">Lade Match-Details...</span>
+          <span className="h-10 w-10 animate-spin rounded-full border-2 border-white/10 border-t-cyan-400 motion-reduce:animate-none" />
+          <span className="text-sm font-medium tracking-wide">Lade Match-Details...</span>
         </div>
       </div>
     );
@@ -71,17 +68,17 @@ export default function MatchDetailPage() {
 
   if (!match) {
     return (
-      <div className="relative flex min-h-screen flex-col items-center justify-center gap-4 overflow-hidden bg-[#02030a] font-mono text-white lg:pl-64">
+      <div className="relative flex min-h-screen flex-col items-center justify-center gap-4 overflow-hidden bg-[#05070f] px-5 font-sans text-white antialiased lg:pl-64">
         <Sidebar />
-        <div className="pointer-events-none absolute -top-40 left-1/4 h-[600px] w-[600px] rounded-full bg-cyan-500/10 blur-[170px]" />
-        <div className="relative z-10 flex flex-col items-center gap-4 rounded-3xl border border-white/10 bg-white/[0.03] px-8 py-10 text-center backdrop-blur-2xl">
-          <div className="grid h-14 w-14 place-items-center rounded-2xl border border-rose-500/30 bg-rose-500/10 text-2xl">🔍</div>
-          <p className="text-sm text-slate-400">Match konnte nicht gefunden werden (ID: {matchId}).</p>
+        <div className="pointer-events-none absolute -top-56 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-indigo-600/20 blur-[160px]" />
+        <div className="relative z-10 flex flex-col items-center gap-5 rounded-[2rem] border border-white/10 bg-[#0a0e1a]/80 px-8 py-10 text-center backdrop-blur-2xl">
+          <div className="grid h-14 w-14 place-items-center rounded-2xl bg-rose-500/10 text-2xl ring-1 ring-rose-400/25">🔍</div>
+          <p className="max-w-xs text-base leading-relaxed text-slate-400">Match konnte nicht gefunden werden (ID: {matchId}).</p>
           <motion.button
-            whileHover={{ scale: 1.04 }}
-            whileTap={{ scale: 0.96 }}
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.97 }}
             onClick={() => router.push("/dashboard/matches")}
-            className="cursor-pointer rounded-2xl bg-gradient-to-r from-cyan-400 to-blue-500 px-6 py-3 text-xs font-black text-slate-950 shadow-[0_0_30px_rgba(34,211,238,0.35)]"
+            className="cursor-pointer rounded-full bg-white px-7 py-3 text-sm font-semibold text-slate-950 shadow-[0_16px_40px_-14px_rgba(255,255,255,0.55)] transition-colors hover:bg-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070f]"
           >
             ← Zurück zur Historie
           </motion.button>
@@ -100,131 +97,119 @@ export default function MatchDetailPage() {
     minute: "2-digit"
   }) : "Kürzlich";
 
+  const focusRing =
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070f]";
+
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#02030a] pb-36 font-sans text-slate-100 selection:bg-cyan-400 selection:text-black lg:pl-64">
+    <div className="relative min-h-screen overflow-hidden bg-[#05070f] pb-36 font-sans text-slate-100 antialiased selection:bg-cyan-400 selection:text-black lg:pl-64">
       <style>{`
-        @keyframes md-aurora { 0%,100% { transform: translate(0,0) scale(1) } 33% { transform: translate(50px,-30px) scale(1.12) } 66% { transform: translate(-40px,25px) scale(.95) } }
-        @keyframes md-shimmer { to { background-position: 200% center } }
         @media (prefers-reduced-motion: reduce) {
           *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important }
         }
       `}</style>
 
-      {/* Hintergrund: Grid + Aurora + Vignette */}
+      {/* Hintergrund: feines Raster + ein ruhiger Lichtschein */}
       <div
         className="pointer-events-none absolute inset-0 opacity-[0.35]"
         style={{
           backgroundImage:
-            "linear-gradient(rgba(148,163,184,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,.08) 1px, transparent 1px)",
-          backgroundSize: "56px 56px",
-          maskImage: "radial-gradient(ellipse at 50% 0%, black 20%, transparent 75%)",
-          WebkitMaskImage: "radial-gradient(ellipse at 50% 0%, black 20%, transparent 75%)",
+            "linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px)",
+          backgroundSize: "48px 48px",
+          maskImage: "radial-gradient(ellipse at top, black 30%, transparent 75%)",
+          WebkitMaskImage: "radial-gradient(ellipse at top, black 30%, transparent 75%)",
         }}
       />
-      <div className="pointer-events-none absolute -top-40 left-1/4 h-[680px] w-[680px] rounded-full bg-cyan-500/15 blur-[170px]" style={{ animation: "md-aurora 20s ease-in-out infinite" }} />
-      <div className="pointer-events-none absolute right-[-10%] top-1/4 h-[620px] w-[620px] rounded-full bg-indigo-600/15 blur-[170px]" style={{ animation: "md-aurora 25s ease-in-out infinite reverse" }} />
-      <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.6) 100%)" }} />
+      <div className="pointer-events-none absolute -top-56 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-indigo-600/20 blur-[160px]" />
 
       <Sidebar />
 
-      <header className="sticky top-0 z-40 flex items-center justify-between gap-4 border-b border-white/[0.08] bg-[#02030a]/60 px-6 py-4 shadow-[0_4px_30px_rgba(0,0,0,0.35)] backdrop-blur-3xl sm:px-8 sm:py-5">
-        <div>
-          <span className="font-mono text-[10px] uppercase tracking-[0.3em] text-cyan-400">AeroDart Archiv</span>
-          <div className="flex items-center gap-2.5">
-            <h1 className="font-mono text-lg font-black tracking-tight text-white sm:text-xl">MATCH DETAILS</h1>
-            <span className="font-mono text-[11px] font-medium text-slate-400">powered by</span>
-            {/* geschütztes & vergrößertes AeroSync-Logo */}
-            <div 
-              className="pointer-events-none relative h-6 w-24 select-none sm:h-7 sm:w-28" 
-              onContextMenu={(e) => e.preventDefault()}
-            >
-              <Image 
-                src="/AeroSync.png" 
-                alt="AeroSync Logo" 
-                fill 
-                className="object-contain object-left pointer-events-none select-none" 
-                draggable={false}
-                priority 
-              />
+      <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-[#05070f]/70 backdrop-blur-2xl">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
+          <div className="min-w-0">
+            <span className="block text-xs font-medium text-cyan-200">AeroDart Archiv</span>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <h1 className="text-xl font-bold tracking-tight text-white">MATCH DETAILS</h1>
+              <span className="text-xs text-slate-500">powered by</span>
+              {/* geschütztes & vergrößertes AeroSync-Logo */}
+              <div
+                className="pointer-events-none relative h-6 w-24 select-none sm:h-7 sm:w-28"
+                onContextMenu={(e) => e.preventDefault()}
+              >
+                <Image
+                  src="/AeroSync.png"
+                  alt="AeroSync Logo"
+                  fill
+                  className="object-contain object-left pointer-events-none select-none"
+                  draggable={false}
+                  priority
+                />
+              </div>
             </div>
           </div>
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.96 }}
+            onClick={() => router.push("/dashboard/matches")}
+            className={`shrink-0 cursor-pointer rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-white/20 hover:bg-white/[0.08] hover:text-white ${focusRing}`}
+          >
+            ← Zurück zur Historie
+          </motion.button>
         </div>
-        <motion.button
-          type="button"
-          whileHover={{ scale: 1.04 }}
-          whileTap={{ scale: 0.95 }}
-          onClick={() => router.push("/dashboard/matches")}
-          className="cursor-pointer rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2.5 font-mono text-xs font-bold text-cyan-300 shadow-[0_0_20px_rgba(34,211,238,0.15)] backdrop-blur-xl transition-all hover:bg-cyan-500/20"
-        >
-          ← Zurück zur Historie
-        </motion.button>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-4xl space-y-8 px-6 py-10">
+      <main className="relative z-10 mx-auto max-w-4xl space-y-10 px-5 py-10 sm:px-8 sm:py-12">
         {/* Übersicht Karte */}
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-          className="rounded-[1.75rem] bg-gradient-to-br from-cyan-400/50 via-white/[0.06] to-indigo-500/50 p-px shadow-[0_0_60px_rgba(34,211,238,0.15)]"
+          className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-[#0a0e1a]/80 p-6 backdrop-blur-2xl sm:p-8"
         >
-          <div className="relative overflow-hidden rounded-[1.7rem] bg-[#070b14]/95 p-6 backdrop-blur-2xl sm:p-8">
-            <div className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-cyan-500/10 blur-[90px]" />
+          <div className="pointer-events-none absolute -right-20 -top-28 h-64 w-64 rounded-full bg-indigo-500/20 blur-[100px]" />
 
-            <div className="relative flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
-              <div>
-                <span className="font-mono text-xs font-bold uppercase tracking-[0.2em] text-cyan-300">
-                  {match.startScore ? `X01 (${match.startScore})` : "Dart Match"}
-                </span>
-                <h2
-                  className="mt-1 bg-clip-text text-2xl font-black text-transparent sm:text-3xl"
-                  style={{
-                    backgroundImage: "linear-gradient(90deg,#fff,#a5f3fc,#fff)",
-                    backgroundSize: "200% auto",
-                    animation: "md-shimmer 8s linear infinite",
-                  }}
-                >
-                  {playersList.join(" vs. ")}
-                </h2>
-              </div>
-              <div className="text-right font-mono text-xs text-slate-400">
-                {dateStr}
-              </div>
+          <div className="relative flex flex-wrap items-start justify-between gap-4 border-b border-white/[0.06] pb-6">
+            <div className="min-w-0 space-y-2">
+              <span className="inline-flex rounded-full border border-cyan-300/20 bg-cyan-300/[0.06] px-3 py-1 text-xs font-medium text-cyan-100">
+                {match.startScore ? `X01 (${match.startScore})` : "Dart Match"}
+              </span>
+              <h2 className="text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl">
+                {playersList.join(" vs. ")}
+              </h2>
             </div>
+            <div className="text-right text-sm tabular-nums text-slate-400">
+              {dateStr}
+            </div>
+          </div>
 
-            <div className="relative mt-5 grid grid-cols-2 gap-3 font-mono sm:grid-cols-4">
-              <div className="rounded-2xl border border-white/10 bg-black/40 p-4 text-center backdrop-blur-xl">
-                <span className="block text-[10px] uppercase tracking-widest text-slate-400">Status</span>
-                <span className={`mt-1 block text-sm font-black ${isCompleted ? "text-emerald-400" : "text-amber-400"}`}>
-                  {isCompleted ? "Beendet" : "Laufend"}
-                </span>
-              </div>
-              <div className="rounded-2xl border border-white/10 bg-black/40 p-4 text-center backdrop-blur-xl">
-                <span className="block text-[10px] uppercase tracking-widest text-slate-400">Sieger</span>
-                <span className="mt-1 block text-sm font-black text-amber-400">{match.winner || "-"}</span>
-              </div>
-              <div className="rounded-2xl border border-white/10 bg-black/40 p-4 text-center backdrop-blur-xl">
-                <span className="block text-[10px] uppercase tracking-widest text-slate-400">Gespielte Legs</span>
-                <span className="mt-1 block text-sm font-black tabular-nums text-cyan-300">{match.totalLegsPlayed || 1}</span>
-              </div>
-              <div className="rounded-2xl border border-white/10 bg-black/40 p-4 text-center backdrop-blur-xl">
-                <span className="block text-[10px] uppercase tracking-widest text-slate-400">Checkout Modus</span>
-                <span className="mt-1 block text-sm font-black text-slate-200">{match.checkoutMode || "Double Out"}</span>
-              </div>
+          <div className="relative mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
+              <span className="block text-sm text-slate-400">Status</span>
+              <span className={`mt-1 block text-lg font-semibold ${isCompleted ? "text-emerald-300" : "text-amber-300"}`}>
+                {isCompleted ? "Beendet" : "Laufend"}
+              </span>
+            </div>
+            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
+              <span className="block text-sm text-slate-400">Sieger</span>
+              <span className="mt-1 block truncate text-lg font-semibold text-amber-200">{match.winner || "-"}</span>
+            </div>
+            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
+              <span className="block text-sm text-slate-400">Gespielte Legs</span>
+              <span className="mt-1 block text-lg font-semibold tabular-nums text-cyan-200">{match.totalLegsPlayed || 1}</span>
+            </div>
+            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
+              <span className="block text-sm text-slate-400">Checkout Modus</span>
+              <span className="mt-1 block text-lg font-semibold text-slate-100">{match.checkoutMode || "Double Out"}</span>
             </div>
           </div>
         </motion.div>
 
         {/* Spieler Statistiken */}
-        <div className="space-y-4">
-          <div className="flex items-center gap-2.5">
-            <h3 className="font-mono text-[11px] font-black uppercase tracking-[0.22em] text-cyan-300">
-              Spieler-Statistiken im Match
-            </h3>
-            <span className="h-px flex-1 bg-gradient-to-r from-cyan-400/30 to-transparent" />
-          </div>
+        <section className="space-y-5">
+          <h3 className="text-xl font-semibold tracking-tight text-white">
+            Spieler-Statistiken im Match
+          </h3>
 
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {playersList.map((player: string, i: number) => {
               const darts = match.totalDartsMatch?.[player] || 0;
               const points = match.totalPointsMatch?.[player] || 0;
@@ -239,47 +224,45 @@ export default function MatchDetailPage() {
                   initial={{ opacity: 0, y: 24 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.1 * i + 0.15, duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-                  whileHover={{ y: -3 }}
-                  className="relative space-y-4 overflow-hidden rounded-3xl border border-white/10 bg-white/[0.035] p-6 backdrop-blur-2xl transition-colors hover:border-cyan-400/30"
+                  whileHover={{ y: -2 }}
+                  className="relative space-y-5 overflow-hidden rounded-3xl border border-white/[0.08] bg-[#0a0e1a]/80 p-6 backdrop-blur-2xl transition-colors hover:border-white/20"
                 >
-                  <span className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-cyan-300 to-blue-500" />
-
-                  <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
-                    <span className="truncate text-base font-bold uppercase text-white">{player}</span>
-                    <span className="shrink-0 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 font-mono text-xs font-bold text-cyan-300 shadow-[0_0_18px_rgba(34,211,238,0.15)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-4">
+                    <span className="min-w-0 truncate text-xl font-semibold tracking-tight text-white">{player}</span>
+                    <span className="shrink-0 rounded-full bg-cyan-400/10 px-3 py-1 text-xs font-semibold tabular-nums text-cyan-200 ring-1 ring-cyan-400/20">
                       Legs: {legsWon} {breaks > 0 ? `| ⚡ Breaks: ${breaks}` : ""}
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3 font-mono text-xs">
-                    <div className="rounded-xl border border-white/5 bg-black/40 p-3">
-                      <span className="block text-[10px] text-slate-500">Match Average</span>
-                      <span className="text-lg font-black tabular-nums text-white">{avg}</span>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
+                      <span className="block text-sm text-slate-400">Match Average</span>
+                      <span className="mt-1 block text-3xl font-bold tabular-nums tracking-tight text-white">{avg}</span>
                     </div>
-                    <div className="rounded-xl border border-white/5 bg-black/40 p-3">
-                      <span className="block text-[10px] text-slate-500">Gesamt Darts</span>
-                      <span className="text-lg font-black tabular-nums text-white">{darts}</span>
+                    <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
+                      <span className="block text-sm text-slate-400">Gesamt Darts</span>
+                      <span className="mt-1 block text-3xl font-bold tabular-nums tracking-tight text-white">{darts}</span>
                     </div>
                   </div>
 
-                  <div className="space-y-2 pt-2">
-                    <span className="block font-mono text-[10px] uppercase tracking-widest text-slate-500">Highscores & Aufnahmen</span>
-                    <div className="grid grid-cols-4 gap-2 text-center font-mono text-xs">
-                      <div className="rounded-lg border border-white/5 bg-black/30 p-2">
-                        <span className="block text-[10px] text-slate-500">60+</span>
-                        <span className="font-bold text-white">{highscores.s60 || 0}</span>
+                  <div className="space-y-2.5">
+                    <span className="block text-sm font-medium text-slate-300">Highscores & Aufnahmen</span>
+                    <div className="grid grid-cols-4 gap-2 text-center">
+                      <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] px-1 py-3">
+                        <span className="block text-xs text-slate-500">60+</span>
+                        <span className="text-lg font-bold tabular-nums text-white">{highscores.s60 || 0}</span>
                       </div>
-                      <div className="rounded-lg border border-white/5 bg-black/30 p-2">
-                        <span className="block text-[10px] text-slate-500">100+</span>
-                        <span className="font-bold text-blue-400">{highscores.s100 || 0}</span>
+                      <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] px-1 py-3">
+                        <span className="block text-xs text-slate-500">100+</span>
+                        <span className="text-lg font-bold tabular-nums text-blue-400">{highscores.s100 || 0}</span>
                       </div>
-                      <div className="rounded-lg border border-white/5 bg-black/30 p-2">
-                        <span className="block text-[10px] text-slate-500">140+</span>
-                        <span className="font-bold text-indigo-400">{highscores.s140 || 0}</span>
+                      <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] px-1 py-3">
+                        <span className="block text-xs text-slate-500">140+</span>
+                        <span className="text-lg font-bold tabular-nums text-indigo-400">{highscores.s140 || 0}</span>
                       </div>
-                      <div className="rounded-lg border border-cyan-400/30 bg-cyan-400/10 p-2 shadow-[0_0_18px_rgba(34,211,238,0.15)]">
-                        <span className="block text-[10px] text-cyan-300">180er</span>
-                        <span className="font-bold text-cyan-300">{highscores.s180 || 0}</span>
+                      <div className="rounded-2xl border border-cyan-400/25 bg-cyan-400/[0.07] px-1 py-3">
+                        <span className="block text-xs text-cyan-200">180er</span>
+                        <span className="text-lg font-bold tabular-nums text-cyan-200">{highscores.s180 || 0}</span>
                       </div>
                     </div>
                   </div>
@@ -287,7 +270,7 @@ export default function MatchDetailPage() {
               );
             })}
           </div>
-        </div>
+        </section>
       </main>
 
       <div className="lg:hidden">

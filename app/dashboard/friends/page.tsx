@@ -167,97 +167,105 @@ export default function FriendsPage() {
     if (role === "darter") return null;
     
     let label = "Darter";
-    let badgeStyle = "bg-cyan-500/10 border-cyan-500/25 text-cyan-300";
+    let badgeStyle = "bg-cyan-400/10 ring-cyan-300/25 text-cyan-200";
 
     if (role === "manager") {
       label = "Manager";
-      badgeStyle = "bg-purple-500/10 border-purple-500/25 text-purple-300";
+      badgeStyle = "bg-purple-400/10 ring-purple-300/25 text-purple-200";
     } else if (role === "influencer") {
       label = "Influencer";
-      badgeStyle = "bg-pink-500/10 border-pink-500/25 text-pink-300";
+      badgeStyle = "bg-pink-400/10 ring-pink-300/25 text-pink-200";
     } else if (role === "entwickler" || role === "developer") {
       label = "Entwickler";
-      badgeStyle = "bg-amber-500/10 border-amber-500/25 text-amber-300";
+      badgeStyle = "bg-amber-400/10 ring-amber-300/25 text-amber-200";
     }
 
     return (
-      <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${badgeStyle}`}>
+      <span className={`text-[11px] font-medium px-2.5 py-0.5 rounded-full ring-1 ring-inset ${badgeStyle}`}>
         {label}
       </span>
     );
   }
 
+  const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070f]";
+
   return (
-    <div className="min-h-screen bg-[#030408] text-slate-100 font-sans pb-36 lg:pl-64 relative overflow-hidden selection:bg-cyan-500 selection:text-black">
+    <div className="min-h-screen bg-[#05070f] text-slate-100 font-sans pb-36 lg:pl-64 relative overflow-hidden selection:bg-cyan-300 selection:text-slate-950">
       
-      {/* 🌊 Liquid Glass Ambient Background Blobs */}
-      <div className="absolute -top-32 left-1/4 w-[700px] h-[700px] bg-cyan-600/10 rounded-full blur-[180px] pointer-events-none animate-pulse duration-1000" />
-      <div className="absolute top-1/4 right-[-10%] w-[600px] h-[600px] bg-indigo-600/10 rounded-full blur-[180px] pointer-events-none" />
+      {/* Hintergrund: feines Raster + weicher Glow */}
+      <div
+        className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.035)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:radial-gradient(ellipse_70%_55%_at_50%_0%,black,transparent)]"
+        aria-hidden="true"
+      />
+      <div className="pointer-events-none absolute -top-40 left-1/3 h-[520px] w-[520px] rounded-full bg-indigo-600/20 blur-[160px]" aria-hidden="true" />
 
       {/* Seitenleiste */}
       <Sidebar onOpenProfile={() => setIsProfileOpen(true)} />
 
-      {/* 🌟 Liquid Glass Header */}
-      <header className="px-8 py-5 flex items-center justify-between border-b border-white/[0.08] bg-[#030408]/60 sticky top-0 z-40 backdrop-blur-3xl shadow-[0_4px_30px_rgba(0,0,0,0.3)]">
-        <div className="flex items-center cursor-pointer" onClick={() => router.push("/dashboard")}>
-          <div className="relative w-36 h-10">
-            <Image 
-              src="/logo.png" 
-              alt="AeroDart Logo" 
-              fill 
-              className="object-contain object-left" 
-              priority 
-            />
+      {/* Header */}
+      <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-[#05070f]/70 backdrop-blur-2xl">
+        <div className="mx-auto flex max-w-4xl items-center justify-between px-6 py-4">
+          <div className="flex items-center cursor-pointer" onClick={() => router.push("/dashboard")}>
+            <div className="relative w-36 h-10">
+              <Image 
+                src="/logo.png" 
+                alt="AeroDart Logo" 
+                fill 
+                className="object-contain object-left" 
+                priority 
+              />
+            </div>
           </div>
         </div>
       </header>
 
-      {/* 🚀 Main Content */}
-      <main className="max-w-4xl mx-auto px-6 py-10 space-y-8 relative z-10">
+      {/* Main Content */}
+      <main className="max-w-4xl mx-auto px-6 py-10 space-y-6 relative z-10">
         
         <div className="space-y-2">
-          <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-            Spieler finden & <span className="text-cyan-400 drop-shadow-[0_0_15px_rgba(34,211,238,0.5)]">Freunde</span> 👥
+          <h1 className="text-3xl sm:text-4xl font-semibold text-white tracking-tight">
+            Spieler finden & Freunde 👥
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">Verwalte deine Anfragen und vernetze dich mit anderen Dartern.</p>
+          <p className="text-sm text-slate-400 leading-relaxed">Verwalte deine Anfragen und vernetze dich mit anderen Dartern.</p>
         </div>
 
         {/* EINGEHENDE ANFRAGEN SEKTION */}
-        <div className="bg-cyan-950/10 border border-cyan-500/20 rounded-3xl p-6 shadow-2xl space-y-4 backdrop-blur-2xl">
-          <h3 className="text-base font-bold text-cyan-300 tracking-wide flex items-center gap-2">
-            <span>📬</span> Eingehende Freundschaftsanfragen ({incomingRequests.length})
+        <section className="rounded-[2rem] border border-white/[0.08] bg-[#0a0e1a]/80 p-6 backdrop-blur-2xl space-y-4">
+          <h3 className="text-base font-semibold text-white flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-cyan-400/10 ring-1 ring-inset ring-cyan-300/20 text-sm">📬</span>
+            Eingehende Freundschaftsanfragen ({incomingRequests.length})
           </h3>
 
           {incomingRequests.length === 0 ? (
-            <p className="text-xs text-slate-500">Keine offenen Anfragen vorhanden.</p>
+            <p className="text-sm text-slate-500">Keine offenen Anfragen vorhanden.</p>
           ) : (
             <div className="grid grid-cols-1 gap-3">
               {incomingRequests.map((req) => {
                 const sender = req.profiles;
                 return (
-                  <div key={req.id} className="bg-black/40 border border-white/[0.08] p-4 rounded-2xl flex items-center justify-between">
+                  <div key={req.id} className="rounded-2xl border border-white/[0.06] bg-white/[0.03] p-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between transition-colors hover:bg-white/[0.05]">
                     <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-cyan-500/20 to-blue-600/20 border border-white/[0.08] flex items-center justify-center font-black text-cyan-300 uppercase shadow-inner">
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400/25 to-indigo-500/25 ring-1 ring-inset ring-white/10 font-semibold text-cyan-100 uppercase">
                         {sender?.username ? sender.username.substring(0, 2) : "DA"}
                       </div>
                       <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-sm text-white">{sender?.username || "Unbekannter Nutzer"}</span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-sm text-white">{sender?.username || "Unbekannter Nutzer"}</span>
                           {renderRoleBadge(sender)}
                         </div>
-                        <div className="text-xs text-slate-400">ELO: <span className="text-cyan-400 font-semibold">{sender?.elo ?? 1000}</span></div>
+                        <div className="text-xs text-slate-400">ELO: <span className="text-cyan-300 font-semibold tabular-nums">{sender?.elo ?? 1000}</span></div>
                       </div>
                     </div>
                     <div className="flex gap-2">
                       <button 
                         onClick={() => acceptRequest(req.id)}
-                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded-xl transition-all shadow-md cursor-pointer"
+                        className={`rounded-full bg-white px-5 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-cyan-300 cursor-pointer ${focusRing}`}
                       >
                         Annehmen
                       </button>
                       <button 
                         onClick={() => declineRequest(req.id)}
-                        className="px-4 py-2 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 text-rose-300 font-semibold text-xs rounded-xl transition-all cursor-pointer"
+                        className={`rounded-full bg-rose-400/10 px-5 py-2 text-xs font-semibold text-rose-200 ring-1 ring-inset ring-rose-300/25 transition-colors hover:bg-rose-400/20 cursor-pointer ${focusRing}`}
                       >
                         Ablehnen
                       </button>
@@ -267,47 +275,48 @@ export default function FriendsPage() {
               })}
             </div>
           )}
-        </div>
+        </section>
 
         {/* FREUNDESLISTE SEKTION */}
-        <div className="bg-indigo-950/10 border border-indigo-500/20 rounded-3xl p-6 shadow-2xl space-y-4 backdrop-blur-2xl">
-          <h3 className="text-base font-bold text-indigo-300 tracking-wide flex items-center gap-2">
-            <span>🛡️</span> Deine Freundesliste ({friendsList.length})
+        <section className="rounded-[2rem] border border-white/[0.08] bg-[#0a0e1a]/80 p-6 backdrop-blur-2xl space-y-4">
+          <h3 className="text-base font-semibold text-white flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-400/10 ring-1 ring-inset ring-indigo-300/20 text-sm">🛡️</span>
+            Deine Freundesliste ({friendsList.length})
           </h3>
 
           {friendsList.length === 0 ? (
-            <p className="text-xs text-slate-500">Noch keine Freunde hinzugefügt. Suche unten nach Spielern!</p>
+            <p className="text-sm text-slate-500">Noch keine Freunde hinzugefügt. Suche unten nach Spielern!</p>
           ) : (
             <div className="grid grid-cols-1 gap-3">
               {friendsList.map((item) => {
                 const friend = item.profiles;
                 return (
-                  <div key={item.friendshipId} className="bg-black/40 border border-white/[0.08] p-4 rounded-2xl flex items-center justify-between">
+                  <div key={item.friendshipId} className="rounded-2xl border border-white/[0.06] bg-white/[0.03] p-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between transition-colors hover:bg-white/[0.05]">
                     <div 
-                      className="flex items-center gap-4 cursor-pointer flex-1"
+                      className="group flex items-center gap-4 cursor-pointer flex-1"
                       onClick={() => { setSelectedUser(friend); setIsModalOpen(true); }}
                     >
-                      <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-500/20 to-purple-600/20 border border-white/[0.08] flex items-center justify-center font-black text-indigo-300 uppercase shadow-inner">
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-400/25 to-purple-500/25 ring-1 ring-inset ring-white/10 font-semibold text-indigo-100 uppercase">
                         {friend?.username ? friend.username.substring(0, 2) : "DA"}
                       </div>
                       <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-sm text-white hover:text-indigo-300 transition-colors">{friend?.username || "Unbekannter Nutzer"}</span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-sm text-white transition-colors group-hover:text-cyan-300">{friend?.username || "Unbekannter Nutzer"}</span>
                           {renderRoleBadge(friend)}
                         </div>
-                        <div className="text-xs text-slate-400">ELO: <span className="text-indigo-400 font-semibold">{friend?.elo ?? 1000}</span></div>
+                        <div className="text-xs text-slate-400">ELO: <span className="text-indigo-300 font-semibold tabular-nums">{friend?.elo ?? 1000}</span></div>
                       </div>
                     </div>
                     <div className="flex gap-2">
                       <button 
                         onClick={() => { setSelectedUser(friend); setIsModalOpen(true); }}
-                        className="px-3.5 py-2 bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-white font-semibold text-xs rounded-xl transition-all cursor-pointer"
+                        className={`rounded-full bg-white/[0.06] px-4 py-2 text-xs font-semibold text-white ring-1 ring-inset ring-white/10 transition-colors hover:bg-white/[0.12] cursor-pointer ${focusRing}`}
                       >
                         Profil
                       </button>
                       <button 
                         onClick={() => removeFriend(item.friendshipId)}
-                        className="px-3.5 py-2 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 text-rose-300 font-semibold text-xs rounded-xl transition-all cursor-pointer"
+                        className={`rounded-full bg-rose-400/10 px-4 py-2 text-xs font-semibold text-rose-200 ring-1 ring-inset ring-rose-300/25 transition-colors hover:bg-rose-400/20 cursor-pointer ${focusRing}`}
                       >
                         Entfernen
                       </button>
@@ -317,21 +326,21 @@ export default function FriendsPage() {
               })}
             </div>
           )}
-        </div>
+        </section>
 
         {/* Suchfeld Box */}
-        <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-6 shadow-2xl">
+        <div className="rounded-[2rem] border border-white/[0.08] bg-[#0a0e1a]/80 p-4 backdrop-blur-2xl">
           <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-3">
             <input 
               type="text"
               placeholder="Nach Username suchen..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="flex-1 bg-black/40 border border-white/[0.08] px-5 py-3.5 rounded-2xl text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 transition-all font-medium text-sm"
+              className="flex-1 rounded-full border border-white/[0.08] bg-white/[0.04] px-6 py-3.5 text-sm font-medium text-white placeholder-slate-500 transition-colors focus:border-cyan-300/60 focus:bg-white/[0.06] focus:outline-none focus:ring-2 focus:ring-cyan-300/30"
             />
             <button 
               type="submit" 
-              className="py-3.5 px-8 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs uppercase tracking-wider rounded-2xl shadow-xl shadow-cyan-950/50 transition-all flex items-center justify-center gap-2 cursor-pointer"
+              className={`flex items-center justify-center gap-2 rounded-full bg-white px-8 py-3.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-cyan-300 cursor-pointer ${focusRing}`}
             >
               <span>🔍</span> Suchen
             </button>
@@ -339,11 +348,11 @@ export default function FriendsPage() {
         </div>
 
         {/* Suchergebnisse Sektion */}
-        <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-6 shadow-2xl space-y-4">
-          <h3 className="text-base font-bold text-white tracking-wide">Suchergebnisse</h3>
+        <section className="rounded-[2rem] border border-white/[0.08] bg-[#0a0e1a]/80 p-6 backdrop-blur-2xl space-y-4">
+          <h3 className="text-base font-semibold text-white">Suchergebnisse</h3>
 
           {searchResults.length === 0 ? (
-            <div className="text-center py-8 text-slate-500 text-xs">
+            <div className="rounded-2xl border border-dashed border-white/[0.08] py-10 text-center text-sm text-slate-500">
               Keine Spieler gefunden. Starte eine Suche oben!
             </div>
           ) : (
@@ -352,28 +361,28 @@ export default function FriendsPage() {
                 <div 
                   key={user.id}
                   onClick={() => { setSelectedUser(user); setIsModalOpen(true); }}
-                  className="bg-black/40 border border-white/[0.08] p-4 rounded-2xl flex items-center justify-between cursor-pointer hover:border-cyan-400/40 transition-all group"
+                  className="group flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.03] p-4 transition-colors hover:border-cyan-300/30 hover:bg-white/[0.05]"
                 >
                   <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-cyan-500/20 to-blue-600/20 border border-white/[0.08] flex items-center justify-center font-black text-cyan-300 uppercase shadow-inner">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400/25 to-indigo-500/25 ring-1 ring-inset ring-white/10 font-semibold text-cyan-100 uppercase">
                       {user.username ? user.username.substring(0, 2) : "DA"}
                     </div>
                     <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-sm text-white group-hover:text-cyan-300 transition-colors">{user.username}</span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-sm text-white transition-colors group-hover:text-cyan-300">{user.username}</span>
                         {renderRoleBadge(user)}
                       </div>
-                      <div className="text-xs text-slate-400">ELO: <span className="text-white font-semibold">{user.elo ?? 1000}</span></div>
+                      <div className="text-xs text-slate-400">ELO: <span className="text-white font-semibold tabular-nums">{user.elo ?? 1000}</span></div>
                     </div>
                   </div>
-                  <span className="text-xs text-cyan-300 font-semibold bg-cyan-500/10 border border-cyan-500/20 px-3 py-1.5 rounded-xl">
+                  <span className="shrink-0 rounded-full bg-cyan-400/10 px-3.5 py-1.5 text-xs font-medium text-cyan-200 ring-1 ring-inset ring-cyan-300/20 transition-colors group-hover:bg-cyan-400/20">
                     Profil ansehen →
                   </span>
                 </div>
               ))}
             </div>
           )}
-        </div>
+        </section>
 
       </main>
 
@@ -481,25 +490,26 @@ function UserProfileModalCustom({ user, isOpen, onClose, currentUserId, renderRo
   if (!isOpen || !user) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
-      <div className="w-full max-w-md bg-[#090b10] border border-white/[0.08] text-white rounded-3xl p-6 shadow-2xl relative space-y-6 backdrop-blur-3xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#05070f]/80 backdrop-blur-md p-4" role="dialog" aria-modal="true">
+      <div className="w-full max-w-md rounded-[2rem] border border-white/[0.08] bg-[#0a0e1a]/90 p-7 text-white shadow-2xl shadow-black/60 relative space-y-6 backdrop-blur-2xl">
         
-        {/* Sauberer Schließen-Button */}
+        {/* Schließen-Button */}
         <button 
           type="button"
           onClick={onClose} 
-          className="absolute top-5 right-5 text-slate-400 hover:text-white bg-white/[0.05] hover:bg-white/[0.1] p-2 rounded-xl transition-all cursor-pointer z-20"
+          aria-label="Schließen"
+          className="absolute top-5 right-5 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.06] text-slate-400 ring-1 ring-inset ring-white/10 transition-colors hover:bg-white/[0.12] hover:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70"
         >
           ✕
         </button>
 
-        <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-2xl font-black text-white shadow-lg uppercase">
+        <div className="flex items-center gap-4 pr-10">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-300 to-indigo-500 text-2xl font-semibold text-slate-950 uppercase">
             {user.username ? user.username.substring(0, 2) : "DA"}
           </div>
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <h2 className="text-xl font-bold text-white">{user.username}</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-xl font-semibold text-white">{user.username}</h2>
               {renderRoleBadge(user)}
             </div>
             <p className="text-xs text-slate-400">
@@ -509,17 +519,17 @@ function UserProfileModalCustom({ user, isOpen, onClose, currentUserId, renderRo
         </div>
 
         <div className="grid grid-cols-3 gap-3">
-          <div className="bg-black/40 border border-white/[0.08] p-3.5 rounded-2xl text-center">
-            <span className="text-[10px] text-slate-400 block mb-1">ELO</span>
-            <strong className="text-lg font-black text-cyan-400">{realElo}</strong>
+          <div className="rounded-2xl border border-white/[0.06] bg-white/[0.03] p-3.5 text-center">
+            <span className="text-xs text-slate-400 block mb-1">ELO</span>
+            <strong className="text-xl font-semibold text-cyan-300 tabular-nums">{realElo}</strong>
           </div>
-          <div className="bg-black/40 border border-white/[0.08] p-3.5 rounded-2xl text-center">
-            <span className="text-[10px] text-slate-400 block mb-1">Matches</span>
-            <strong className="text-lg font-black text-white">{loading ? "..." : stats.totalMatches}</strong>
+          <div className="rounded-2xl border border-white/[0.06] bg-white/[0.03] p-3.5 text-center">
+            <span className="text-xs text-slate-400 block mb-1">Matches</span>
+            <strong className="text-xl font-semibold text-white tabular-nums">{loading ? "..." : stats.totalMatches}</strong>
           </div>
-          <div className="bg-black/40 border border-white/[0.08] p-3.5 rounded-2xl text-center">
-            <span className="text-[10px] text-slate-400 block mb-1">Siege</span>
-            <strong className="text-lg font-black text-emerald-400">{loading ? "..." : stats.wins}</strong>
+          <div className="rounded-2xl border border-white/[0.06] bg-white/[0.03] p-3.5 text-center">
+            <span className="text-xs text-slate-400 block mb-1">Siege</span>
+            <strong className="text-xl font-semibold text-emerald-300 tabular-nums">{loading ? "..." : stats.wins}</strong>
           </div>
         </div>
 
@@ -527,14 +537,14 @@ function UserProfileModalCustom({ user, isOpen, onClose, currentUserId, renderRo
           <button 
             type="button"
             onClick={() => sendFriendRequest(user.id)}
-            className="flex-1 py-3.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-xs uppercase tracking-wider rounded-2xl shadow-xl shadow-cyan-950/50 transition-all cursor-pointer"
+            className="flex-1 rounded-full bg-white py-3.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-cyan-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0e1a]"
           >
             Anfrage senden
           </button>
           <button 
             type="button"
             onClick={() => alert("Blockieren-Funktion folgt")}
-            className="px-5 py-3.5 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 text-rose-300 font-bold text-xs uppercase tracking-wider rounded-2xl transition-all cursor-pointer"
+            className="rounded-full bg-rose-400/10 px-6 py-3.5 text-sm font-semibold text-rose-200 ring-1 ring-inset ring-rose-300/25 transition-colors hover:bg-rose-400/20 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300/70"
           >
             Blockieren
           </button>

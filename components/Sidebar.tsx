@@ -369,7 +369,7 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
               <a href="https://aerodart.de" target="_blank" rel="noopener noreferrer" className="cursor-pointer font-medium text-slate-500 transition-colors hover:text-slate-200">
                 AeroDart
               </a>{" "}
-              v2.4 • Not Published
+              v3.0 • Not Published - In Development
             </span>
           </div>
         </div>

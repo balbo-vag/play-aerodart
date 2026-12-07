@@ -175,56 +175,67 @@ export default function TournamentsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#030408] text-white flex items-center justify-center font-sans tracking-wide">
+      <div className="flex min-h-screen items-center justify-center bg-[#05070f] font-sans text-slate-300">
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="flex items-center gap-3"
+          className="flex flex-col items-center gap-4"
         >
-          <div className="w-4 h-4 rounded-full bg-cyan-400 animate-ping" />
-          <span className="text-sm font-light text-slate-300">
-            Lade Turniere...
-          </span>
+          <span className="h-10 w-10 animate-spin rounded-full border-2 border-white/10 border-t-cyan-400 motion-reduce:animate-none" />
+          <span className="text-sm font-medium tracking-wide">Lade Turniere...</span>
         </motion.div>
       </div>
     );
   }
 
+  const focusRing =
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070f]";
+
   return (
-    <div className="min-h-screen bg-[#030408] text-slate-100 font-sans pb-12 lg:pl-64 relative overflow-hidden selection:bg-cyan-500 selection:text-black">
-      {/* Background Blobs */}
-      <div className="absolute -top-32 left-1/4 w-[700px] h-[700px] bg-cyan-600/10 rounded-full blur-[180px] pointer-events-none animate-pulse duration-1000" />
-      <div className="absolute top-1/4 right-[-10%] w-[600px] h-[600px] bg-indigo-600/10 rounded-full blur-[180px] pointer-events-none" />
+    <div className="relative min-h-screen overflow-hidden bg-[#05070f] pb-16 font-sans text-slate-100 antialiased selection:bg-cyan-400 selection:text-black lg:pl-64">
+      {/* Hintergrund: feines Raster + ein ruhiger Lichtschein */}
+      <div
+        className="pointer-events-none absolute inset-0 opacity-[0.35]"
+        style={{
+          backgroundImage:
+            "linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px)",
+          backgroundSize: "48px 48px",
+          maskImage: "radial-gradient(ellipse at top, black 30%, transparent 75%)",
+          WebkitMaskImage: "radial-gradient(ellipse at top, black 30%, transparent 75%)",
+        }}
+      />
+      <div className="pointer-events-none absolute -top-56 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-indigo-600/20 blur-[160px]" />
 
       {/* Seitenleiste */}
       <Sidebar user={user} onOpenProfile={() => setIsProfileOpen(true)} />
 
       {/* Header */}
-      <header className="px-8 py-5 flex items-center justify-between border-b border-white/[0.08] bg-[#030408]/60 sticky top-0 z-40 backdrop-blur-3xl shadow-[0_4px_30px_rgba(0,0,0,0.3)]">
-        <div>
-          <h1 className="text-xl font-black font-mono text-white tracking-tight">
-            TURNIERE
-          </h1>
-          <p className="text-xs text-slate-400 font-mono mt-0.5">
-            Tritt einem Turnier bei oder verwalte bestehende Räume.
-          </p>
-        </div>
+      <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-[#05070f]/70 backdrop-blur-2xl">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-white">TURNIERE</h1>
+            <p className="mt-0.5 text-sm text-slate-400">
+              Tritt einem Turnier bei oder verwalte bestehende Räume.
+            </p>
+          </div>
 
-        {/* NEU: Ranking Button */}
-        <button
-          onClick={() => router.push("/dashboard/ranking")}
-          className="cursor-pointer rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2 font-mono text-xs font-bold text-cyan-300 shadow-[0_0_15px_rgba(34,211,238,0.15)] hover:bg-cyan-500/20 transition-all"
-        >
-          🏆 Ranking ansehen
-        </button>
+          {/* Ranking Button */}
+          <button
+            onClick={() => router.push("/dashboard/ranking")}
+            className={`shrink-0 cursor-pointer rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-white/20 hover:bg-white/[0.08] hover:text-white ${focusRing}`}
+          >
+            🏆 Ranking ansehen
+          </button>
+        </div>
       </header>
 
       {/* Main Content */}
-      <main className="max-w-6xl mx-auto px-6 py-10 space-y-8 relative z-10">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <main className="relative z-10 mx-auto max-w-6xl space-y-8 px-5 py-10 sm:px-8 sm:py-12">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {tournaments.length === 0 ? (
-            <div className="col-span-2 bg-white/[0.02] border border-white/[0.08] rounded-3xl p-12 text-center backdrop-blur-xl">
-              <p className="text-sm text-slate-400 font-mono">
+            <div className="col-span-2 rounded-[2rem] border border-dashed border-white/10 bg-white/[0.02] p-12 text-center">
+              <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-white/[0.04] text-2xl">🏁</div>
+              <p className="mx-auto max-w-sm text-sm leading-relaxed text-slate-400">
                 Keine Turniere vorhanden. Erstelle jetzt das erste Turnier!
               </p>
             </div>
@@ -237,33 +248,42 @@ export default function TournamentsPage() {
                   key={t.id}
                   href={`/dashboard/tournaments/${t.id}`}
                   prefetch={true}
-                  className="block"
+                  className={`block rounded-3xl ${focusRing}`}
                 >
                   <motion.div
                     whileHover={{ y: -2 }}
                     whileTap={{ scale: 0.98 }}
-                    className="bg-white/[0.04] border border-white/[0.08] hover:border-amber-500/40 rounded-3xl p-6 space-y-4 cursor-pointer transition-all duration-300 group backdrop-blur-2xl shadow-xl flex flex-col justify-between"
+                    className={`group flex h-full cursor-pointer flex-col justify-between gap-6 rounded-3xl border p-6 backdrop-blur-2xl transition-colors duration-300 ${
+                      isJoined
+                        ? "border-emerald-400/30 bg-emerald-400/[0.05] hover:border-emerald-400/50"
+                        : "border-white/[0.08] bg-[#0a0e1a]/80 hover:border-white/20"
+                    }`}
                   >
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="bg-amber-500/10 text-amber-300 border border-amber-500/20 px-3 py-1 rounded-xl font-medium text-[11px] font-mono">
-                          ⏱ Start in: {timeLeft[t.id] || "Startet..."}
-                        </span>
-                        <span className="text-cyan-400 bg-cyan-500/10 px-3 py-1 rounded-xl border border-cyan-500/20 font-medium text-[11px]">
+                    <div className="space-y-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="rounded-full bg-cyan-400/10 px-3 py-1 text-xs font-medium text-cyan-200 ring-1 ring-cyan-400/20">
                           {t.status === "registration_open" ? "Anmeldung offen" : t.status || "Aktiv"}
                         </span>
+                        <div className="shrink-0 rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] px-3.5 py-2 text-right">
+                          <div className="text-[11px] text-amber-200/70">⏱ Start in:</div>
+                          <div className="text-xl font-bold tabular-nums tracking-tight text-amber-200">
+                            {timeLeft[t.id] || "Startet..."}
+                          </div>
+                        </div>
                       </div>
-                      <h4 className="font-bold text-white text-lg group-hover:text-amber-300 transition-colors">
-                        {t.title || t.name}
-                      </h4>
-                      <p className="text-xs text-slate-400 font-mono">
-                        {t.format || "501 - First to 3 Legs"}
-                      </p>
+                      <div className="space-y-1.5">
+                        <h4 className="text-xl font-semibold leading-snug tracking-tight text-white transition-colors group-hover:text-amber-200">
+                          {t.title || t.name}
+                        </h4>
+                        <p className="text-sm text-slate-400">
+                          {t.format || "501 - First to 3 Legs"}
+                        </p>
+                      </div>
                     </div>
 
-                    <div className="pt-4 border-t border-white/[0.06] flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs text-slate-500 font-mono">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-4">
+                      <div className="flex items-center gap-3">
+                        <span className="text-sm text-slate-500">
                           Min. {t.min_players || 4} Spieler
                         </span>
 
@@ -271,7 +291,7 @@ export default function TournamentsPage() {
                           type="button"
                           disabled={deletingId === t.id}
                           onClick={(e) => handleDeleteTournament(e, t.id)}
-                          className="px-3 py-1.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-400 text-xs font-mono font-semibold transition-all backdrop-blur-md"
+                          className="cursor-pointer rounded-full border border-white/10 bg-transparent px-3.5 py-1.5 text-sm font-medium text-slate-400 transition-colors hover:border-rose-400/40 hover:bg-rose-500/10 hover:text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300/60 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {deletingId === t.id ? "Lösche..." : "🗑 Löschen"}
                         </button>
@@ -280,10 +300,10 @@ export default function TournamentsPage() {
                       <button
                         type="button"
                         onClick={(e) => toggleRegistration(e, t.id)}
-                        className={`px-4 py-2 rounded-xl font-mono text-xs font-bold transition-all ${
+                        className={`cursor-pointer rounded-full px-5 py-2 text-sm font-semibold transition-colors ${focusRing} ${
                           isJoined
-                            ? "bg-red-500/20 text-red-300 border border-red-500/40 hover:bg-red-500/30"
-                            : "bg-amber-500 text-black hover:bg-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.3)]"
+                            ? "border border-white/15 text-slate-300 hover:border-rose-400/40 hover:bg-rose-500/10 hover:text-rose-200"
+                            : "bg-gradient-to-r from-amber-300 to-orange-400 text-slate-950 hover:brightness-110"
                         }`}
                       >
                         {isJoined ? "Abmelden" : "Jetzt Anmelden"}
