@@ -159,7 +159,7 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
     { label: "Matches", path: "/dashboard/matches", icon: "/matches.png" },
     // "Freunde" wurde hier entfernt
     { label: "Turniere", path: "/dashboard/tournaments", icon: "/turnier.png" },
-    ...(isManager ? [{ label: "Boards", path: "/dashboard/boards", icon: "/boards.png" }] : []),
+    { label: "Boards", path: "/dashboard/boards", icon: "/boards.png" },
     { label: "Statistiken", path: "/dashboard/stats", icon: "/statistik.png" },
     { label: "Einstellungen", path: "/dashboard/settings", icon: "/settings.png" },
   ];

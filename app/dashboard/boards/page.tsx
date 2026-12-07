@@ -5,11 +5,9 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { supabase } from "@/lib/supabase";
 
-// 🎯 UIDs der berechtigten Manager
-const MANAGER_UIDS = ["8d61f8c0-5a0c-4558-bc89-4ce0af66aecd"];
-
 interface Board {
   id: string;
+  user_id?: string;
   name: string;
   is_active: boolean;
   local_url?: string;
@@ -52,54 +50,194 @@ function Backdrop() {
 
 export default function BoardsPage() {
   const router = useRouter();
+  const [userId, setUserId] = useState<string | null>(null);
   const [boards, setBoards] = useState<Board[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [isAuthorized, setIsAuthorized] = useState<boolean | null>(null);
+  const [statusMsg, setStatusMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Neues Board registrieren
+  const [showCreateForm, setShowCreateForm] = useState<boolean>(false);
+  const [newBoardId, setNewBoardId] = useState<string>("");
+  const [newBoardName, setNewBoardName] = useState<string>("");
+  const [newLocalUrl, setNewLocalUrl] = useState<string>("http://localhost:1420/");
+  const [savingNew, setSavingNew] = useState<boolean>(false);
+
+  // Bestehendes Board bearbeiten
+  const [editingBoardOriginalId, setEditingBoardOriginalId] = useState<string | null>(null);
+  const [editId, setEditId] = useState<string>("");
+  const [editName, setEditName] = useState<string>("");
+  const [editLocalUrl, setEditLocalUrl] = useState<string>("");
+  const [editIsActive, setEditIsActive] = useState<boolean>(true);
+  const [savingEdit, setSavingEdit] = useState<boolean>(false);
 
   useEffect(() => {
-    async function checkAuthAndFetchBoards() {
+    async function init() {
       setLoading(true);
-
       const {
         data: { session },
       } = await supabase.auth.getSession();
+
       const currentUser = session?.user;
-
       if (!currentUser) {
-        setIsAuthorized(false);
-        setLoading(false);
+        router.push("/login");
         return;
       }
 
-      const hasAccess = MANAGER_UIDS.includes(currentUser.id);
-      setIsAuthorized(hasAccess);
-
-      if (!hasAccess) {
-        setLoading(false);
-        return;
-      }
-
-      const { data, error } = await supabase
-        .from("boards")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (error) {
-        console.error("Fehler beim Laden der Boards:", error.message);
-      } else {
-        setBoards(data || []);
-      }
-
+      setUserId(currentUser.id);
+      setNewBoardId(currentUser.id); // Standardmäßig eigene Kopplungs-ID vorschlagen
+      await fetchBoards(currentUser.id);
       setLoading(false);
     }
 
-    checkAuthAndFetchBoards();
-  }, []);
+    init();
+  }, [router]);
+
+  async function fetchBoards(uid: string) {
+    const { data, error } = await supabase
+      .from("boards")
+      .select("*")
+      .eq("user_id", uid)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      setStatusMsg({ type: "err", text: `Fehler beim Laden: ${error.message}` });
+      return;
+    }
+
+    // Falls noch kein Board in "boards" existiert, prüfen ob in "aerofly_devices" eines registriert ist
+    if ((!data || data.length === 0)) {
+      const { data: deviceData } = await supabase
+        .from("aerofly_devices")
+        .select("*")
+        .eq("user_id", uid)
+        .maybeSingle();
+
+      if (deviceData) {
+        const syncedBoard: Board = {
+          id: deviceData.id || uid,
+          user_id: uid,
+          name: deviceData.device_name || "AeroFLY Board #1",
+          is_active: deviceData.is_online ?? true,
+          local_url: "http://localhost:1420/",
+        };
+        await supabase.from("boards").upsert(syncedBoard);
+        setBoards([syncedBoard]);
+        return;
+      }
+    }
+
+    setBoards(data || []);
+  }
 
   const handleCardMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
     e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
+  };
+
+  const handleCopyId = async (id: string) => {
+    await navigator.clipboard.writeText(id);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const handleCreateBoard = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!userId) return;
+
+    const cleanedId = newBoardId.trim() || crypto.randomUUID();
+    const cleanedName = newBoardName.trim() || "Mein AeroFLY Board";
+    const cleanedUrl = newLocalUrl.trim() || "http://localhost:1420/";
+
+    setSavingNew(true);
+    setStatusMsg(null);
+
+    const { error } = await supabase.from("boards").insert({
+      id: cleanedId,
+      user_id: userId,
+      name: cleanedName,
+      local_url: cleanedUrl,
+      is_active: true,
+    });
+
+    setSavingNew(false);
+
+    if (error) {
+      setStatusMsg({ type: "err", text: `Speichern fehlgeschlagen: ${error.message}` });
+      return;
+    }
+
+    setNewBoardName("");
+    setNewBoardId(crypto.randomUUID());
+    setShowCreateForm(false);
+    setStatusMsg({ type: "ok", text: "Board erfolgreich registriert!" });
+    await fetchBoards(userId);
+  };
+
+  const startEditing = (board: Board) => {
+    setEditingBoardOriginalId(board.id);
+    setEditId(board.id);
+    setEditName(board.name);
+    setEditLocalUrl(board.local_url || "http://localhost:1420/");
+    setEditIsActive(board.is_active);
+    setStatusMsg(null);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!userId || !editingBoardOriginalId) return;
+
+    const cleanedId = editId.trim();
+    const cleanedName = editName.trim();
+    const cleanedUrl = editLocalUrl.trim() || "http://localhost:1420/";
+
+    if (!cleanedId || !cleanedName) {
+      setStatusMsg({ type: "err", text: "Board-ID und Name dürfen nicht leer sein." });
+      return;
+    }
+
+    setSavingEdit(true);
+    setStatusMsg(null);
+
+    const { error } = await supabase
+      .from("boards")
+      .update({
+        id: cleanedId,
+        name: cleanedName,
+        local_url: cleanedUrl,
+        is_active: editIsActive,
+      })
+      .eq("id", editingBoardOriginalId)
+      .eq("user_id", userId);
+
+    setSavingEdit(false);
+
+    if (error) {
+      setStatusMsg({ type: "err", text: `Änderung fehlgeschlagen: ${error.message}` });
+      return;
+    }
+
+    setEditingBoardOriginalId(null);
+    setStatusMsg({ type: "ok", text: "Board-Daten aktualisiert." });
+    await fetchBoards(userId);
+  };
+
+  const handleDeleteBoard = async (boardId: string) => {
+    if (!userId) return;
+    const { error } = await supabase
+      .from("boards")
+      .delete()
+      .eq("id", boardId)
+      .eq("user_id", userId);
+
+    if (error) {
+      setStatusMsg({ type: "err", text: `Löschen fehlgeschlagen: ${error.message}` });
+      return;
+    }
+
+    setStatusMsg({ type: "ok", text: "Board entfernt." });
+    await fetchBoards(userId);
   };
 
   if (loading) {
@@ -116,39 +254,6 @@ export default function BoardsPage() {
     );
   }
 
-  if (!isAuthorized) {
-    return (
-      <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#02030a] p-6 text-center text-white">
-        <Backdrop />
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 16 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-          className="relative z-10 rounded-[1.75rem] bg-gradient-to-br from-rose-500/50 via-white/[0.06] to-rose-500/20 p-px shadow-[0_0_60px_rgba(244,63,94,0.2)]"
-        >
-          <div className="flex flex-col items-center rounded-[1.7rem] bg-[#070b14]/95 px-8 py-10 backdrop-blur-2xl sm:px-12">
-            <div className="mb-5 grid h-16 w-16 place-items-center rounded-2xl border border-rose-500/30 bg-rose-500/10 text-2xl text-rose-400 shadow-[0_0_35px_rgba(244,63,94,0.3)]">
-              🚫
-            </div>
-            <h1 className="mb-2 text-2xl font-black tracking-tight text-rose-400">Zugriff verweigert</h1>
-            <p className="mb-7 max-w-md text-sm leading-relaxed text-slate-400">
-              Du besitzt keine Berechtigung, um auf die Board-Verwaltung zuzugreifen.
-            </p>
-            <motion.button
-              type="button"
-              whileHover={{ scale: 1.04 }}
-              whileTap={{ scale: 0.96 }}
-              onClick={() => router.push("/dashboard")}
-              className="cursor-pointer rounded-2xl border border-white/10 bg-white/5 px-6 py-3 text-xs font-semibold text-white transition-all hover:border-cyan-400/40 hover:bg-white/10"
-            >
-              Zurück zum Dashboard
-            </motion.button>
-          </div>
-        </motion.div>
-      </div>
-    );
-  }
-
   const activeCount = boards.filter((b) => b.is_active).length;
 
   return (
@@ -161,7 +266,7 @@ export default function BoardsPage() {
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-          className="mb-10 flex flex-col gap-4 border-b border-white/[0.08] pb-6 sm:flex-row sm:items-center sm:justify-between"
+          className="mb-8 flex flex-col gap-4 border-b border-white/[0.08] pb-6 sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="space-y-3">
             <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.25em] text-slate-300 backdrop-blur-xl">
@@ -185,16 +290,13 @@ export default function BoardsPage() {
                   Übersicht
                 </span>
               </h1>
-              <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300 shadow-[0_0_18px_rgba(251,191,36,0.2)]">
-                👑 Manager
-              </span>
             </div>
             <p className="text-xs text-slate-400 lg:text-sm">
-              Verwalte und verbinde dich direkt mit deinen registrierten AeroFLY-Systemen.
+              Verwalte deine registrierten AeroFLY-Boards, passe Board-ID & Namen an und starte die lokale Steuerung.
             </p>
           </div>
 
-          <div className="flex items-center gap-3 self-start sm:self-auto">
+          <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
             <div className="hidden items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-2.5 font-mono text-[11px] backdrop-blur-xl md:flex">
               <span className="text-slate-400">
                 Boards <strong className="text-white tabular-nums">{boards.length}</strong>
@@ -204,18 +306,110 @@ export default function BoardsPage() {
                 Aktiv <strong className="text-emerald-400 tabular-nums">{activeCount}</strong>
               </span>
             </div>
+
+            <motion.button
+              type="button"
+              whileHover={{ scale: 1.04 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={() => setShowCreateForm((prev) => !prev)}
+              className="cursor-pointer rounded-2xl bg-gradient-to-r from-cyan-400 to-blue-500 px-4 py-2.5 text-xs font-extrabold text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.25)] transition-all hover:shadow-[0_0_30px_rgba(34,211,238,0.45)]"
+            >
+              {showCreateForm ? "✕ Schließen" : "+ Board registrieren"}
+            </motion.button>
+
             <motion.button
               type="button"
               whileHover={{ scale: 1.04 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => router.push("/dashboard")}
-              className="cursor-pointer rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2.5 text-xs font-semibold text-cyan-300 shadow-[0_0_20px_rgba(34,211,238,0.15)] backdrop-blur-xl transition-all hover:bg-cyan-500/20 hover:shadow-[0_0_30px_rgba(34,211,238,0.3)]"
+              className="cursor-pointer rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-2.5 text-xs font-semibold text-cyan-300 shadow-[0_0_20px_rgba(34,211,238,0.15)] backdrop-blur-xl transition-all hover:bg-cyan-500/20"
             >
               ← Dashboard
             </motion.button>
           </div>
         </motion.div>
 
+        {/* Status-Banner */}
+        {statusMsg && (
+          <div
+            className={`mb-6 rounded-2xl border px-4 py-3 font-mono text-xs ${
+              statusMsg.type === "ok"
+                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                : "border-rose-500/30 bg-rose-500/10 text-rose-300"
+            }`}
+          >
+            {statusMsg.text}
+          </div>
+        )}
+
+        {/* Formular: Neues Board registrieren */}
+        {showCreateForm && (
+          <motion.form
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            onSubmit={handleCreateBoard}
+            className="mb-8 rounded-3xl border border-cyan-500/30 bg-[#070b14]/90 p-6 shadow-2xl backdrop-blur-2xl"
+          >
+            <h2 className="mb-4 font-mono text-xs font-bold uppercase tracking-widest text-cyan-300">
+              Neues AeroFLY-Board hinzufügen
+            </h2>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div>
+                <label className="mb-1.5 block font-mono text-[11px] text-slate-400">Board Name</label>
+                <input
+                  type="text"
+                  required
+                  value={newBoardName}
+                  onChange={(e) => setNewBoardName(e.target.value)}
+                  placeholder="z.B. Wohnzimmer Board"
+                  className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-xs text-white outline-none focus:border-cyan-400"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block font-mono text-[11px] text-slate-400">Board ID (Kopplungs-ID)</label>
+                <input
+                  type="text"
+                  required
+                  value={newBoardId}
+                  onChange={(e) => setNewBoardId(e.target.value)}
+                  placeholder="z.B. 8d61f8c0-..."
+                  className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 font-mono text-xs text-white outline-none focus:border-cyan-400"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block font-mono text-[11px] text-slate-400">Lokale Steuerungs-URL</label>
+                <input
+                  type="text"
+                  value={newLocalUrl}
+                  onChange={(e) => setNewLocalUrl(e.target.value)}
+                  placeholder="http://localhost:1420/"
+                  className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 font-mono text-xs text-white outline-none focus:border-cyan-400"
+                />
+              </div>
+            </div>
+
+            <div className="mt-4 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setShowCreateForm(false)}
+                className="cursor-pointer rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-white/10"
+              >
+                Abbrechen
+              </button>
+              <button
+                type="submit"
+                disabled={savingNew}
+                className="cursor-pointer rounded-xl bg-cyan-400 px-5 py-2 text-xs font-extrabold text-slate-950 hover:bg-cyan-300 disabled:opacity-50"
+              >
+                {savingNew ? "Speichere..." : "Board speichern"}
+              </button>
+            </div>
+          </motion.form>
+        )}
+
+        {/* Board-Liste */}
         {boards.length === 0 ? (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -223,93 +417,196 @@ export default function BoardsPage() {
             className="mx-auto mt-12 max-w-lg rounded-3xl border border-dashed border-white/[0.12] bg-white/[0.03] p-12 text-center backdrop-blur-2xl"
           >
             <div className="mb-3 text-4xl">📺</div>
-            <h3 className="mb-1 text-lg font-bold text-white">Keine Boards gefunden</h3>
-            <p className="text-xs text-slate-400">
-              Es wurden noch keine Boards in der Datenbank registriert.
+            <h3 className="mb-1 text-lg font-bold text-white">Noch kein Board registriert</h3>
+            <p className="mb-6 text-xs text-slate-400">
+              Registriere jetzt dein AeroFLY-System, um deine Board-ID zu verwalten und dich direkt zu verbinden.
             </p>
+            <button
+              type="button"
+              onClick={() => setShowCreateForm(true)}
+              className="cursor-pointer rounded-2xl bg-gradient-to-r from-cyan-400 to-blue-500 px-5 py-2.5 text-xs font-extrabold text-slate-950"
+            >
+              + Erstes Board registrieren
+            </button>
           </motion.div>
         ) : (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {boards.map((board, i) => (
-              <motion.div
-                key={board.id}
-                initial={{ opacity: 0, y: 24 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.07 * i, duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-                whileHover={{ y: -4 }}
-                onMouseMove={handleCardMove}
-                className={`bd-card group relative flex flex-col justify-between overflow-hidden rounded-3xl border p-6 shadow-xl backdrop-blur-2xl transition-colors duration-300 ${
-                  board.is_active
-                    ? "border-white/[0.1] bg-white/[0.04] hover:border-cyan-400/40"
-                    : "border-white/[0.06] bg-white/[0.02] hover:border-white/15"
-                }`}
-              >
-                <span className="pointer-events-none absolute -right-2 -top-4 select-none text-7xl font-black text-white/[0.03] transition-colors group-hover:text-cyan-300/[0.07]">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <span
-                  className={`absolute inset-y-0 left-0 w-1 ${
-                    board.is_active ? "bg-gradient-to-b from-emerald-300 to-cyan-500" : "bg-slate-700"
+            {boards.map((board, i) => {
+              const isEditing = editingBoardOriginalId === board.id;
+
+              return (
+                <motion.div
+                  key={board.id}
+                  initial={{ opacity: 0, y: 24 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.07 * i, duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+                  whileHover={isEditing ? undefined : { y: -4 }}
+                  onMouseMove={handleCardMove}
+                  className={`bd-card group relative flex flex-col justify-between overflow-hidden rounded-3xl border p-6 shadow-xl backdrop-blur-2xl transition-colors duration-300 ${
+                    board.is_active
+                      ? "border-white/[0.1] bg-white/[0.04] hover:border-cyan-400/40"
+                      : "border-white/[0.06] bg-white/[0.02] hover:border-white/15"
                   }`}
-                />
+                >
+                  <span className="pointer-events-none absolute -right-2 -top-4 select-none text-7xl font-black text-white/[0.03] transition-colors group-hover:text-cyan-300/[0.07]">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <span
+                    className={`absolute inset-y-0 left-0 w-1 ${
+                      board.is_active ? "bg-gradient-to-b from-emerald-300 to-cyan-500" : "bg-slate-700"
+                    }`}
+                  />
 
-                <div className="relative">
-                  <div className="mb-4 flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-cyan-500/25 bg-cyan-500/10 text-lg text-cyan-400 shadow-[0_0_22px_rgba(34,211,238,0.15)] transition-transform duration-300 group-hover:scale-110">
-                        📺
-                      </div>
-                      <div className="min-w-0">
-                        <h3 className="text-base font-bold text-white transition-colors group-hover:text-cyan-300">
-                          {board.name}
-                        </h3>
-                        <span className="block max-w-[180px] truncate font-mono text-[10px] text-slate-500">
-                          ID: {board.id}
+                  {isEditing ? (
+                    <form onSubmit={handleSaveEdit} className="relative space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+                          Board bearbeiten
                         </span>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteBoard(board.id)}
+                          className="cursor-pointer font-mono text-[10px] text-rose-400 hover:underline"
+                        >
+                          Löschen
+                        </button>
                       </div>
-                    </div>
 
-                    <span
-                      className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${
-                        board.is_active
-                          ? "border border-emerald-500/30 bg-emerald-500/15 text-emerald-400 shadow-[0_0_18px_rgba(52,211,153,0.2)]"
-                          : "border border-slate-700/50 bg-slate-800/80 text-slate-500"
-                      }`}
-                    >
-                      <span
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          board.is_active ? "animate-pulse bg-emerald-400 shadow-[0_0_8px_#34d399]" : "bg-slate-500"
-                        }`}
-                      />
-                      {board.is_active ? "Aktiv" : "Offline"}
-                    </span>
-                  </div>
-                </div>
+                      <div>
+                        <label className="mb-1 block font-mono text-[10px] text-slate-400">Name</label>
+                        <input
+                          type="text"
+                          required
+                          value={editName}
+                          onChange={(e) => setEditName(e.target.value)}
+                          className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2 text-xs text-white outline-none focus:border-cyan-400"
+                        />
+                      </div>
 
-                <div className="relative mt-4 flex items-center justify-between border-t border-white/[0.08] pt-5">
-                  <span className="text-xs font-medium text-slate-400">Lokale Steuerung</span>
+                      <div>
+                        <label className="mb-1 block font-mono text-[10px] text-slate-400">Board ID</label>
+                        <input
+                          type="text"
+                          required
+                          value={editId}
+                          onChange={(e) => setEditId(e.target.value)}
+                          className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2 font-mono text-xs text-white outline-none focus:border-cyan-400"
+                        />
+                      </div>
 
-                  {board.is_active ? (
-                    <a
-                      href={board.local_url || "http://localhost:1420/"}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="group/btn relative flex items-center gap-1.5 overflow-hidden rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 px-4 py-2 text-xs font-extrabold text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.3)] transition-shadow hover:shadow-[0_0_32px_rgba(34,211,238,0.55)]"
-                    >
-                      <span className="relative z-10">Lokal öffnen ↗</span>
-                      <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/40 to-transparent transition-transform duration-700 group-hover/btn:translate-x-full" />
-                    </a>
+                      <div>
+                        <label className="mb-1 block font-mono text-[10px] text-slate-400">Lokale URL</label>
+                        <input
+                          type="text"
+                          value={editLocalUrl}
+                          onChange={(e) => setEditLocalUrl(e.target.value)}
+                          className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2 font-mono text-xs text-white outline-none focus:border-cyan-400"
+                        />
+                      </div>
+
+                      <label className="flex cursor-pointer items-center gap-2 pt-1 text-xs text-slate-300">
+                        <input
+                          type="checkbox"
+                          checked={editIsActive}
+                          onChange={(e) => setEditIsActive(e.target.checked)}
+                          className="h-4 w-4 accent-cyan-400"
+                        />
+                        Board ist aktiv (online)
+                      </label>
+
+                      <div className="flex justify-end gap-2 border-t border-white/10 pt-3">
+                        <button
+                          type="button"
+                          onClick={() => setEditingBoardOriginalId(null)}
+                          className="cursor-pointer rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/10"
+                        >
+                          Abbrechen
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={savingEdit}
+                          className="cursor-pointer rounded-xl bg-cyan-400 px-4 py-1.5 text-xs font-extrabold text-slate-950 hover:bg-cyan-300 disabled:opacity-50"
+                        >
+                          {savingEdit ? "..." : "Speichern"}
+                        </button>
+                      </div>
+                    </form>
                   ) : (
-                    <button
-                      disabled
-                      className="cursor-not-allowed rounded-xl border border-white/5 bg-white/5 px-4 py-2 text-xs font-bold text-slate-600"
-                    >
-                      Offline
-                    </button>
+                    <>
+                      <div className="relative">
+                        <div className="mb-4 flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3">
+                            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-cyan-500/25 bg-cyan-500/10 text-lg text-cyan-400 shadow-[0_0_22px_rgba(34,211,238,0.15)] transition-transform duration-300 group-hover:scale-110">
+                              📺
+                            </div>
+                            <div className="min-w-0">
+                              <h3 className="text-base font-bold text-white transition-colors group-hover:text-cyan-300">
+                                {board.name}
+                              </h3>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyId(board.id)}
+                                title="Board-ID kopieren"
+                                className="mt-0.5 flex max-w-[190px] cursor-pointer items-center gap-1.5 truncate font-mono text-[10px] text-slate-400 hover:text-cyan-300"
+                              >
+                                <span className="truncate">ID: {board.id}</span>
+                                <span className="shrink-0 text-[9px] text-cyan-400">
+                                  {copiedId === board.id ? "✓" : "📋"}
+                                </span>
+                              </button>
+                            </div>
+                          </div>
+
+                          <span
+                            className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${
+                              board.is_active
+                                ? "border border-emerald-500/30 bg-emerald-500/15 text-emerald-400 shadow-[0_0_18px_rgba(52,211,153,0.2)]"
+                                : "border border-slate-700/50 bg-slate-800/80 text-slate-500"
+                            }`}
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                board.is_active ? "animate-pulse bg-emerald-400 shadow-[0_0_8px_#34d399]" : "bg-slate-500"
+                              }`}
+                            />
+                            {board.is_active ? "Aktiv" : "Offline"}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="relative mt-4 flex items-center justify-between gap-2 border-t border-white/[0.08] pt-5">
+                        <button
+                          type="button"
+                          onClick={() => startEditing(board)}
+                          className="cursor-pointer rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-300 transition-colors hover:border-cyan-400/40 hover:text-white"
+                        >
+                          ✏️ Bearbeiten
+                        </button>
+
+                        {board.is_active ? (
+                          <a
+                            href={board.local_url || "http://localhost:1420/"}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="group/btn relative flex items-center gap-1.5 overflow-hidden rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 px-4 py-2 text-xs font-extrabold text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.3)] transition-shadow hover:shadow-[0_0_32px_rgba(34,211,238,0.55)]"
+                          >
+                            <span className="relative z-10">Lokal öffnen ↗</span>
+                            <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/40 to-transparent transition-transform duration-700 group-hover/btn:translate-x-full" />
+                          </a>
+                        ) : (
+                          <button
+                            disabled
+                            className="cursor-not-allowed rounded-xl border border-white/5 bg-white/5 px-4 py-2 text-xs font-bold text-slate-600"
+                          >
+                            Offline
+                          </button>
+                        )}
+                      </div>
+                    </>
                   )}
-                </div>
-              </motion.div>
-            ))}
+                </motion.div>
+              );
+            })}
           </div>
         )}
       </div>
