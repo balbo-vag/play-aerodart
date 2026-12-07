@@ -8,6 +8,7 @@ import React, { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase";
+import { useAeroFlyBridge } from "@/hooks/useAeroFlyBridge";
 
 const CHECKOUT_WAYS: { [key: number]: string } = {
   170: "T20 T20 Bull", 167: "T20 T19 Bull", 164: "T20 T18 Bull", 161: "T20 T17 Bull",
@@ -87,6 +88,7 @@ export default function OnlineMatchPage() {
   const [turnCheckedIn, setTurnCheckedIn] = useState<boolean>(false);
   const [totalInputString, setTotalInputString] = useState<string>("");
   const [bustMessage, setBustMessage] = useState<string | null>(null);
+  const [aeroFlyEnabled, setAeroFlyEnabled] = useState<boolean>(true);
 
   useEffect(() => {
     async function init() {
@@ -150,6 +152,14 @@ export default function OnlineMatchPage() {
     const alreadyIn = isP1 ? state.p1CheckedIn : state.p2CheckedIn;
     setTurnCheckedIn(!needsCheckIn || Boolean(alreadyIn));
   }, [match?.current_turn, match?.player1_legs, match?.player2_legs, userId]);
+
+  const { isConnected: aeroFlyConnected, lastEvent: lastAeroFlyEvent } = useAeroFlyBridge({
+    userId,
+    enabled: aeroFlyEnabled && Boolean(match && match.status === "active" && match.current_turn === userId),
+    onDartHit: (segment, mult) => {
+      handleDartSegmentClick(segment, mult);
+    },
+  });
 
   if (loading) {
     return (
@@ -293,16 +303,17 @@ export default function OnlineMatchPage() {
   };
 
   // EINZELNE DARTS KLICK
-  const handleDartSegmentClick = async (baseVal: number) => {
+  const handleDartSegmentClick = async (baseVal: number, overrideMultiplier?: number) => {
     if (!isMyTurn || isMatchFinished || bustMessage || submitting) return;
 
-    let dartVal = baseVal * multiplier;
-    if ((baseVal === 25 || baseVal === 50) && multiplier === 3) {
+    const activeMult = overrideMultiplier ?? multiplier;
+    let dartVal = baseVal * activeMult;
+    if ((baseVal === 25 || baseVal === 50) && activeMult === 3) {
       dartVal = 50;
     }
 
-    const isDoubleHit = (baseVal !== 25 && baseVal !== 50 && multiplier === 2) || dartVal === 50;
-    const isTripleHit = baseVal !== 25 && baseVal !== 50 && multiplier === 3;
+    const isDoubleHit = (baseVal !== 25 && baseVal !== 50 && activeMult === 2) || dartVal === 50;
+    const isTripleHit = baseVal !== 25 && baseVal !== 50 && activeMult === 3;
 
     // Check-In Prüfung (Double In / Master In)
     let isNowCheckedIn = turnCheckedIn;
@@ -465,7 +476,21 @@ export default function OnlineMatchPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+<div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setAeroFlyEnabled((prev) => !prev)}
+            className={`text-xs font-mono font-bold px-3 py-1.5 rounded-xl border cursor-pointer transition-all ${
+              aeroFlyEnabled
+                ? "bg-amber-500/20 border-amber-400/50 text-amber-300"
+                : "bg-white/5 border-white/15 text-slate-400 hover:text-white"
+            }`}
+          >
+            {aeroFlyEnabled
+              ? `⚡ AeroFLY AN ${aeroFlyConnected ? "●" : "○"}`
+              : "⌨️ Manuell"}
+          </button>
+
           {!isMatchFinished ? (
             <button
               onClick={handleForfeit}

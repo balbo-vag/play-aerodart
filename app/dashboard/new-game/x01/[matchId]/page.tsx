@@ -8,6 +8,7 @@ import React, { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase";
+import { useAeroFlyBridge } from "@/hooks/useAeroFlyBridge";
 
 const CHECKOUT_WAYS: { [key: number]: string } = {
   170: "T20 T20 Bull", 167: "T20 T19 Bull", 164: "T20 T18 Bull", 161: "T20 T17 Bull",
@@ -61,7 +62,7 @@ export default function X01MatchPage() {
   const [scores, setScores] = useState<{ [key: string]: number }>({});
   const [turnStartScore, setTurnStartScore] = useState<number>(501);
   const [activePlayerIndex, setActivePlayerIndex] = useState<number>(0);
-  
+
   const [isLegFinished, setIsLegFinished] = useState<boolean>(false);
   const [legWinner, setLegWinner] = useState<string | null>(null);
   const [isMatchFinished, setIsMatchFinished] = useState<boolean>(false);
@@ -87,11 +88,14 @@ export default function X01MatchPage() {
   const [currentLegNumber, setCurrentLegNumber] = useState<number>(1);
   const [totalLegsPlayed, setTotalLegsPlayed] = useState<number>(1);
 
+  const [aeroFlyEnabled, setAeroFlyEnabled] = useState<boolean>(true);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+
   // OBS Overlay Modal States
   const [isObsModalOpen, setIsObsModalOpen] = useState<boolean>(false);
   const [customTournamentName, setCustomTournamentName] = useState<string>("2026 AEROSYNC DART CHAMPIONSHIP");
 
-  // Supabase Live Sync Funktion (ASYNCHRON KORREKT DEFINIERT)
+  // Supabase Live Sync Funktion
   const syncMatchDataLive = async (
     updatedScores: any,
     updatedWins: any,
@@ -200,9 +204,30 @@ export default function X01MatchPage() {
     }
   }, [matchData, activePlayerIndex, isMatchFinished, isLegFinished]);
 
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.user) setCurrentUserId(session.user.id);
+    });
+  }, []);
+
+  const currentPlayerName = matchData?.players?.[activePlayerIndex];
+  const isCurrentPlayerBot = Boolean(currentPlayerName?.includes("Bot"));
+
+  const { isConnected: aeroFlyConnected } = useAeroFlyBridge({
+    userId: currentUserId,
+    enabled:
+      aeroFlyEnabled &&
+      Boolean(matchData) &&
+      !isMatchFinished &&
+      !isLegFinished &&
+      !isCurrentPlayerBot &&
+      !bustMessage,
+    onDartHit: (segment, mult) => handleDartSegmentClick(segment, mult),
+  });
+
   const triggerBust = (player: string, reason: string) => {
     setBustMessage(`BUST! (${reason})`);
-    
+
     setScores((prev) => {
       const reset = { ...prev, [player]: turnStartScore };
       syncMatchDataLive(reset, legWins, activePlayerIndex);
@@ -301,14 +326,17 @@ export default function X01MatchPage() {
 
     if (matchId) {
       try {
-        await supabase.from("matches").upsert([
-          {
-            id: matchId,
-            user_id: matchData.userId || null,
-            match_data: matchResultData,
-            created_at: matchData.createdAt || new Date().toISOString(),
-          }
-        ], { onConflict: "id" });
+        await supabase.from("matches").upsert(
+          [
+            {
+              id: matchId,
+              user_id: matchData.userId || null,
+              match_data: matchResultData,
+              created_at: matchData.createdAt || new Date().toISOString(),
+            },
+          ],
+          { onConflict: "id" }
+        );
       } catch (err) {
         console.error("Supabase Fehler:", err);
       }
@@ -331,13 +359,14 @@ export default function X01MatchPage() {
     }
   };
 
-  const handleDartSegmentClick = (baseVal: number) => {
+  const handleDartSegmentClick = (baseVal: number, overrideMultiplier?: number) => {
     if (isMatchFinished || isLegFinished || !matchData || bustMessage) return;
     const currentPlayer = matchData.players[activePlayerIndex];
     if (currentPlayer?.includes("Bot")) return;
 
-    let dartVal = baseVal * multiplier;
-    if ((baseVal === 25 || baseVal === 50) && multiplier === 3) {
+    const activeMult = overrideMultiplier ?? multiplier;
+    let dartVal = baseVal * activeMult;
+    if ((baseVal === 25 || baseVal === 50) && activeMult === 3) {
       dartVal = 50;
     }
 
@@ -354,7 +383,7 @@ export default function X01MatchPage() {
 
     const isDoubleOut = matchData.checkoutMode === "Double Out";
     if (newScore === 0 && isDoubleOut) {
-      const isDoubleHit = (baseVal !== 25 && baseVal !== 50 && multiplier === 2) || dartVal === 50;
+      const isDoubleHit = (baseVal !== 25 && baseVal !== 50 && activeMult === 2) || dartVal === 50;
       if (!isDoubleHit) {
         const newDarts = [...currentTurnDarts];
         newDarts[currentDartIndex] = dartVal;
@@ -435,7 +464,7 @@ export default function X01MatchPage() {
     setTotalDartsMatch((prev) => ({ ...prev, [player]: (prev[player] || 0) + dartsCount }));
     setTotalPointsMatch((prev) => ({ ...prev, [player]: (prev[player] || 0) + turnScore }));
 
-    let h = { ...(statsHigh[player] || { s60: 0, s100: 0, s140: 0, s180: 0 }) };
+    const h = { ...(statsHigh[player] || { s60: 0, s100: 0, s140: 0, s180: 0 }) };
     if (turnScore >= 180) h.s180++;
     else if (turnScore >= 140) h.s140++;
     else if (turnScore >= 100) h.s100++;
@@ -579,7 +608,6 @@ export default function X01MatchPage() {
 
   return (
     <div className="h-screen w-screen bg-[#06080f] text-white font-sans flex flex-col justify-between overflow-hidden select-none relative">
-      
       {/* HEADER */}
       <header className="px-6 py-3 flex items-center justify-between border-b border-white/10 bg-[#090d16] shrink-0">
         <div className="flex items-center cursor-pointer" onClick={() => router.push("/dashboard")}>
@@ -598,6 +626,20 @@ export default function X01MatchPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setAeroFlyEnabled((prev) => !prev)}
+            className={`text-xs font-mono font-bold px-3 py-1.5 rounded-xl border cursor-pointer transition-all ${
+              aeroFlyEnabled
+                ? "bg-amber-500/20 border-amber-400/50 text-amber-300"
+                : "bg-white/5 border-white/15 text-slate-400 hover:text-white"
+            }`}
+          >
+            {aeroFlyEnabled
+              ? `⚡ AeroFLY AN ${aeroFlyConnected ? "●" : "○"}`
+              : "⌨️ Manuell"}
+          </button>
+
           <button
             onClick={() => setIsObsModalOpen(true)}
             className="text-xs font-bold text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 px-3 py-1.5 rounded-xl hover:bg-cyan-500/20 cursor-pointer flex items-center gap-1.5"
@@ -766,7 +808,6 @@ export default function X01MatchPage() {
 
       {/* MAIN CONTENT AREA */}
       <main className="flex-1 grid grid-cols-12 gap-6 p-6 min-h-0 overflow-hidden">
-        
         {/* LINKE SEITE: SPIELER-SCORES */}
         <div className="col-span-12 lg:col-span-7 flex flex-col gap-4 justify-center h-full">
           {matchData.players.map((player: string, idx: number) => {
@@ -906,7 +947,7 @@ export default function X01MatchPage() {
                     onClick={() => handleDartSegmentClick(num)}
                     className="bg-black/50 border border-white/10 hover:border-cyan-400 hover:bg-cyan-500/20 rounded-xl font-mono font-bold text-sm text-white transition-all cursor-pointer active:scale-95 flex items-center justify-center"
                   >
-                    {multiplier > 1 ? `${multiplier === 3 ? 'T' : 'D'}${num}` : num}
+                    {multiplier > 1 ? `${multiplier === 3 ? "T" : "D"}${num}` : num}
                   </button>
                 ))}
               </div>
@@ -949,7 +990,6 @@ export default function X01MatchPage() {
             </div>
           )}
         </div>
-
       </main>
     </div>
   );
