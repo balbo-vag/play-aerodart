@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import Sidebar from "@/components/Sidebar";
 import BottomNav from "@/components/BottomNav";
 import { supabase } from "@/lib/supabase";
@@ -321,17 +321,32 @@ export default function BoardsPage() {
             </motion.div>
 
             {/* Statusmeldung */}
-            {statusMsg && (
-              <div
-                className={`mb-6 rounded-2xl border px-4 py-3 font-mono text-xs ${
-                  statusMsg.type === "ok"
-                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                    : "border-rose-500/30 bg-rose-500/10 text-rose-300"
-                }`}
-              >
-                {statusMsg.text}
-              </div>
-            )}
+            <AnimatePresence>
+              {statusMsg && (
+                <motion.div
+                  key={statusMsg.text}
+                  initial={{ opacity: 0, y: -10, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                  className={`relative mb-6 flex items-center gap-3 overflow-hidden rounded-2xl border px-4 py-3 font-mono text-xs backdrop-blur-xl ${
+                    statusMsg.type === "ok"
+                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300 shadow-[0_0_30px_rgba(52,211,153,0.15)]"
+                      : "border-rose-500/30 bg-rose-500/10 text-rose-300 shadow-[0_0_30px_rgba(244,63,94,0.15)]"
+                  }`}
+                >
+                  <span
+                    className={`absolute inset-y-0 left-0 w-1 ${
+                      statusMsg.type === "ok" ? "bg-emerald-400" : "bg-rose-400"
+                    }`}
+                  />
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-black/30 text-sm">
+                    {statusMsg.type === "ok" ? "✓" : "!"}
+                  </span>
+                  {statusMsg.text}
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             {/* Formular: Neues Board registrieren */}
             {showCreateForm && (
@@ -339,12 +354,19 @@ export default function BoardsPage() {
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
                 onSubmit={handleCreateBoard}
-                className="mb-8 rounded-3xl border border-cyan-500/30 bg-[#070b14]/90 p-6 shadow-2xl backdrop-blur-2xl"
+                className="relative mb-8 overflow-hidden rounded-[1.75rem] border border-cyan-400/30 bg-[#070b14]/90 p-6 shadow-[0_0_60px_rgba(34,211,238,0.15)] backdrop-blur-2xl sm:p-8"
               >
-                <h2 className="mb-4 font-mono text-xs font-bold uppercase tracking-widest text-cyan-300">
-                  Neues AeroFLY-Board hinzufügen
-                </h2>
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <div className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-cyan-500/10 blur-[90px]" />
+                <div className="relative mb-5 flex items-center gap-2.5">
+                  <span className="grid h-6 w-6 place-items-center rounded-md border border-cyan-400/40 bg-cyan-400/10 text-[11px] font-black text-cyan-300">
+                    +
+                  </span>
+                  <h2 className="font-mono text-[11px] font-black uppercase tracking-[0.22em] text-cyan-300">
+                    Neues AeroFLY-Board hinzufügen
+                  </h2>
+                  <span className="h-px flex-1 bg-gradient-to-r from-cyan-400/30 to-transparent" />
+                </div>
+                <div className="relative grid grid-cols-1 gap-4 md:grid-cols-3">
                   <div>
                     <label className="mb-1.5 block font-mono text-[11px] text-slate-400">Board Name</label>
                     <input
@@ -353,7 +375,7 @@ export default function BoardsPage() {
                       value={newBoardName}
                       onChange={(e) => setNewBoardName(e.target.value)}
                       placeholder="z.B. AeroFLY Wohnzimmer"
-                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-xs text-white outline-none focus:border-cyan-400"
+                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-xs text-white outline-none transition-all placeholder:text-slate-600 focus:border-cyan-400/70 focus:shadow-[0_0_25px_rgba(34,211,238,0.15)]"
                     />
                   </div>
 
@@ -365,7 +387,7 @@ export default function BoardsPage() {
                       value={newBoardId}
                       onChange={(e) => setNewBoardId(e.target.value)}
                       placeholder="z.B. 8d61f8c0-..."
-                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 font-mono text-xs text-white outline-none focus:border-cyan-400"
+                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 font-mono text-xs text-white outline-none transition-all placeholder:text-slate-600 focus:border-cyan-400/70 focus:shadow-[0_0_25px_rgba(34,211,238,0.15)]"
                     />
                   </div>
 
@@ -376,23 +398,23 @@ export default function BoardsPage() {
                       value={newLocalUrl}
                       onChange={(e) => setNewLocalUrl(e.target.value)}
                       placeholder="http://localhost:1420/"
-                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 font-mono text-xs text-white outline-none focus:border-cyan-400"
+                      className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 font-mono text-xs text-white outline-none transition-all placeholder:text-slate-600 focus:border-cyan-400/70 focus:shadow-[0_0_25px_rgba(34,211,238,0.15)]"
                     />
                   </div>
                 </div>
 
-                <div className="mt-4 flex justify-end gap-3">
+                <div className="relative mt-5 flex justify-end gap-3">
                   <button
                     type="button"
                     onClick={() => setShowCreateForm(false)}
-                    className="cursor-pointer rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-white/10"
+                    className="cursor-pointer rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold text-slate-300 transition-all hover:border-cyan-400/30 hover:bg-white/10 hover:text-white"
                   >
                     Abbrechen
                   </button>
                   <button
                     type="submit"
                     disabled={savingNew}
-                    className="cursor-pointer rounded-xl bg-cyan-400 px-5 py-2 text-xs font-extrabold text-slate-950 hover:bg-cyan-300 disabled:opacity-50"
+                    className="cursor-pointer rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 px-5 py-2 text-xs font-extrabold text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.3)] transition-shadow hover:shadow-[0_0_32px_rgba(34,211,238,0.55)] disabled:opacity-50"
                   >
                     {savingNew ? "Speichere..." : "Board speichern"}
                   </button>
@@ -415,7 +437,7 @@ export default function BoardsPage() {
                 <button
                   type="button"
                   onClick={() => setShowCreateForm(true)}
-                  className="cursor-pointer rounded-2xl bg-gradient-to-r from-cyan-400 to-blue-500 px-5 py-2.5 text-xs font-extrabold text-slate-950"
+                  className="cursor-pointer rounded-2xl bg-gradient-to-r from-cyan-400 to-blue-500 px-5 py-2.5 text-xs font-extrabold text-slate-950 shadow-[0_0_30px_rgba(34,211,238,0.35)] transition-shadow hover:shadow-[0_0_45px_rgba(34,211,238,0.55)]"
                 >
                   + Erstes Board registrieren
                 </button>
@@ -442,6 +464,9 @@ export default function BoardsPage() {
                       <span className="pointer-events-none absolute -right-2 -top-4 select-none text-7xl font-black text-white/[0.03] transition-colors group-hover:text-cyan-300/[0.07]">
                         {String(i + 1).padStart(2, "0")}
                       </span>
+                      {board.is_active && (
+                        <span className="pointer-events-none absolute -bottom-16 -left-10 h-40 w-40 rounded-full bg-emerald-400/10 blur-[60px]" />
+                      )}
                       <span
                         className={`absolute inset-y-0 left-0 w-1 ${
                           board.is_active ? "bg-gradient-to-b from-emerald-300 to-cyan-500" : "bg-slate-700"
@@ -449,7 +474,7 @@ export default function BoardsPage() {
                       />
 
                       {isEditing ? (
-                        <form onSubmit={handleSaveEdit} className="relative space-y-3">
+                        <form onSubmit={handleSaveEdit} className="relative space-y-3 rounded-2xl border border-cyan-400/20 bg-black/30 p-4 shadow-[0_0_30px_rgba(34,211,238,0.08)]">
                           <div className="flex items-center justify-between">
                             <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-300">
                               Board bearbeiten
@@ -470,7 +495,7 @@ export default function BoardsPage() {
                               required
                               value={editName}
                               onChange={(e) => setEditName(e.target.value)}
-                              className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2 text-xs text-white outline-none focus:border-cyan-400"
+                              className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2 text-xs text-white outline-none transition-all placeholder:text-slate-600 focus:border-cyan-400/70 focus:shadow-[0_0_25px_rgba(34,211,238,0.15)]"
                             />
                           </div>
 
@@ -481,7 +506,7 @@ export default function BoardsPage() {
                               required
                               value={editId}
                               onChange={(e) => setEditId(e.target.value)}
-                              className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2 font-mono text-xs text-white outline-none focus:border-cyan-400"
+                              className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2 font-mono text-xs text-white outline-none transition-all placeholder:text-slate-600 focus:border-cyan-400/70 focus:shadow-[0_0_25px_rgba(34,211,238,0.15)]"
                             />
                           </div>
 
@@ -491,7 +516,7 @@ export default function BoardsPage() {
                               type="text"
                               value={editLocalUrl}
                               onChange={(e) => setEditLocalUrl(e.target.value)}
-                              className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2 font-mono text-xs text-white outline-none focus:border-cyan-400"
+                              className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2 font-mono text-xs text-white outline-none transition-all placeholder:text-slate-600 focus:border-cyan-400/70 focus:shadow-[0_0_25px_rgba(34,211,238,0.15)]"
                             />
                           </div>
 
@@ -516,7 +541,7 @@ export default function BoardsPage() {
                             <button
                               type="submit"
                               disabled={savingEdit}
-                              className="cursor-pointer rounded-xl bg-cyan-400 px-4 py-1.5 text-xs font-extrabold text-slate-950 hover:bg-cyan-300 disabled:opacity-50"
+                              className="cursor-pointer rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 px-4 py-1.5 text-xs font-extrabold text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.3)] transition-shadow hover:shadow-[0_0_32px_rgba(34,211,238,0.55)] disabled:opacity-50"
                             >
                               {savingEdit ? "..." : "Speichern"}
                             </button>
@@ -563,13 +588,27 @@ export default function BoardsPage() {
                                 {board.is_active ? "Aktiv" : "Offline"}
                               </span>
                             </div>
+
+                            {/* Verbindungsinfo (nur Anzeige) */}
+                            <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-black/30 px-3 py-2 font-mono text-[10px] text-slate-500">
+                              <span className="truncate">🔗 {board.local_url || "http://localhost:1420/"}</span>
+                              <span className="flex shrink-0 items-end gap-0.5" aria-hidden>
+                                {[6, 9, 12, 15].map((h, k) => (
+                                  <span
+                                    key={k}
+                                    className={`w-1 rounded-sm ${board.is_active ? "bg-emerald-400" : "bg-slate-700"}`}
+                                    style={{ height: h, opacity: board.is_active ? 0.45 + k * 0.18 : 1 }}
+                                  />
+                                ))}
+                              </span>
+                            </div>
                           </div>
 
                           <div className="relative mt-4 flex items-center justify-between gap-2 border-t border-white/[0.08] pt-5">
                             <button
                               type="button"
                               onClick={() => startEditing(board)}
-                              className="cursor-pointer rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-300 transition-colors hover:border-cyan-400/40 hover:text-white"
+                              className="cursor-pointer rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-slate-300 transition-all hover:-translate-y-0.5 hover:border-cyan-400/40 hover:bg-white/10 hover:text-white"
                             >
                               ✏️ Bearbeiten
                             </button>
