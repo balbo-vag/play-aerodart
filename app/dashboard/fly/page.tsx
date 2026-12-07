@@ -118,7 +118,7 @@ export default function AeroDartFlyPage() {
                 <span className="text-xl">🎯</span>
                 <div>
                   <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Erkennungsrate</div>
-                  <div className="text-sm font-black text-amber-300">&gt; 99.8% Präzision</div>
+                  <div className="text-sm font-black text-amber-300">&gt; Hohe Präzision</div>
                 </div>
               </div>
             </div>
