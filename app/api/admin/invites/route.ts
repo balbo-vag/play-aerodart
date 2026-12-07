@@ -101,7 +101,7 @@ export async function POST(req: NextRequest) {
       const inviteUrl = `https://play.aerodart.de/login?code=${encodeURIComponent(code)}`;
 
       await transporter.sendMail({
-        from: process.env.SMTP_FROM || '"AeroDart" <no-reply@aerodart.de>',
+        from: process.env.SMTP_FROM || 'AeroDart <no-reply@aerodart.de>',
         to: cleanEmail,
         subject: "Deine Einladung zur AeroDart Closed Beta 🎯",
         text: `Willkommen bei AeroDart!\n\nDein persönlicher Einladungscode lautet: ${code}\n\nKlicke auf diesen Link, um dein Testspieler-Konto einzurichten:\n${inviteUrl}\n\nBis gleich am Board,\ndein AeroDart-Team`,

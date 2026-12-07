@@ -358,7 +358,7 @@ export default function DashboardPage() {
             </motion.div>
           </Link>
 
-          <Link href="/dashboard/new-game" prefetch={true} className="block">
+          <Link href="/dashboard/play-online" prefetch={true} className="block">
             <motion.div
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
