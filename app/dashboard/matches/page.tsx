@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import BottomNav from "@/components/BottomNav";
 import Sidebar from "@/components/Sidebar";
 import { supabase } from "@/lib/supabase";
+import { getModeLabel } from "@/lib/gameModes";
 import { syncProfileStats } from "@/lib/stats";
 
 type FilterId = "all" | "completed" | "running";
@@ -278,7 +279,7 @@ export default function MatchesPage() {
           <div className="space-y-3">
             {filtered.map((match, i) => {
               const mId = match.matchId || match.id;
-              const mode = match.startScore ? `X01 (${match.startScore})` : "Match";
+              const mode = getModeLabel(match);
               const dateStr = match.createdAt
                 ? new Date(match.createdAt).toLocaleDateString("de-DE")
                 : match.created_at

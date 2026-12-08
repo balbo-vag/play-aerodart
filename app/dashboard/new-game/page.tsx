@@ -13,7 +13,15 @@ import BottomNav from "@/components/BottomNav";
 import Sidebar from "@/components/Sidebar";
 import UserProfileModal from "@/components/UserProfileModal";
 import { supabase } from "@/lib/supabase";
-import { fetchUserPrefs } from "@/lib/userPrefs";
+import {
+  DEFAULT_ATC,
+  DEFAULT_HIGH,
+  DEFAULT_SHANGHAI,
+  MODE_ROUTE,
+  isNewMode,
+  makeHalveTargets,
+} from "@/lib/gameModes";
+import type { AtcConfig, HalveConfig, HighScoreConfig, ShanghaiConfig } from "@/lib/gameModes";
 
 /* ------------------------------------------------------------------ */
 /*  Kleine UI-Bausteine (nur Darstellung, keine Spiellogik)            */
@@ -252,6 +260,13 @@ export default function NewGamePage() {
   // CRICKET Konfigurations-States
   const [cricketVariant, setCricketVariant] = useState<"standard" | "cutthroat">("standard");
 
+  // Neue Spielmodi: Konfigurations-States
+  const [atcCfg, setAtcCfg] = useState<AtcConfig>(DEFAULT_ATC);
+  const [halveVariant, setHalveVariant] = useState<"classic" | "random">("classic");
+  const [halvePenalty, setHalvePenalty] = useState<"halve" | "minus50">("halve");
+  const [highCfg, setHighCfg] = useState<HighScoreConfig>(DEFAULT_HIGH);
+  const [shanghaiCfg, setShanghaiCfg] = useState<ShanghaiConfig>(DEFAULT_SHANGHAI);
+
   // AeroFLY State (Autoscoring)
   const [isAeroFlyEnabled, setIsAeroFlyEnabled] = useState<boolean>(false);
 
@@ -284,23 +299,7 @@ export default function NewGamePage() {
           "Spieler 1";
 
         setCurrentUsername(username);
-
-        // Persönliche Match-Voreinstellungen aus den Einstellungen übernehmen
-        const prefs = await fetchUserPrefs(uid);
-        setStartScore(prefs.defaultStartScore);
-        setCheckoutMode(prefs.defaultCheckout);
-        setLegMode(prefs.defaultLegMode);
-        setTargetLegs(prefs.defaultTargetLegs);
-        setCricketVariant(prefs.defaultCricketVariant);
-        setBotAvg(prefs.defaultBotAvg);
-
-        setPlayers((prev) =>
-          prev.length === 0
-            ? prefs.defaultAddBot
-              ? [username, `Bot ${prefs.defaultBotAvg}`]
-              : [username]
-            : prev
-        );
+        setPlayers((prev) => (prev.length === 0 ? [username] : prev));
       }
     }
 
@@ -311,9 +310,10 @@ export default function NewGamePage() {
     { id: "x01", title: "X01 MATCH", tag: "Klassisch", desc: "Der Standard. Herunterzählen von Startpunkten bis auf Punkt Null mit Checkout.", active: true },
     { id: "bob", title: "BOB'S 27", tag: "Training", desc: "Starte mit 27 Punkten. Treffe die geforderten Doppel um Punkte zu sammeln.", active: true },
     { id: "cricket", title: "CRICKET", tag: "Taktik", desc: "Besetze die Felder 15 bis 20 und das Bullseye vor deinem Gegner.", active: true },
-    { id: "atc", title: "AROUND THE CLOCK", tag: "Präzision", desc: "Treffe nacheinander alle Segmente von 1 bis 20 und schließe mit Bull ab.", active: false },
-    { id: "halve", title: "HALVE IT / SHANGHAI", tag: "Party", desc: "Sammle Punkte auf vorgegebene Ziele. Bei Fehlschuss halbiert sich dein Score.", active: false },
-    { id: "high", title: "HIGH SCORE", tag: "Power", desc: "Wer erzielt in 7 Runden (21 Darts) die höchste Punktzahl?", active: false },
+    { id: "atc", title: "AROUND THE CLOCK", tag: "Präzision", desc: "Treffe nacheinander alle Segmente von 1 bis 20 und schließe mit Bull ab.", active: true },
+    { id: "halve", title: "HALVE-IT", tag: "Party", desc: "Sammle Punkte auf vorgegebene Ziele. Bei Fehlschuss halbiert sich dein Score.", active: true },
+    { id: "shanghai", title: "SHANGHAI", tag: "Party", desc: "Runde für Runde ein neues Ziel. Single, Double und Triple in einer Aufnahme beendet das Spiel sofort.", active: true },
+    { id: "highscore", title: "HIGH SCORE", tag: "Power", desc: "Wer erzielt in einer festen Rundenzahl die höchste Punktzahl?", active: true },
     { id: "elim", title: "ELIMINATION", tag: "Party", desc: "Erreiche die genaue Punktzahl des Gegners, um ihn wieder auf 0 zu werfen.", active: false },
     { id: "170", title: "170 / CHECKOUT TRAINER", tag: "Pro Training", desc: "Trainiere spezifische High-Finish-Wege ab 170 unter Zeitdruck.", active: false },
   ];
@@ -365,6 +365,18 @@ export default function NewGamePage() {
       players,
       scores: initialScores,
       legWins: initialWins,
+      ...(isNewMode(selectedMode)
+        ? {
+            modeConfig:
+              selectedMode === "atc"
+                ? atcCfg
+                : selectedMode === "halve"
+                ? ({ variant: halveVariant, penalty: halvePenalty, targets: makeHalveTargets(halveVariant) } as HalveConfig)
+                : selectedMode === "highscore"
+                ? highCfg
+                : shanghaiCfg,
+          }
+        : {}),
       status: "active",
       createdAt: new Date().toISOString(),
     };
@@ -395,7 +407,9 @@ export default function NewGamePage() {
       }
     }
 
-    if (selectedMode === "bob") {
+    if (isNewMode(selectedMode)) {
+      router.push(`/dashboard/new-game/${MODE_ROUTE[selectedMode]}/${matchId}`);
+    } else if (selectedMode === "bob") {
       router.push(`/dashboard/new-game/bobs27/${matchId}`);
     } else if (selectedMode === "cricket") {
       router.push(`/dashboard/new-game/cricket/${matchId}`);
@@ -673,6 +687,310 @@ export default function NewGamePage() {
           )}
         </AnimatePresence>
 
+        {/* AROUND THE CLOCK KONFIGURATOR */}
+        <AnimatePresence>
+          {selectedMode === "atc" && (
+            <ConfigShell
+              key="atc-config"
+              title="Around the Clock Konfigurator"
+              subtitle="Triff alle Zahlen der Reihe nach."
+              onClose={() => setSelectedMode(null)}
+            >
+              <div className="space-y-3">
+                <SectionLabel step={1}>Reihenfolge</SectionLabel>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <OptionButton
+                    active={atcCfg.order === "asc"}
+                    onClick={() => setAtcCfg({ ...atcCfg, order: "asc" })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">Aufsteigend</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      Von 1 bis 20.
+                    </div>
+                  </OptionButton>
+                  <OptionButton
+                    active={atcCfg.order === "desc"}
+                    onClick={() => setAtcCfg({ ...atcCfg, order: "desc" })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">Absteigend</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      Von 20 bis 1.
+                    </div>
+                  </OptionButton>
+                </div>
+              </div>
+              <div className="space-y-3">
+                <SectionLabel step={2}>Abschluss</SectionLabel>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <OptionButton
+                    active={!atcCfg.bull}
+                    onClick={() => setAtcCfg({ ...atcCfg, bull: false })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">Ohne Bull</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      Wer zuerst alle 20 Zahlen getroffen hat, gewinnt.
+                    </div>
+                  </OptionButton>
+                  <OptionButton
+                    active={atcCfg.bull}
+                    onClick={() => setAtcCfg({ ...atcCfg, bull: true })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">Mit Bull</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      Nach der letzten Zahl muss noch das Bull getroffen werden.
+                    </div>
+                  </OptionButton>
+                </div>
+              </div>
+              <div className="space-y-3">
+                <SectionLabel step={3}>Treffer-Regel</SectionLabel>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <OptionButton
+                    active={!atcCfg.skip}
+                    onClick={() => setAtcCfg({ ...atcCfg, skip: false })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">Standard</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      Ein Treffer rückt auf das nächste Ziel vor.
+                    </div>
+                  </OptionButton>
+                  <OptionButton
+                    active={atcCfg.skip}
+                    onClick={() => setAtcCfg({ ...atcCfg, skip: true })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">Mit Überspringen</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      Double überspringt 1 Ziel, Triple überspringt 2 Ziele.
+                    </div>
+                  </OptionButton>
+                </div>
+              </div>
+
+              {/* SPIELER & BOTS */}
+              <div className="space-y-4">
+                <SectionLabel step={4}>Spieler & Bots hinzufügen</SectionLabel>
+                <PlayerPanel {...playerPanelProps} />
+              </div>
+
+              <PrimaryCta onClick={handleStartMatch}>Around the Clock starten 🎯</PrimaryCta>
+            </ConfigShell>
+          )}
+        </AnimatePresence>
+
+        {/* HALVE-IT KONFIGURATOR */}
+        <AnimatePresence>
+          {selectedMode === "halve" && (
+            <ConfigShell
+              key="halve-config"
+              title="Halve-It Konfigurator"
+              subtitle="Punkte sammeln, bei Fehlrunde droht der Verlust."
+              onClose={() => setSelectedMode(null)}
+            >
+              <div className="space-y-3">
+                <SectionLabel step={1}>Zielfolge</SectionLabel>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <OptionButton
+                    active={halveVariant === "classic"}
+                    onClick={() => setHalveVariant("classic")}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">Klassisch</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      20 bis 15, Double 14, Triple 13 und Bull.
+                    </div>
+                  </OptionButton>
+                  <OptionButton
+                    active={halveVariant === "random"}
+                    onClick={() => setHalveVariant("random")}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">Zufällig</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      9 zufällige Ziele, bei jedem Start neu gemischt.
+                    </div>
+                  </OptionButton>
+                </div>
+              </div>
+              <div className="space-y-3">
+                <SectionLabel step={2}>Fehlrunde</SectionLabel>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <OptionButton
+                    active={halvePenalty === "halve"}
+                    onClick={() => setHalvePenalty("halve")}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">Halbieren</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      Der Punktestand wird halbiert.
+                    </div>
+                  </OptionButton>
+                  <OptionButton
+                    active={halvePenalty === "minus50"}
+                    onClick={() => setHalvePenalty("minus50")}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">Minus 50</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      Es werden 50 Punkte abgezogen.
+                    </div>
+                  </OptionButton>
+                </div>
+              </div>
+
+              {/* SPIELER & BOTS */}
+              <div className="space-y-4">
+                <SectionLabel step={3}>Spieler & Bots hinzufügen</SectionLabel>
+                <PlayerPanel {...playerPanelProps} />
+              </div>
+
+              <PrimaryCta onClick={handleStartMatch}>Halve-It starten 🎯</PrimaryCta>
+            </ConfigShell>
+          )}
+        </AnimatePresence>
+
+        {/* SHANGHAI KONFIGURATOR */}
+        <AnimatePresence>
+          {selectedMode === "shanghai" && (
+            <ConfigShell
+              key="shanghai-config"
+              title="Shanghai Konfigurator"
+              subtitle="Pro Runde eine Zahl, Shanghai beendet das Spiel."
+              onClose={() => setSelectedMode(null)}
+            >
+              <div className="space-y-3">
+                <SectionLabel step={1}>Länge</SectionLabel>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <OptionButton
+                    active={shanghaiCfg.rounds === 7}
+                    onClick={() => setShanghaiCfg({ rounds: 7 })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">Kurz (1 bis 7)</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      7 Runden, die Zahlen 1 bis 7.
+                    </div>
+                  </OptionButton>
+                  <OptionButton
+                    active={shanghaiCfg.rounds === 20}
+                    onClick={() => setShanghaiCfg({ rounds: 20 })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">Lang (1 bis 20)</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      20 Runden, die Zahlen 1 bis 20.
+                    </div>
+                  </OptionButton>
+                </div>
+              </div>
+
+              {/* SPIELER & BOTS */}
+              <div className="space-y-4">
+                <SectionLabel step={2}>Spieler & Bots hinzufügen</SectionLabel>
+                <PlayerPanel {...playerPanelProps} />
+              </div>
+
+              <PrimaryCta onClick={handleStartMatch}>Shanghai starten 🎯</PrimaryCta>
+            </ConfigShell>
+          )}
+        </AnimatePresence>
+
+        {/* HIGH SCORE KONFIGURATOR */}
+        <AnimatePresence>
+          {selectedMode === "highscore" && (
+            <ConfigShell
+              key="highscore-config"
+              title="High Score Konfigurator"
+              subtitle="Höchste Punktzahl nach festen Runden gewinnt."
+              onClose={() => setSelectedMode(null)}
+            >
+              <div className="space-y-3">
+                <SectionLabel step={1}>Runden</SectionLabel>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <OptionButton
+                    active={highCfg.rounds === 7}
+                    onClick={() => setHighCfg({ ...highCfg, rounds: 7 })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">7 Runden</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      21 Darts pro Spieler.
+                    </div>
+                  </OptionButton>
+                  <OptionButton
+                    active={highCfg.rounds === 10}
+                    onClick={() => setHighCfg({ ...highCfg, rounds: 10 })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">10 Runden</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      30 Darts pro Spieler.
+                    </div>
+                  </OptionButton>
+                  <OptionButton
+                    active={highCfg.rounds === 15}
+                    onClick={() => setHighCfg({ ...highCfg, rounds: 15 })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">15 Runden</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      45 Darts pro Spieler.
+                    </div>
+                  </OptionButton>
+                </div>
+              </div>
+              <div className="space-y-3">
+                <SectionLabel step={2}>Wertung</SectionLabel>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <OptionButton
+                    active={highCfg.scoring === "all"}
+                    onClick={() => setHighCfg({ ...highCfg, scoring: "all" })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">Alle Felder</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      Jeder Dart zählt.
+                    </div>
+                  </OptionButton>
+                  <OptionButton
+                    active={highCfg.scoring === "triple"}
+                    onClick={() => setHighCfg({ ...highCfg, scoring: "triple" })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">Nur Triple</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      Nur Triple-Treffer zählen.
+                    </div>
+                  </OptionButton>
+                  <OptionButton
+                    active={highCfg.scoring === "double"}
+                    onClick={() => setHighCfg({ ...highCfg, scoring: "double" })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">Nur Double</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      Nur Double-Treffer zählen.
+                    </div>
+                  </OptionButton>
+                </div>
+              </div>
+
+              {/* SPIELER & BOTS */}
+              <div className="space-y-4">
+                <SectionLabel step={3}>Spieler & Bots hinzufügen</SectionLabel>
+                <PlayerPanel {...playerPanelProps} />
+              </div>
+
+              <PrimaryCta onClick={handleStartMatch}>High Score starten 🎯</PrimaryCta>
+            </ConfigShell>
+          )}
+        </AnimatePresence>
+
         {/* MODUS LISTE */}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {gameModes.map((mode, i) => {
@@ -694,6 +1012,8 @@ export default function NewGamePage() {
                       setSelectedMode(selectedMode === "bob" ? null : "bob");
                     } else if (mode.id === "cricket") {
                       setSelectedMode(selectedMode === "cricket" ? null : "cricket");
+                    } else {
+                      setSelectedMode(selectedMode === mode.id ? null : mode.id);
                     }
                   }
                 }}

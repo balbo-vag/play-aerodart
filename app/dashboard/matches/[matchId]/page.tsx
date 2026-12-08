@@ -11,6 +11,7 @@ import { motion } from "framer-motion";
 import Sidebar from "@/components/Sidebar";
 import BottomNav from "@/components/BottomNav";
 import { supabase } from "@/lib/supabase";
+import { getModeLabel } from "@/lib/gameModes";
 
 export default function MatchDetailPage() {
   const router = useRouter();
@@ -170,7 +171,7 @@ export default function MatchDetailPage() {
           <div className="relative flex flex-wrap items-start justify-between gap-4 border-b border-white/[0.06] pb-6">
             <div className="min-w-0 space-y-2">
               <span className="inline-flex rounded-full border border-cyan-300/20 bg-cyan-300/[0.06] px-3 py-1 text-xs font-medium text-cyan-100">
-                {match.startScore ? `X01 (${match.startScore})` : "Dart Match"}
+                {getModeLabel(match)}
               </span>
               <h2 className="text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl">
                 {playersList.join(" vs. ")}
