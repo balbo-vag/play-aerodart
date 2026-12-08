@@ -39,7 +39,9 @@ const mode: NewModeId = "shanghai";
 export default function ShanghaiPage() {
   const router = useRouter();
   const params = useParams();
-  const matchId = params?.matchId as string;
+  // Funktioniert mit [matchId], [matchID] oder jedem anderen Ordnernamen
+  const rawId = params ? (params as any).matchId ?? (params as any).matchID ?? (params as any).id ?? Object.values(params)[0] : "";
+  const matchId = (Array.isArray(rawId) ? rawId[0] : rawId) as string;
 
   const { prefs } = useUserPrefs();
   const [celebration, celebrate] = useCelebration();
