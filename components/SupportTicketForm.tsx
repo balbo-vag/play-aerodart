@@ -58,12 +58,12 @@ export default function SupportTicketForm({ userEmail = "", userName = "" }: { u
         <select
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          className={`${fieldCls} cursor-pointer`}
+          className={`${fieldCls} cursor-pointer [color-scheme:dark]`}
         >
-          <option value="Bug">Fehler / Bug melden</option>
-          <option value="Feedback">Feedback & Ideen</option>
-          <option value="Account">Account & Login</option>
-          <option value="Sonstiges">Sonstiges</option>
+          <option value="Bug" className="bg-[#0a0e1a] text-white">Fehler / Bug melden</option>
+          <option value="Feedback" className="bg-[#0a0e1a] text-white">Feedback & Ideen</option>
+          <option value="Account" className="bg-[#0a0e1a] text-white">Account & Login</option>
+          <option value="Sonstiges" className="bg-[#0a0e1a] text-white">Sonstiges</option>
         </select>
       </div>
 
