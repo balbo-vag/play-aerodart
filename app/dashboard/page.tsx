@@ -12,6 +12,7 @@ import { motion } from "framer-motion";
 import Sidebar from "@/components/Sidebar";
 import UserProfileModal from "@/components/UserProfileModal";
 import { supabase } from "@/lib/supabase";
+import BottomNav from "@/components/BottomNav";
 
 const TIERS = [
   { name: "Newcomer", min: 0, max: 1000, rgb: "200,201,230", icon: "☘️" },

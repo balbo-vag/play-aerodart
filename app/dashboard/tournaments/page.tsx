@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import Sidebar from "@/components/Sidebar";
 import UserProfileModal from "@/components/UserProfileModal";
 import { supabase } from "@/lib/supabase";
+import BottomNav from "@/components/BottomNav";
 
 export default function TournamentsPage() {
   const router = useRouter();
