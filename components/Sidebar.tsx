@@ -248,27 +248,6 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
                 </span>
               </div>
             </div>
-
-            <div className="mt-3.5 grid grid-cols-3 divide-x divide-white/[0.06] rounded-2xl bg-black/30 py-2.5 text-center ring-1 ring-white/[0.04]">
-              <div className="min-w-0 px-1">
-                <span className="block truncate text-sm font-bold tabular-nums tracking-tight" style={{ color: "rgb(var(--ac, 34,211,238))" }}>
-                  {loading ? "-" : userData.elo}
-                </span>
-                <span className="mt-0.5 block text-[10px] text-slate-500">ELO</span>
-              </div>
-              <div className="min-w-0 px-1">
-                <span className="block truncate text-sm font-bold tabular-nums tracking-tight text-white">
-                  {loading ? "-" : userData.avg}
-                </span>
-                <span className="mt-0.5 block text-[10px] text-slate-500">3-DART</span>
-              </div>
-              <div className="min-w-0 px-1">
-                <span className="block truncate text-sm font-bold tabular-nums tracking-tight text-emerald-300">
-                  {loading ? "-" : userData.checkout}
-                </span>
-                <span className="mt-0.5 block text-[10px] text-slate-500">CHECKOUT</span>
-              </div>
-            </div>
           </motion.div>
 
           {/* Navigation */}
@@ -383,7 +362,7 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
               <a href="https://aerodart.de" target="_blank" rel="noopener noreferrer" className="cursor-pointer font-medium text-slate-500 transition-colors hover:text-slate-200">
                 AeroDart
               </a>{" "}
-              v3.2 • Not Published - Dev Build
+              v2.4 • Not Published
             </span>
           </div>
         </div>

@@ -11,6 +11,7 @@ import { supabase } from "@/lib/supabase";
 import { useAeroFlyBridge } from "@/hooks/useAeroFlyBridge";
 import { useUserPrefs, botDelayMs } from "@/lib/userPrefs";
 import { playSound } from "@/lib/sound";
+import { syncProfileStats } from "@/lib/playerStats";
 import Celebration, { useCelebration } from "@/components/Celebration";
 
 const CHECKOUT_WAYS: { [key: number]: string } = {
@@ -97,6 +98,24 @@ export default function X01MatchPage() {
   const { prefs, ready: prefsReady } = useUserPrefs();
   const [celebration, celebrate] = useCelebration();
   const prefsApplied = useRef(false);
+
+  // Checkout-Statistik pro Spieler (Versuche / Treffer), wird im Match gespeichert
+  const checkoutStatsRef = useRef<{ [player: string]: { attempts: number; hits: number } }>({});
+  const BOGEY_NUMBERS = [169, 168, 166, 165, 163, 162, 159];
+  const recordCheckoutAttempt = (player: string) => {
+    const cur = checkoutStatsRef.current[player] || { attempts: 0, hits: 0 };
+    checkoutStatsRef.current = { ...checkoutStatsRef.current, [player]: { ...cur, attempts: cur.attempts + 1 } };
+  };
+  const recordCheckoutHit = (player: string) => {
+    const cur = checkoutStatsRef.current[player] || { attempts: 0, hits: 0 };
+    checkoutStatsRef.current = { ...checkoutStatsRef.current, [player]: { ...cur, hits: cur.hits + 1 } };
+  };
+  // Aufnahme-Modus und Bots: ein Versuch, wenn die Aufnahme mit einem checkbaren Rest beginnt
+  const recordVisitCheckout = (player: string, startScr: number, isDoubleOutMode: boolean) => {
+    if (startScr < 2 || startScr > 170) return;
+    if (isDoubleOutMode && BOGEY_NUMBERS.includes(startScr)) return;
+    recordCheckoutAttempt(player);
+  };
   useEffect(() => {
     if (!prefsReady || prefsApplied.current) return;
     prefsApplied.current = true;
@@ -140,6 +159,7 @@ export default function X01MatchPage() {
       legWins: updatedWins,
       activePlayerIndex: activeIdx,
       tournamentName: currentTName,
+      checkoutStats: checkoutStatsRef.current,
     };
 
     // 1. LocalStorage-Update
@@ -186,6 +206,7 @@ export default function X01MatchPage() {
         setTurnStartScore(startSc);
         setLegWins(match.legWins || {});
         setBreaksCount(match.breaksCount || {});
+        checkoutStatsRef.current = match.checkoutStats || {};
         setTotalLegsPlayed(match.totalLegsPlayed || 1);
 
         const tourName = match.tournamentName || "2026 AEROSYNC DART CHAMPIONSHIP";
@@ -338,6 +359,7 @@ export default function X01MatchPage() {
       totalDartsMatch,
       totalPointsMatch,
       statsHigh,
+      checkoutStats: checkoutStatsRef.current,
       tournamentName: customTournamentName,
       completedAt: new Date().toISOString(),
     };
@@ -366,6 +388,15 @@ export default function X01MatchPage() {
         );
       } catch (err) {
         console.error("Supabase Fehler:", err);
+      }
+    }
+
+    // Profil-Statistiken (Average, 180er, Checkout-Quote ...) aus allen Matches neu berechnen
+    if (matchData?.userId) {
+      try {
+        await syncProfileStats(matchData.userId);
+      } catch (err) {
+        console.error("Profil-Statistik Fehler:", err);
       }
     }
   };
@@ -399,6 +430,15 @@ export default function X01MatchPage() {
 
     const currentScr = scores[currentPlayer] ?? matchData.startScore;
     const newScore = currentScr - dartVal;
+
+    // Checkout-Versuch: Dart auf ein mögliches Finish (Double Out: Doppelfeld oder Bull)
+    {
+      const dartIsDoubleOut = matchData.checkoutMode === "Double Out";
+      const canFinishWithOneDart = dartIsDoubleOut
+        ? (currentScr <= 40 && currentScr % 2 === 0) || currentScr === 50
+        : currentScr >= 1 && currentScr <= 60;
+      if (canFinishWithOneDart) recordCheckoutAttempt(currentPlayer);
+    }
 
     if (newScore < 0 || newScore === 1) {
       const newDarts = [...currentTurnDarts];
@@ -437,6 +477,7 @@ export default function X01MatchPage() {
     setMultiplier(1);
 
     if (newScore === 0) {
+      recordCheckoutHit(currentPlayer);
       const legStarter = matchData.players[currentLegStarterIndex];
       let isBreak = false;
       if (currentPlayer !== legStarter) {
@@ -525,6 +566,8 @@ export default function X01MatchPage() {
       }
       const currentScr = scores[currentPlayer] ?? matchData.startScore;
       const newScore = currentScr - total;
+      recordVisitCheckout(currentPlayer, currentScr, matchData.checkoutMode === "Double Out");
+      if (newScore === 0) recordCheckoutHit(currentPlayer);
 
       if (newScore < 0 || newScore === 1) {
         triggerBust(currentPlayer, newScore < 0 ? "Gesamtwurf im Minus" : "Rest 1 ungültig");
@@ -579,6 +622,8 @@ export default function X01MatchPage() {
 
     const points = Math.min(botScore, Math.max(10, Math.floor(avg * 0.8 + Math.random() * 25)));
     const newScore = botScore - points;
+    recordVisitCheckout(botName, botScore, matchData.checkoutMode === "Double Out");
+    if (newScore === 0) recordCheckoutHit(botName);
 
     if (newScore < 0 || newScore === 1) {
       triggerBust(botName, "Bot Überworfen");

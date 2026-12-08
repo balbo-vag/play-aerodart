@@ -100,3 +100,65 @@ export async function fetchPlayerDetails(userId: string): Promise<PlayerDetails>
   const total = Math.max(completed, Number(profile?.total_matches) || 0);
   return { profile, matchesTotal: total, wins, losses: Math.max(0, completed - wins), playSeconds, recent };
 }
+
+/* ------------------------------------------------------------------ */
+/*  PROFIL-STATISTIKEN NEU BERECHNEN                                   */
+/*  Summiert alle beendeten X01-Matches des Nutzers und schreibt       */
+/*  Average, 60+/100+/140+/180er, Checkout-Quote und Match-Anzahl      */
+/*  ins Profil (wird nach jedem beendeten Match aufgerufen).           */
+/* ------------------------------------------------------------------ */
+export async function syncProfileStats(userId: string): Promise<void> {
+  const { data: profile } = await supabase.from("profiles").select("username, total_matches").eq("id", userId).maybeSingle();
+  const username: string = profile?.username || "";
+  if (!username) return;
+
+  const { data: rows } = await supabase
+    .from("matches")
+    .select("match_data")
+    .eq("user_id", userId)
+    .limit(2000);
+
+  let darts = 0;
+  let points = 0;
+  let s60 = 0, s100 = 0, s140 = 0, s180 = 0;
+  let attempts = 0;
+  let hits = 0;
+  let completed = 0;
+
+  (rows || []).forEach((row: any) => {
+    const m = typeof row.match_data === "object" && row.match_data ? row.match_data : {};
+    if (m.status !== "completed" && !m.winner) return;
+    completed++;
+
+    const d = Number(m.totalDartsMatch?.[username]) || 0;
+    const p = Number(m.totalPointsMatch?.[username]) || 0;
+    if (d > 0) {
+      darts += d;
+      points += p;
+    }
+    const h = m.statsHigh?.[username];
+    if (h) {
+      s60 += Number(h.s60) || 0;
+      s100 += Number(h.s100) || 0;
+      s140 += Number(h.s140) || 0;
+      s180 += Number(h.s180) || 0;
+    }
+    const c = m.checkoutStats?.[username];
+    if (c) {
+      attempts += Number(c.attempts) || 0;
+      hits += Number(c.hits) || 0;
+    }
+  });
+
+  const update: Record<string, number> = {
+    scores_60plus: s60,
+    scores_100plus: s100,
+    scores_140plus: s140,
+    scores_180s: s180,
+    total_matches: Math.max(completed, Number(profile?.total_matches) || 0),
+  };
+  if (darts > 0) update.average = Math.round((points / darts) * 3 * 100) / 100;
+  if (attempts > 0) update.checkout_rate = Math.round((hits / attempts) * 1000) / 10;
+
+  await supabase.from("profiles").update(update).eq("id", userId);
+}
