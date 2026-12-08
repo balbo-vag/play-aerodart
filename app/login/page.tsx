@@ -149,11 +149,22 @@ function LoginContent() {
     }
   };
 
+  const focusRing =
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0e1a]";
+  const fieldCls =
+    "w-full rounded-full border border-white/[0.08] bg-white/[0.04] px-5 py-3 text-sm text-white transition-colors placeholder:text-slate-600 focus:border-cyan-300/60 focus:bg-white/[0.06] focus:outline-none focus:ring-2 focus:ring-cyan-300/30";
+  const labelCls = "ml-1 text-xs font-medium text-slate-400";
+  const primaryBtn = `w-full cursor-pointer rounded-full bg-white py-3.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`;
+  const linkBtn = `cursor-pointer rounded-full px-3 py-1 text-xs font-medium text-slate-400 transition-colors hover:text-cyan-300 ${focusRing}`;
+
   return (
-    <div className="min-h-screen bg-[#030408] text-slate-100 font-sans flex flex-col justify-center items-center p-4 selection:bg-cyan-500 selection:text-black relative overflow-hidden">
-      {/* Liquid Glass Ambient Background Blobs */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-cyan-600/10 rounded-full blur-[180px] pointer-events-none animate-pulse duration-1000" />
-      <div className="absolute bottom-1/4 left-1/2 -translate-x-1/2 translate-y-1/2 w-[500px] h-[500px] bg-indigo-600/10 rounded-full blur-[180px] pointer-events-none" />
+    <div className="min-h-screen bg-[#05070f] text-slate-100 font-sans flex flex-col justify-center items-center p-4 selection:bg-cyan-300 selection:text-slate-950 relative overflow-hidden">
+      {/* Hintergrund: feines Raster + weicher Glow */}
+      <div
+        className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.035)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:radial-gradient(ellipse_70%_60%_at_50%_40%,black,transparent)]"
+        aria-hidden="true"
+      />
+      <div className="pointer-events-none absolute left-1/2 top-1/3 h-[480px] w-[480px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-indigo-600/20 blur-[160px]" aria-hidden="true" />
 
       <main className="w-full max-w-md relative z-10 space-y-6">
         {/* LOGO HEADER */}
@@ -164,13 +175,14 @@ function LoginContent() {
         </div>
 
         {/* LOGIN / CLOSED-BETA CARD */}
-        <div className="bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-6 md:p-8 shadow-2xl space-y-6">
+        <div className="rounded-[2rem] border border-white/[0.08] bg-[#0a0e1a]/80 p-6 md:p-8 shadow-2xl shadow-black/50 backdrop-blur-2xl space-y-6">
           {/* Closed Beta Banner */}
-          <div className="rounded-2xl border border-cyan-500/25 bg-cyan-500/[0.07] p-3.5 text-center space-y-1">
-            <span className="inline-block rounded-full bg-cyan-500/20 px-2.5 py-0.5 text-[10px] font-mono font-bold uppercase tracking-widest text-cyan-300">
+          <div className="rounded-2xl border border-white/[0.06] bg-white/[0.03] p-4 text-center space-y-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-400/10 px-3 py-1 text-xs font-medium text-cyan-200 ring-1 ring-inset ring-cyan-300/25">
+              <span className="h-1.5 w-1.5 rounded-full bg-cyan-300" />
               Closed Beta
             </span>
-            <p className="text-[11px] text-slate-300 leading-relaxed">
+            <p className="text-xs text-slate-400 leading-relaxed">
               {mode === "register"
                 ? "Testspieler-Einladung aktiv – richte jetzt dein Profil ein."
                 : "Die öffentliche Registrierung ist derzeit nicht verfügbar."}
@@ -178,19 +190,19 @@ function LoginContent() {
           </div>
 
           {checkingCode && (
-            <div className="bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 p-3 rounded-xl text-xs font-mono text-center">
+            <div role="status" className="rounded-2xl bg-cyan-400/10 px-4 py-3 text-center text-sm text-cyan-200 ring-1 ring-inset ring-cyan-300/25">
               Einladungscode wird geprüft...
             </div>
           )}
 
           {info && (
-            <div className="bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 p-3 rounded-xl text-xs font-mono text-center">
+            <div role="status" className="rounded-2xl bg-cyan-400/10 px-4 py-3 text-center text-sm text-cyan-200 ring-1 ring-inset ring-cyan-300/25">
               {info}
             </div>
           )}
 
           {error && (
-            <div className="bg-rose-500/10 border border-rose-500/30 text-rose-400 p-3 rounded-xl text-xs font-mono text-center">
+            <div role="alert" className="rounded-2xl bg-rose-400/10 px-4 py-3 text-center text-sm text-rose-200 ring-1 ring-inset ring-rose-300/25">
               {error}
             </div>
           )}
@@ -199,7 +211,7 @@ function LoginContent() {
           {mode === "invite" && (
             <div className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">
+                <label className={labelCls}>
                   Einladungscode
                 </label>
                 <input
@@ -207,7 +219,7 @@ function LoginContent() {
                   value={inviteCode}
                   onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
                   placeholder="z.B. AERO-8K4M-9X2P"
-                  className="w-full bg-black/40 border border-white/[0.08] focus:border-cyan-500 rounded-2xl px-4 py-3 text-xs text-white focus:outline-none transition-colors font-mono uppercase tracking-wider"
+                  className={`${fieldCls} font-mono uppercase tracking-wider`}
                 />
               </div>
 
@@ -215,7 +227,7 @@ function LoginContent() {
                 type="button"
                 disabled={checkingCode}
                 onClick={() => verifyInviteCode(inviteCode)}
-                className="w-full py-3.5 rounded-2xl text-xs font-black uppercase tracking-wider transition-all duration-200 bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.2)] cursor-pointer disabled:opacity-50"
+                className={primaryBtn}
               >
                 {checkingCode ? "Prüfe Code..." : "Code prüfen & weiter"}
               </button>
@@ -227,7 +239,7 @@ function LoginContent() {
                     setMode("login");
                     setError(null);
                   }}
-                  className="text-[11px] font-mono text-slate-400 hover:text-cyan-300 transition-colors cursor-pointer"
+                  className={linkBtn}
                 >
                   ← Zurück zum Login
                 </button>
@@ -239,15 +251,15 @@ function LoginContent() {
           {mode !== "invite" && (
             <form onSubmit={handleSubmit} className="space-y-4">
               {mode === "register" && verifiedCode && (
-                <div className="flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-[11px] font-mono text-emerald-300">
-                  <span>Code: {verifiedCode}</span>
+                <div className="flex items-center justify-between rounded-2xl bg-emerald-400/10 px-4 py-2.5 text-xs text-emerald-200 ring-1 ring-inset ring-emerald-300/25">
+                  <span className="font-mono">Code: {verifiedCode}</span>
                   <span>✓ Gültig</span>
                 </div>
               )}
 
               {mode === "register" && (
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">
+                  <label className={labelCls}>
                     Benutzername
                   </label>
                   <input
@@ -256,13 +268,13 @@ function LoginContent() {
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     placeholder="z.B. DartMaster99"
-                    className="w-full bg-black/40 border border-white/[0.08] focus:border-cyan-500 rounded-2xl px-4 py-3 text-xs text-white focus:outline-none transition-colors font-mono"
+                    className={fieldCls}
                   />
                 </div>
               )}
 
               <div className="space-y-1.5">
-                <label className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">
+                <label className={labelCls}>
                   E-Mail Adresse
                 </label>
                 <input
@@ -272,14 +284,14 @@ function LoginContent() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@beispiel.de"
-                  className={`w-full bg-black/40 border border-white/[0.08] focus:border-cyan-500 rounded-2xl px-4 py-3 text-xs text-white focus:outline-none transition-colors font-mono ${
+                  className={`${fieldCls} ${
                     mode === "register" && lockedEmail ? "opacity-70 cursor-not-allowed" : ""
                   }`}
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">
+                <label className={labelCls}>
                   Passwort
                 </label>
                 <input
@@ -288,14 +300,14 @@ function LoginContent() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full bg-black/40 border border-white/[0.08] focus:border-cyan-500 rounded-2xl px-4 py-3 text-xs text-white focus:outline-none transition-colors font-mono"
+                  className={fieldCls}
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3.5 rounded-2xl text-xs font-black uppercase tracking-wider transition-all duration-200 mt-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.2)] active:scale-98 cursor-pointer disabled:opacity-50"
+                className={`${primaryBtn} mt-2 active:scale-[0.98]`}
               >
                 {loading
                   ? "Wird geladen..."
@@ -305,7 +317,7 @@ function LoginContent() {
               </button>
 
               {/* Kleiner Link unten drunter */}
-              <div className="pt-2 text-center border-t border-white/[0.06]">
+              <div className="pt-3 text-center border-t border-white/[0.06]">
                 {mode === "login" ? (
                   <button
                     type="button"
@@ -314,7 +326,7 @@ function LoginContent() {
                       setError(null);
                       setInfo(null);
                     }}
-                    className="text-[11px] font-mono text-slate-400 hover:text-cyan-300 transition-colors cursor-pointer"
+                    className={linkBtn}
                   >
                     Per Einladungscode beitreten
                   </button>
@@ -327,7 +339,7 @@ function LoginContent() {
                       setLockedEmail(false);
                       setError(null);
                     }}
-                    className="text-[11px] font-mono text-slate-400 hover:text-cyan-300 transition-colors cursor-pointer"
+                    className={linkBtn}
                   >
                     Bereits registriert? Zum Login
                   </button>
@@ -345,7 +357,8 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#030408] flex items-center justify-center font-mono text-xs text-slate-400">
+        <div className="min-h-screen bg-[#05070f] flex items-center justify-center gap-3 text-sm text-slate-400">
+          <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/10 border-t-cyan-300" />
           Lade Login...
         </div>
       }
