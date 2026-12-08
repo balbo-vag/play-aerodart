@@ -7,6 +7,8 @@ import BottomNav from "@/components/BottomNav";
 import Sidebar from "@/components/Sidebar";
 import UserProfileModal from "@/components/UserProfileModal";
 import { supabase } from "@/lib/supabase";
+import { fetchPlayerDetails, formatPlayTime, getTierInfo } from "@/lib/playerStats";
+import type { PlayerDetails } from "@/lib/playerStats";
 import { INVITE_TTL_MS, PRESENCE_META, canInvite, fetchPresenceMap, getPresence } from "@/lib/presence";
 import { fetchUserPrefs } from "@/lib/userPrefs";
 
@@ -28,6 +30,13 @@ export default function FriendsPage() {
   const [notice, setNotice] = useState<{ tone: "ok" | "warn"; text: string } | null>(null);
   const [invitedIds, setInvitedIds] = useState<Record<string, boolean>>({});
 
+  // Admin / Manager: sieht zusätzlich alle registrierten Spieler
+  const [isStaff, setIsStaff] = useState(false);
+  const [allUsers, setAllUsers] = useState<any[]>([]);
+  const [allUsersLoading, setAllUsersLoading] = useState(false);
+  const [allQuery, setAllQuery] = useState("");
+  const [allLimit, setAllLimit] = useState(30);
+
   useEffect(() => {
     async function initUser() {
       const { data: { session } } = await supabase.auth.getSession();
@@ -37,6 +46,7 @@ export default function FriendsPage() {
       }
       const uid = session.user.id;
       setCurrentUserId(uid);
+      checkStaff(uid);
       fetchIncomingRequests(uid);
       fetchFriends(uid);
     }
@@ -49,6 +59,32 @@ export default function FriendsPage() {
     const timer = setInterval(() => fetchFriends(currentUserId), 30000);
     return () => clearInterval(timer);
   }, [currentUserId]);
+
+  // Admin-/Manager-Rolle prüfen (is_admin im Profil oder Rolle über get_user_roles)
+  async function checkStaff(uid: string) {
+    let staff = ROLE_MAPPING[uid] === "manager";
+    try {
+      const { data: me } = await supabase.from("profiles").select("is_admin").eq("id", uid).maybeSingle();
+      if (me?.is_admin) staff = true;
+      const { data: roles } = await supabase.rpc("get_user_roles", { target_user_id: uid });
+      if (Array.isArray(roles) && (roles.includes("admin") || roles.includes("manager"))) staff = true;
+    } catch {
+      /* ohne Rollen-Infos bleibt es bei der normalen Ansicht */
+    }
+    setIsStaff(staff);
+    if (staff) loadAllUsers();
+  }
+
+  async function loadAllUsers() {
+    setAllUsersLoading(true);
+    const { data } = await supabase
+      .from("profiles")
+      .select("*")
+      .order("username", { ascending: true })
+      .limit(2000);
+    setAllUsers(data || []);
+    setAllUsersLoading(false);
+  }
 
   function showNotice(tone: "ok" | "warn", text: string) {
     setNotice({ tone, text });
@@ -508,6 +544,75 @@ export default function FriendsPage() {
           )}
         </section>
 
+        {/* Admin / Manager: alle registrierten Spieler */}
+        {isStaff && (
+          <section className="space-y-4 rounded-[2rem] border border-amber-300/20 bg-[#0a0e1a]/80 p-6 backdrop-blur-2xl" aria-label="Alle Spieler">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-semibold text-white">Alle Spieler</h3>
+                <p className="text-xs text-slate-400">
+                  Nur für Admins und Manager sichtbar · {allUsersLoading ? "lädt…" : `${allUsers.length} registriert`}
+                </p>
+              </div>
+              <input
+                type="text"
+                value={allQuery}
+                onChange={(e) => { setAllQuery(e.target.value); setAllLimit(30); }}
+                placeholder="Spieler filtern..."
+                aria-label="Alle Spieler filtern"
+                className="w-full rounded-full border border-white/[0.08] bg-white/[0.04] px-5 py-2.5 text-sm text-white placeholder-slate-500 transition-colors focus:border-cyan-300/60 focus:outline-none focus:ring-2 focus:ring-cyan-300/30 sm:w-64"
+              />
+            </div>
+
+            {(() => {
+              const q = allQuery.trim().toLowerCase();
+              const filtered = q ? allUsers.filter((u) => (u.username || "").toLowerCase().includes(q)) : allUsers;
+              if (!allUsersLoading && filtered.length === 0) {
+                return <div className="rounded-2xl border border-dashed border-white/[0.08] py-8 text-center text-sm text-slate-500">Keine Spieler gefunden.</div>;
+              }
+              return (
+                <>
+                  <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                    {filtered.slice(0, allLimit).map((u) => {
+                      const t = getTierInfo(u.elo ?? 1000).tier;
+                      return (
+                        <button
+                          type="button"
+                          key={u.id}
+                          onClick={() => { setSelectedUser(u); setIsModalOpen(true); }}
+                          className={`group flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.03] p-3.5 text-left transition-colors hover:border-cyan-300/30 hover:bg-white/[0.05] ${focusRing}`}
+                        >
+                          <span className="flex min-w-0 items-center gap-3">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400/25 to-indigo-500/25 text-sm font-semibold uppercase text-cyan-100 ring-1 ring-inset ring-white/10">
+                              {u.username ? u.username.substring(0, 2) : "DA"}
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block truncate text-sm font-semibold text-white group-hover:text-cyan-300">{u.username || "Unbekannt"}</span>
+                              <span className="block text-xs text-slate-400">
+                                <span style={{ color: `rgb(${t.rgb})` }}>{t.name}</span> · ELO <span className="tabular-nums text-white">{u.elo ?? 1000}</span>
+                              </span>
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-xs font-medium text-cyan-200">Stats →</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {filtered.length > allLimit && (
+                    <button
+                      type="button"
+                      onClick={() => setAllLimit((n) => n + 30)}
+                      className={`mx-auto block cursor-pointer rounded-full bg-white/[0.06] px-6 py-2.5 text-xs font-semibold text-slate-200 ring-1 ring-inset ring-white/10 transition-colors hover:bg-white/[0.12] ${focusRing}`}
+                    >
+                      Mehr anzeigen ({filtered.length - allLimit} weitere)
+                    </button>
+                  )}
+                </>
+              );
+            })()}
+          </section>
+        )}
+
       </main>
 
       {/* Profil Pop-up Modal */}
@@ -521,6 +626,8 @@ export default function FriendsPage() {
           }}
           currentUserId={currentUserId}
           renderRoleBadge={renderRoleBadge}
+          isStaff={isStaff}
+          isFriendUser={selectedUser.id === currentUserId || isFriend(selectedUser.id)}
         />
       )}
 
@@ -535,48 +642,28 @@ export default function FriendsPage() {
   );
 }
 
-function UserProfileModalCustom({ user, isOpen, onClose, currentUserId, renderRoleBadge }: { user: any, isOpen: boolean, onClose: () => void, currentUserId: string | null, renderRoleBadge: (user: any) => React.ReactNode }) {
-  const [stats, setStats] = useState({ totalMatches: 0, wins: 0, losses: 0 });
-  const [realElo, setRealElo] = useState<number>(user.elo ?? 1000);
-  const [memberSince, setMemberSince] = useState<string>(user.created_at || "");
+function Tile({ label, value, tone = "text-white" }: { label: string; value: React.ReactNode; tone?: string }) {
+  return (
+    <div className="rounded-2xl border border-white/[0.06] bg-white/[0.03] p-3.5 text-center">
+      <span className="mb-1 block text-xs text-slate-400">{label}</span>
+      <strong className={`text-xl font-semibold tabular-nums ${tone}`}>{value}</strong>
+    </div>
+  );
+}
+
+function UserProfileModalCustom({ user, isOpen, onClose, currentUserId, renderRoleBadge, isStaff, isFriendUser }: { user: any, isOpen: boolean, onClose: () => void, currentUserId: string | null, renderRoleBadge: (user: any) => React.ReactNode, isStaff: boolean, isFriendUser: boolean }) {
+  const [details, setDetails] = useState<PlayerDetails | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (user && isOpen) {
-      fetchFreshUserData(user.id);
-      fetchUserStats(user.id);
-    }
-  }, [user, isOpen]);
-
-  async function fetchFreshUserData(userId: string) {
-    const { data } = await supabase
-      .from("profiles")
-      .select("elo, role, created_at")
-      .eq("id", userId)
-      .single();
-
-    if (data) {
-      setRealElo(data.elo ?? 1000);
-      if (data.created_at) {
-        setMemberSince(data.created_at);
-      }
-    }
-  }
-
-  async function fetchUserStats(userId: string) {
+    if (!user || !isOpen) return;
+    let cancelled = false;
     setLoading(true);
-    const { data } = await supabase
-      .from("matches")
-      .select("*")
-      .or(`player_id.eq.${userId},opponent_id.eq.${userId}`);
-
-    if (data) {
-      const total = data.length;
-      const wins = data.filter((m: any) => m.winner_id === userId).length;
-      setStats({ totalMatches: total, wins, losses: total - wins });
-    }
-    setLoading(false);
-  }
+    fetchPlayerDetails(user.id)
+      .then((d) => { if (!cancelled) setDetails(d); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [user, isOpen]);
 
   async function sendFriendRequest(targetId: string) {
     if (!currentUserId) {
@@ -613,9 +700,16 @@ function UserProfileModalCustom({ user, isOpen, onClose, currentUserId, renderRo
 
   if (!isOpen || !user) return null;
 
+  const p = details?.profile || user;
+  const elo: number = p?.elo ?? user.elo ?? 1000;
+  const memberSince: string = p?.created_at || user.created_at || "";
+  const { tier, next, progress, missing } = getTierInfo(elo);
+  const showExtended = isStaff || isFriendUser;
+  const num = (v: any, d = 0) => (v === null || v === undefined || v === "" ? "–" : Number(v).toFixed(d));
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#05070f]/80 backdrop-blur-md p-4" role="dialog" aria-modal="true">
-      <div className="w-full max-w-md rounded-[2rem] border border-white/[0.08] bg-[#0a0e1a]/90 p-7 text-white shadow-2xl shadow-black/60 relative space-y-6 backdrop-blur-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#05070f]/80 p-4 backdrop-blur-md" role="dialog" aria-modal="true">
+      <div className="relative my-auto w-full max-w-lg space-y-6 rounded-[2rem] border border-white/[0.08] bg-[#0a0e1a]/90 p-7 text-white shadow-2xl shadow-black/60 backdrop-blur-2xl">
         
         {/* Schließen-Button */}
         <button 
@@ -635,6 +729,9 @@ function UserProfileModalCustom({ user, isOpen, onClose, currentUserId, renderRo
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-xl font-semibold text-white">{user.username}</h2>
               {renderRoleBadge(user)}
+              {isStaff && (
+                <span className="rounded-full bg-amber-400/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200 ring-1 ring-inset ring-amber-300/25">Admin-Ansicht</span>
+              )}
             </div>
             <p className="text-xs text-slate-400">
               Member seit: {memberSince ? new Date(memberSince).toLocaleDateString("de-DE", { day: '2-digit', month: '2-digit', year: 'numeric' }) : "Unbekannt"}
@@ -642,37 +739,103 @@ function UserProfileModalCustom({ user, isOpen, onClose, currentUserId, renderRo
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
-          <div className="rounded-2xl border border-white/[0.06] bg-white/[0.03] p-3.5 text-center">
-            <span className="text-xs text-slate-400 block mb-1">ELO</span>
-            <strong className="text-xl font-semibold text-cyan-300 tabular-nums">{realElo}</strong>
+        {/* Rang + exakte ELO */}
+        <div className="rounded-3xl border border-white/[0.06] bg-white/[0.03] p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div
+                className="grid h-12 w-12 place-items-center rounded-2xl text-2xl"
+                style={{ background: `rgba(${tier.rgb},.14)`, boxShadow: `inset 0 0 0 1px rgba(${tier.rgb},.3)` }}
+                aria-hidden="true"
+              >
+                {tier.icon}
+              </div>
+              <div>
+                <p className="text-xs text-slate-400">Aktueller Rang</p>
+                <p className="text-lg font-semibold" style={{ color: `rgb(${tier.rgb})` }}>{tier.name}</p>
+              </div>
+            </div>
+            <div className="text-right">
+              <p className="text-xs text-slate-400">ELO</p>
+              <p className="text-2xl font-semibold tabular-nums text-cyan-300">{elo}</p>
+            </div>
           </div>
-          <div className="rounded-2xl border border-white/[0.06] bg-white/[0.03] p-3.5 text-center">
-            <span className="text-xs text-slate-400 block mb-1">Matches</span>
-            <strong className="text-xl font-semibold text-white tabular-nums">{loading ? "..." : stats.totalMatches}</strong>
-          </div>
-          <div className="rounded-2xl border border-white/[0.06] bg-white/[0.03] p-3.5 text-center">
-            <span className="text-xs text-slate-400 block mb-1">Siege</span>
-            <strong className="text-xl font-semibold text-emerald-300 tabular-nums">{loading ? "..." : stats.wins}</strong>
+          <div className="mt-3.5">
+            <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]" role="progressbar" aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100} aria-label="Fortschritt zum nächsten Rang">
+              <div className="h-full rounded-full" style={{ width: `${progress}%`, background: `rgb(${tier.rgb})` }} />
+            </div>
+            <p className="mt-1.5 text-xs text-slate-500">
+              {next ? `Noch ${missing} ELO bis ${next.name}` : "Höchster Rang erreicht"}
+            </p>
           </div>
         </div>
 
-        <div className="flex gap-3 pt-2">
-          <button 
-            type="button"
-            onClick={() => sendFriendRequest(user.id)}
-            className="flex-1 rounded-full bg-white py-3.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-cyan-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0e1a]"
-          >
-            Anfrage senden
-          </button>
-          <button 
-            type="button"
-            onClick={() => alert("Blockieren-Funktion folgt")}
-            className="rounded-full bg-rose-400/10 px-6 py-3.5 text-sm font-semibold text-rose-200 ring-1 ring-inset ring-rose-300/25 transition-colors hover:bg-rose-400/20 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300/70"
-          >
-            Blockieren
-          </button>
+        <div className="grid grid-cols-3 gap-3">
+          <Tile label="Matches" value={loading ? "..." : details?.matchesTotal ?? 0} />
+          <Tile label="Siege" value={loading ? "..." : details?.wins ?? 0} tone="text-emerald-300" />
+          <Tile label="Niederlagen" value={loading ? "..." : details?.losses ?? 0} tone="text-rose-300" />
+          <Tile label="Average" value={num(p?.average, 1)} tone="text-cyan-300" />
+          <Tile label="180er" value={num(p?.scores_180s)} tone="text-amber-300" />
+          <Tile label="Checkout" value={p?.checkout_rate === null || p?.checkout_rate === undefined ? "–" : `${Number(p.checkout_rate).toFixed(1)}%`} />
         </div>
+
+        {showExtended && (
+          <div className="space-y-3">
+            <h3 className="text-sm font-semibold text-slate-300">Erweiterte Statistiken</h3>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Tile label="Spielzeit" value={loading ? "..." : <span className="text-base">{formatPlayTime(details?.playSeconds || 0)}</span>} />
+              <Tile label="140+" value={num(p?.scores_140plus)} />
+              <Tile label="100+" value={num(p?.scores_100plus)} />
+              <Tile label="60+" value={num(p?.scores_60plus)} />
+            </div>
+
+            <div className="rounded-3xl border border-white/[0.06] bg-white/[0.03] p-4">
+              <h4 className="mb-2 text-xs font-semibold text-slate-400">Letzte Matches</h4>
+              {loading ? (
+                <p className="text-xs text-slate-500">Lade…</p>
+              ) : !details || details.recent.length === 0 ? (
+                <p className="text-xs text-slate-500">Noch keine beendeten Matches.</p>
+              ) : (
+                <ul className="divide-y divide-white/[0.06]">
+                  {details.recent.map((m) => (
+                    <li key={m.id} className="flex items-center justify-between gap-3 py-2 text-xs">
+                      <span className="font-medium text-slate-200">{m.mode}</span>
+                      <span className="text-slate-500">{new Date(m.date).toLocaleDateString("de-DE")}</span>
+                      <span className={`rounded-full px-2.5 py-0.5 font-semibold ring-1 ring-inset ${m.won ? "bg-emerald-400/10 text-emerald-200 ring-emerald-300/25" : "bg-white/[0.04] text-slate-400 ring-white/10"}`}>
+                        {m.won ? "Sieg" : "Niederlage"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {isStaff && (
+              <p className="break-all text-[11px] text-slate-600">
+                User-ID: {user.id} · Spiele (Profil): {num(p?.games_played)}
+              </p>
+            )}
+          </div>
+        )}
+
+        {!isFriendUser && (
+          <div className="flex gap-3 pt-2">
+            <button 
+              type="button"
+              onClick={() => sendFriendRequest(user.id)}
+              className="flex-1 rounded-full bg-white py-3.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-cyan-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a0e1a]"
+            >
+              Anfrage senden
+            </button>
+            <button 
+              type="button"
+              onClick={() => alert("Blockieren-Funktion folgt")}
+              className="rounded-full bg-rose-400/10 px-6 py-3.5 text-sm font-semibold text-rose-200 ring-1 ring-inset ring-rose-300/25 transition-colors hover:bg-rose-400/20 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300/70"
+            >
+              Blockieren
+            </button>
+          </div>
+        )}
 
       </div>
     </div>
