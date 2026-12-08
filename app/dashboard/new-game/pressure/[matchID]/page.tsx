@@ -26,7 +26,7 @@ import {
 import type { GameState, Throw } from "@/lib/dartEngine";
 
 /* ------------------------------------------------------------------ */
-/*  HIGHSCORE PAGE - AERODART                                               */
+/*  PRESSURE PAGE - AERODART                                               */
 /*  Gemeinsame Spielseite für Around the Clock, Halve-It, High Score   */
 /*  und Shanghai.                                                      */
 /* ------------------------------------------------------------------ */
@@ -34,9 +34,9 @@ import type { GameState, Throw } from "@/lib/dartEngine";
 const FOCUS =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70";
 
-const mode: NewModeId = "highscore";
+const mode: NewModeId = "pressure";
 
-export default function HighScorePage() {
+export default function PressureRoundPage() {
   const router = useRouter();
   const params = useParams();
   const matchId = params?.matchId as string;
@@ -119,7 +119,7 @@ export default function HighScorePage() {
     const lastVisit = next.visitLog[next.visitLog.length - 1];
     const visitDone = next.visitLog.length > prev.visitLog.length;
     if (visitDone && lastVisit) {
-      if (next.mode === "highscore") {
+      if (next.mode === "highscore" || next.mode === "countup") {
         if (lastVisit.points >= 180) {
           playSound("oneEighty");
           celebrate("oneEighty");
@@ -128,6 +128,13 @@ export default function HighScorePage() {
         else if (lastVisit.points >= 60) playSound("score60");
       }
       if (next.mode === "halve" && lastVisit.points === 0) playSound("bust");
+    }
+    if (
+      (next.mode === "killer" || next.mode === "tictactoe" || next.mode === "pressure") &&
+      next.message &&
+      next.message !== prev.message
+    ) {
+      playSound(next.message.includes("ausgeschieden") ? "bust" : "double");
     }
     if (next.finished && !prev.finished) {
       playSound("matchWin");
@@ -197,6 +204,9 @@ export default function HighScorePage() {
   const roundText =
     rounds === Infinity ? `Runde ${state.round + 1}` : `Runde ${Math.min(state.round + 1, rounds)}/${rounds}`;
   const seq = state.mode === "atc" ? atcSequence(state.config) : [];
+  const ex = state.extra || {};
+  const showPts = !["atc", "killer", "tictactoe"].includes(state.mode);
+  const unitShort = state.mode === "killer" ? "Leben" : state.mode === "tictactoe" ? "Felder" : "Pkt.";
   const lastHistory = history[history.length - 1];
   const canUndo =
     history.length > 0 && !state.finished && !lastHistory?.players[lastHistory.active]?.includes("Bot");
@@ -212,7 +222,8 @@ export default function HighScorePage() {
   const valueText = (p: string) =>
     state.mode === "atc" ? `${Math.min(state.progress[p] || 0, seq.length)}/${seq.length}` : String(state.scores[p] || 0);
 
-  const valueCaption = state.mode === "atc" ? "Ziele erreicht" : "Punkte";
+  const valueCaption =
+    state.mode === "atc" ? "Ziele erreicht" : state.mode === "killer" ? "Leben" : state.mode === "tictactoe" ? "Felder" : "Punkte";
 
   return (
     <div className="relative flex h-screen w-screen select-none flex-col overflow-hidden bg-[#05070f] font-sans text-white antialiased selection:bg-cyan-300 selection:text-slate-950">
@@ -253,6 +264,38 @@ export default function HighScorePage() {
       <main className="relative z-10 grid min-h-0 flex-1 grid-cols-12 gap-5 overflow-y-auto p-4 sm:p-6">
         {/* Spielerstände */}
         <section aria-label="Spielstand" className="col-span-12 flex flex-col gap-3 lg:col-span-7">
+          {state.mode === "tictactoe" && Array.isArray(ex.cells) && (
+            <div className="rounded-[2rem] border border-white/[0.08] bg-[#0a0e1a]/70 p-5 backdrop-blur-2xl">
+              <div role="grid" aria-label="Tic-Tac-Toe Feld" className="mx-auto grid max-w-xs grid-cols-3 gap-2">
+                {ex.cells.map((n: number, i: number) => {
+                  const o = ex.owner[i];
+                  const mark = o === null ? "" : state.players.indexOf(o) === 0 ? "X" : "O";
+                  return (
+                    <div
+                      key={i}
+                      role="gridcell"
+                      className={`grid aspect-square place-items-center rounded-2xl text-2xl font-black tabular-nums ring-1 ring-inset ${
+                        o === null
+                          ? "bg-white/[0.04] text-slate-300 ring-white/10"
+                          : mark === "X"
+                          ? "bg-cyan-400/15 text-cyan-200 ring-cyan-300/40"
+                          : "bg-amber-400/15 text-amber-200 ring-amber-300/40"
+                      }`}
+                    >
+                      {o === null ? (
+                        n
+                      ) : (
+                        <span className="text-center leading-none">
+                          {mark}
+                          <span className="mt-1 block text-[10px] font-medium opacity-60">{n}</span>
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           {state.players.map((p, idx) => {
             const isActive = idx === state.active && !state.finished;
             const lv = lastVisitOf(p);
@@ -270,10 +313,15 @@ export default function HighScorePage() {
                     <div className="flex items-center gap-2">
                       {isActive && <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-cyan-300" />}
                       <span className="truncate text-sm font-bold text-slate-100">{p}</span>
+                      {state.mode === "tictactoe" && (
+                        <span className="rounded-full bg-white/[0.08] px-2 py-0.5 text-[11px] font-bold text-slate-200 ring-1 ring-inset ring-white/10">
+                          {idx === 0 ? "X" : "O"}
+                        </span>
+                      )}
                     </div>
                     <p className="mt-1 truncate text-xs tabular-nums text-slate-400">
                       {lv
-                        ? `Letzte Aufnahme: ${lv.darts.map(throwLabel).join(" · ")}${state.mode !== "atc" ? ` (${lv.points})` : ""}`
+                        ? `Letzte Aufnahme: ${lv.darts.map(throwLabel).join(" · ")}${showPts ? ` (${lv.points})` : ""}`
                         : "Noch nichts geworfen"}
                     </p>
                   </div>
@@ -306,6 +354,35 @@ export default function HighScorePage() {
                     })}
                   </div>
                 )}
+
+                {state.mode === "killer" && (
+                  <div className="mt-4 flex flex-wrap items-center gap-2 text-xs font-semibold">
+                    <span className="rounded-full bg-white/[0.06] px-3 py-1 tabular-nums text-slate-200 ring-1 ring-inset ring-white/10">
+                      Double {ex.numbers?.[p]}
+                    </span>
+                    {(ex.lives?.[p] ?? 0) <= 0 ? (
+                      <span className="rounded-full bg-rose-500/15 px-3 py-1 text-rose-200 ring-1 ring-inset ring-rose-300/30">Ausgeschieden</span>
+                    ) : ex.killer?.[p] ? (
+                      <span className="rounded-full bg-amber-400/15 px-3 py-1 text-amber-200 ring-1 ring-inset ring-amber-300/30">Killer</span>
+                    ) : (
+                      <span className="text-slate-500">noch kein Killer</span>
+                    )}
+                    <span aria-label={`${ex.lives?.[p] ?? 0} Leben`} className="ml-auto tracking-widest text-rose-300">
+                      {"♥".repeat(Math.max(0, ex.lives?.[p] ?? 0))}
+                    </span>
+                  </div>
+                )}
+
+                {state.mode === "bullgroup" && (
+                  <p className="mt-3 text-xs tabular-nums text-slate-400">
+                    Treffer: {ex.hits?.[p] || 0}/{state.dartsThrown[p] || 0}
+                    {(state.dartsThrown[p] || 0) > 0 ? ` (${Math.round(((ex.hits?.[p] || 0) / (state.dartsThrown[p] || 1)) * 100)}%)` : ""}
+                  </p>
+                )}
+
+                {state.mode === "pressure" && (
+                  <p className="mt-3 text-xs tabular-nums text-slate-400">Serie: {ex.streak?.[p] || 0}</p>
+                )}
               </div>
             );
           })}
@@ -323,7 +400,7 @@ export default function HighScorePage() {
                       <span className="flex-1 truncate text-slate-400">{v.darts.map(throwLabel).join(" · ")}</span>
                       {v.note ? (
                         <span className="shrink-0 font-semibold text-amber-300">{v.note}</span>
-                      ) : state.mode !== "atc" ? (
+                      ) : showPts ? (
                         <span className="shrink-0 font-semibold text-cyan-300">+{v.points}</span>
                       ) : null}
                     </li>
@@ -336,13 +413,34 @@ export default function HighScorePage() {
         {/* Eingabe */}
         <section aria-label="Eingabe" className="col-span-12 flex flex-col gap-4 rounded-[2rem] border border-white/[0.08] bg-[#0a0e1a]/80 p-5 backdrop-blur-2xl lg:col-span-5">
           <div className="text-center">
-            <p className="text-xs font-medium text-slate-400">{state.mode === "highscore" ? "Wertung" : "Ziel"}</p>
+            <p className="text-xs font-medium text-slate-400">{state.mode === "highscore" || state.mode === "countup" ? "Wertung" : "Ziel"}</p>
             <p aria-live="polite" className="mt-1 text-5xl font-black tracking-tight text-cyan-300">
               {target?.label}
             </p>
             {state.mode === "halve" && (
               <p className="mt-1 text-xs text-slate-500">
                 {state.config.penalty === "minus50" ? "Fehlrunde: −50 Punkte" : "Fehlrunde: Punktestand wird halbiert"}
+              </p>
+            )}
+            {state.mode === "tictactoe" && (
+              <p className="mt-1 text-xs text-slate-500">
+                {state.config.claim === "double" ? "Felder besetzt du mit Double oder Triple" : "Jeder Treffer auf ein freies Feld besetzt es"}
+              </p>
+            )}
+            {state.mode === "bullgroup" && (
+              <p className="mt-1 text-xs text-slate-500">Bull = 1 Punkt, Bullseye = 2 Punkte</p>
+            )}
+            {state.mode === "pressure" && (
+              <p className="mt-1 text-xs text-slate-500">Das Ziel wechselt nach jedem Dart</p>
+            )}
+            {state.mode === "killer" && (
+              <p className="mt-1 text-xs text-slate-500">
+                {ex.killer?.[activePlayer]
+                  ? `Gegner: ${state.players
+                      .filter((q) => q !== activePlayer && (ex.lives?.[q] ?? 0) > 0)
+                      .map((q) => `D${ex.numbers?.[q]}`)
+                      .join(" · ")}`
+                  : "Triff dein Double, um Killer zu werden"}
               </p>
             )}
           </div>
@@ -434,7 +532,7 @@ export default function HighScorePage() {
                     <span className="font-semibold text-white">{p}</span>
                   </span>
                   <span className="font-bold tabular-nums text-cyan-300">
-                    {state.mode === "atc" ? `${Math.min(state.progress[p] || 0, seq.length)}/${seq.length}` : `${state.scores[p] || 0} Pkt.`}
+                    {state.mode === "atc" ? `${Math.min(state.progress[p] || 0, seq.length)}/${seq.length}` : `${state.scores[p] || 0} ${unitShort}`}
                   </span>
                 </li>
               ))}
