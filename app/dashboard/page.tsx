@@ -501,6 +501,10 @@ export default function DashboardPage() {
         onClose={() => setIsProfileOpen(false)}
         userData={user}
       />
+          {/* BottomNav nur auf Mobile anzeigen */}
+      <div className="lg:hidden">
+        <BottomNav />
+      </div>
     </div>
   );
 }

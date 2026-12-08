@@ -714,6 +714,10 @@ export default function PlayOnlinePage() {
           </motion.div>
         )}
       </AnimatePresence>
+          {/* BottomNav nur auf Mobile anzeigen */}
+      <div className="lg:hidden">
+        <BottomNav />
+      </div>
     </div>
   );
 }
