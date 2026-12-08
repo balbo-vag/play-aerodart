@@ -7,8 +7,9 @@
 import React, { useState, useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Image from "next/image";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import UserProfileModal from "./UserProfileModal";
+import SupportTicketForm from "./SupportTicketForm";
 import CreateTournamentModal from "./CreateTournamentModal";
 import { supabase } from "@/lib/supabase";
 import { computePlayerStats, readMatchHistory } from "@/lib/stats";
@@ -25,6 +26,8 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
 
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isSupportOpen, setIsSupportOpen] = useState(false);
+  const [userEmail, setUserEmail] = useState("");
   const [currentUserId, setCurrentUserId] = useState<string | null>(user?.id || null);
   const [loading, setLoading] = useState(true);
 
@@ -55,6 +58,7 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
       if (activeUser) {
         const userId = activeUser.id;
         setCurrentUserId(userId);
+        setUserEmail(activeUser.email || "");
 
         // 1. Profil-Daten laden
         const { data: profile, error } = await supabase
@@ -126,6 +130,16 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
 
     fetchUserDataAndRoles();
   }, [user]);
+
+  // Support-Popup per Escape schließen
+  useEffect(() => {
+    if (!isSupportOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsSupportOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isSupportOpen]);
 
   // Dynamische Punktfarbe für den Status
   const getStatusDotClass = (status: string) => {
@@ -369,11 +383,56 @@ export default function Sidebar({ user, onOpenProfile }: SidebarProps) {
               <a href="https://aerodart.de" target="_blank" rel="noopener noreferrer" className="cursor-pointer font-medium text-slate-500 transition-colors hover:text-slate-200">
                 AeroDart
               </a>{" "}
-              v3.0 • Not Published - In Development
+              v3.1 • Not Published - Dev Build
             </span>
           </div>
         </div>
       </aside>
+
+      {/* Schwebender Bug-Button (nur Desktop) -> öffnet das Support-Ticket */}
+      <button
+        type="button"
+        onClick={() => setIsSupportOpen(true)}
+        aria-label="Fehler melden oder Support-Ticket erstellen"
+        title="Fehler melden / Support"
+        className="fixed bottom-5 right-5 z-40 hidden h-12 w-12 cursor-pointer place-items-center rounded-full border border-white/[0.1] bg-[#0a0e1a]/90 text-xl shadow-xl shadow-black/50 backdrop-blur-2xl transition-[transform,background-color] duration-200 hover:scale-105 hover:bg-white/[0.1] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 lg:grid"
+      >
+        <span aria-hidden="true">🐞</span>
+      </button>
+
+      <AnimatePresence>
+        {isSupportOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setIsSupportOpen(false)}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Support-Ticket"
+            className="fixed inset-0 z-[65] flex items-center justify-center overflow-y-auto bg-[#05070f]/80 p-4 backdrop-blur-md"
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 16, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 10, scale: 0.97 }}
+              transition={{ type: "spring", stiffness: 380, damping: 32 }}
+              onClick={(e) => e.stopPropagation()}
+              className="relative my-auto w-full max-w-lg"
+            >
+              <button
+                type="button"
+                onClick={() => setIsSupportOpen(false)}
+                aria-label="Schließen"
+                className="absolute right-4 top-4 z-10 grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-white/[0.06] text-slate-400 ring-1 ring-inset ring-white/10 transition-colors hover:bg-white/[0.12] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70"
+              >
+                ✕
+              </button>
+              <SupportTicketForm userEmail={userEmail} userName={userData.username} />
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <UserProfileModal isOpen={isProfileOpen} onClose={() => setIsProfileOpen(false)} userData={userData} />
 

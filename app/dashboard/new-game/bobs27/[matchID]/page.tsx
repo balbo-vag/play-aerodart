@@ -4,6 +4,9 @@ import React, { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Image from "next/image";
 import { motion } from "framer-motion";
+import { useUserPrefs, botDelayMs } from "@/lib/userPrefs";
+import { playSound } from "@/lib/sound";
+import Celebration, { useCelebration } from "@/components/Celebration";
 
 const BOBS_TARGETS = [
   { id: 1, label: "Double 1", value: 2 },
@@ -78,11 +81,15 @@ export default function Bobs27MatchPage() {
   const currentPlayer = players[activePlayerIndex] || players[0];
   const isBotActive = currentPlayer?.includes("Bot");
 
+  // Persönliche Einstellungen (Sound, Effekte, Bot-Tempo)
+  const { prefs } = useUserPrefs();
+  const [celebration, celebrate] = useCelebration();
+
   useEffect(() => {
     if (!winner && isBotActive) {
       const timer = setTimeout(() => {
         simulateBotThrow();
-      }, 1400);
+      }, botDelayMs(1400, prefs.botSpeed));
       return () => clearTimeout(timer);
     }
   }, [activePlayerIndex, winner, currentTargetIndex]);
@@ -118,6 +125,12 @@ export default function Bobs27MatchPage() {
     }
 
     const newScore = currentScore + pointsChange;
+
+    if (newScore <= 0) playSound("bust");
+    else if (hits === 0) playSound("miss");
+    else if (hits === 1) playSound("mark");
+    else if (hits === 2) playSound("close");
+    else playSound("score100");
     const updatedScores = { ...scores, [currentPlayer]: newScore };
     setScores(updatedScores);
 
@@ -159,6 +172,8 @@ export default function Bobs27MatchPage() {
     });
 
     setWinner(bestPlayer);
+    playSound("matchWin");
+    celebrate("confetti");
 
     const history = JSON.parse(localStorage.getItem("aerodart_match_history") || "[]");
     const updated = history.map((m: any) => {
@@ -179,6 +194,7 @@ export default function Bobs27MatchPage() {
 
   return (
     <div className="h-screen w-screen bg-[#030408] text-slate-100 font-sans flex flex-col justify-between overflow-hidden relative selection:bg-cyan-500 selection:text-black">
+      <Celebration event={celebration} />
       <header className="px-6 py-3 flex items-center justify-between border-b border-white/[0.08] bg-[#030408]/80 backdrop-blur-3xl shrink-0 z-20">
         <div className="flex items-center cursor-pointer" onClick={() => router.push("/dashboard")}>
           <div className="relative w-28 h-7">

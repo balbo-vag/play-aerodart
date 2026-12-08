@@ -8,6 +8,9 @@ import React, { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase";
+import { useUserPrefs, botDelayMs } from "@/lib/userPrefs";
+import { playSound } from "@/lib/sound";
+import Celebration, { useCelebration } from "@/components/Celebration";
 
 const CRICKET_TARGETS = [15, 16, 17, 18, 19, 20, 25];
 
@@ -41,6 +44,10 @@ export default function CricketMatchPage() {
   const [multiplier, setMultiplier] = useState<number>(1);
   const [currentTurnDarts, setCurrentTurnDarts] = useState<string[]>(["-", "-", "-"]);
   const [currentDartIndex, setCurrentDartIndex] = useState<number>(0);
+
+  // Persönliche Einstellungen (Sound, Effekte, Bot-Tempo)
+  const { prefs } = useUserPrefs();
+  const [celebration, celebrate] = useCelebration();
 
   useEffect(() => {
     try {
@@ -79,7 +86,7 @@ export default function CricketMatchPage() {
       if (currentPlayer && currentPlayer.includes("Bot")) {
         const timer = setTimeout(() => {
           simulateBotTurn(currentPlayer);
-        }, 1200);
+        }, botDelayMs(1200, prefs.botSpeed));
         return () => clearTimeout(timer);
       }
     }
@@ -112,6 +119,10 @@ export default function CricketMatchPage() {
     let overflowMarks = addedMarks - marksThatClose;
 
     const newPlayerMarks = Math.min(3, currentMarksForPlayer + addedMarks);
+
+    if (target === 0) playSound("miss");
+    else if (currentMarksForPlayer < 3 && newPlayerMarks === 3) playSound("close");
+    else playSound("mark");
     
     setMarks((prev) => {
       const updatedMarks = {
@@ -196,6 +207,8 @@ export default function CricketMatchPage() {
 
   const finishMatch = async (winner: string) => {
     if (isMatchFinished) return;
+    playSound("matchWin");
+    celebrate("confetti");
     setMatchWinner(winner);
     setIsMatchFinished(true);
 
@@ -232,6 +245,7 @@ export default function CricketMatchPage() {
 
   return (
     <div className="h-screen w-screen bg-[#06080f] text-white font-sans flex flex-col justify-between overflow-hidden select-none relative">
+      <Celebration event={celebration} />
       
       {/* HEADER */}
       <header className="px-6 py-3 flex items-center justify-between border-b border-white/10 bg-[#090d16] shrink-0">

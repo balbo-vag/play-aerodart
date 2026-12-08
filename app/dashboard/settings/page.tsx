@@ -4,12 +4,15 @@
 
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import Sidebar from "@/components/Sidebar";
 import SupportTicketForm from "@/components/SupportTicketForm";
 import { supabase } from "@/lib/supabase";
+import { DEFAULT_PREFS, mergePrefs, writeCachedPrefs } from "@/lib/userPrefs";
+import type { BotSpeed, CheckoutMode, LegMode } from "@/lib/userPrefs";
+import { playSound } from "@/lib/sound";
 
 const STATUS_OPTIONS: { value: string; label: string; icon: string; dot: string }[] = [
   { value: "online", label: "Online", icon: "🟢", dot: "bg-emerald-400" },
@@ -170,6 +173,21 @@ export default function SettingsPage() {
   const [celebrationEffects, setCelebrationEffects] = useState(true);
   const [defaultStartScore, setDefaultStartScore] = useState<number>(501);
 
+  // Neu: Lautstärke und weitere Match-Voreinstellungen
+  const [volume, setVolume] = useState<number>(DEFAULT_PREFS.volume);
+  const [defaultCheckout, setDefaultCheckout] = useState<CheckoutMode>(DEFAULT_PREFS.defaultCheckout);
+  const [defaultLegMode, setDefaultLegMode] = useState<LegMode>(DEFAULT_PREFS.defaultLegMode);
+  const [defaultTargetLegs, setDefaultTargetLegs] = useState<number>(DEFAULT_PREFS.defaultTargetLegs);
+  const [defaultCricketVariant, setDefaultCricketVariant] = useState<"standard" | "cutthroat">(DEFAULT_PREFS.defaultCricketVariant);
+  const [defaultBotAvg, setDefaultBotAvg] = useState<number>(DEFAULT_PREFS.defaultBotAvg);
+  const [defaultAddBot, setDefaultAddBot] = useState<boolean>(DEFAULT_PREFS.defaultAddBot);
+  const [botSpeed, setBotSpeed] = useState<BotSpeed>(DEFAULT_PREFS.botSpeed);
+  const [defaultInputMode, setDefaultInputMode] = useState<"darts" | "total">(DEFAULT_PREFS.defaultInputMode);
+  const [showCheckoutHints, setShowCheckoutHints] = useState<boolean>(DEFAULT_PREFS.showCheckoutHints);
+  const [aeroFlyDefault, setAeroFlyDefault] = useState<boolean>(DEFAULT_PREFS.aeroFlyDefault);
+  // Bereits gespeicherte Einstellungen (z. B. Akzentfarbe) bleiben beim Speichern erhalten
+  const rawSettingsRef = useRef<any>({});
+
   const [activeTab, setActiveTab] = useState<TabId>("profile");
   const [savedMessage, setSavedMessage] = useState(false);
 
@@ -209,6 +227,20 @@ export default function SettingsPage() {
         if (s.soundEnabled !== undefined) setSoundEnabled(s.soundEnabled);
         if (s.celebrationEffects !== undefined) setCelebrationEffects(s.celebrationEffects);
         if (s.defaultStartScore) setDefaultStartScore(s.defaultStartScore);
+
+        rawSettingsRef.current = s;
+        const p = mergePrefs(s);
+        setVolume(p.volume);
+        setDefaultCheckout(p.defaultCheckout);
+        setDefaultLegMode(p.defaultLegMode);
+        setDefaultTargetLegs(p.defaultTargetLegs);
+        setDefaultCricketVariant(p.defaultCricketVariant);
+        setDefaultBotAvg(p.defaultBotAvg);
+        setDefaultAddBot(p.defaultAddBot);
+        setBotSpeed(p.botSpeed);
+        setDefaultInputMode(p.defaultInputMode);
+        setShowCheckoutHints(p.showCheckoutHints);
+        setAeroFlyDefault(p.aeroFlyDefault);
       }
 
       setLoading(false);
@@ -232,11 +264,25 @@ export default function SettingsPage() {
         .eq("id", userId);
 
       const settingsPayload = {
+        ...rawSettingsRef.current,
         status: userStatus,
         soundEnabled,
         celebrationEffects,
         defaultStartScore,
+        volume,
+        defaultCheckout,
+        defaultLegMode,
+        defaultTargetLegs,
+        defaultCricketVariant,
+        defaultBotAvg,
+        defaultAddBot,
+        botSpeed,
+        defaultInputMode,
+        showCheckoutHints,
+        aeroFlyDefault,
       };
+      rawSettingsRef.current = settingsPayload;
+      writeCachedPrefs(mergePrefs(settingsPayload));
 
       await supabase
         .from("user_settings")
@@ -434,15 +480,50 @@ export default function SettingsPage() {
             )}
 
             {activeTab === "sound" && (
-              <Card title="Sound & Effekte" icon="🔊">
-                <Row title="Soundeffekte" desc="Treffer- und Klick-Sounds abspielen" icon="🔔">
+              <Card title="Sound & Effekte" subtitle="Gilt für alle Spiele und Benachrichtigungen" icon="🔊">
+                <Row title="Soundeffekte" desc="Treffer-, Bust-, 180- und Sieges-Sounds sowie der Ping bei Einladungen" icon="🔔">
                   <Toggle
                     checked={soundEnabled}
                     onChange={() => setSoundEnabled(!soundEnabled)}
                     label="Soundeffekte"
                   />
                 </Row>
-                <Row title="Checkout-Feier" desc="Animation und Effekt bei 180 und Checkout" icon="🎆">
+                <Row title="Lautstärke" desc="Gesamtlautstärke aller Soundeffekte" icon="🎚️" disabled={!soundEnabled}>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={volume}
+                      onChange={(e) => setVolume(Number(e.target.value))}
+                      aria-label="Lautstärke"
+                      className="w-40 cursor-pointer accent-cyan-300"
+                    />
+                    <span className="w-12 text-right text-sm font-semibold tabular-nums text-slate-300">{volume}%</span>
+                  </div>
+                </Row>
+                <Row title="Sound testen" desc="Höre dir die Effekte mit der gewählten Lautstärke an" icon="🎧">
+                  <div className="flex flex-wrap gap-2">
+                    {([
+                      { name: "triple", label: "Treffer" },
+                      { name: "oneEighty", label: "180" },
+                      { name: "legWin", label: "Leg-Sieg" },
+                      { name: "bust", label: "Bust" },
+                      { name: "invite", label: "Einladung" },
+                    ] as const).map((s) => (
+                      <button
+                        type="button"
+                        key={s.name}
+                        onClick={() => playSound(s.name, { force: true, volume })}
+                        className={`cursor-pointer rounded-full bg-white/[0.06] px-3.5 py-1.5 text-xs font-semibold text-slate-200 ring-1 ring-inset ring-white/10 transition-colors hover:bg-white/[0.12] hover:text-white ${FOCUS_RING}`}
+                      >
+                        ▶ {s.label}
+                      </button>
+                    ))}
+                  </div>
+                </Row>
+                <Row title="Checkout-Feier" desc="Konfetti bei Leg- und Match-Sieg und ein großes „180!“ bei Maximum" icon="🎆">
                   <Toggle
                     checked={celebrationEffects}
                     onChange={() => setCelebrationEffects(!celebrationEffects)}
@@ -453,16 +534,128 @@ export default function SettingsPage() {
             )}
 
             {activeTab === "match" && (
-              <Card title="Match-Voreinstellungen" icon="🎯">
-                <Row title="Start Score" desc="Vorausgewählter Startwert" icon="🔢">
-                  <Segmented
-                    idPrefix="score"
-                    value={defaultStartScore}
-                    onChange={setDefaultStartScore}
-                    options={[301, 501, 701, 1001].map((n) => ({ value: n, label: String(n) }))}
-                  />
-                </Row>
-              </Card>
+              <>
+                <Card title="X01" subtitle="Wird beim Anlegen eines neuen Spiels vorausgewählt" icon="🎯">
+                  <Row title="Start Score" desc="Vorausgewählter Startwert" icon="🔢">
+                    <Segmented
+                      idPrefix="score"
+                      value={defaultStartScore}
+                      onChange={setDefaultStartScore}
+                      options={[301, 501, 701, 1001].map((n) => ({ value: n, label: String(n) }))}
+                    />
+                  </Row>
+                  <Row title="Checkout-Modus" desc="Wie ein Leg beendet werden muss" icon="🏁">
+                    <Segmented<CheckoutMode>
+                      idPrefix="checkout"
+                      value={defaultCheckout}
+                      onChange={setDefaultCheckout}
+                      options={[
+                        { value: "Straight Out", label: "Straight" },
+                        { value: "Double Out", label: "Double" },
+                        { value: "Master Out", label: "Master" },
+                      ]}
+                    />
+                  </Row>
+                  <Row title="Leg-Modus" desc="Fester Sieg-Wert oder Entscheidung nach jedem Leg" icon="🔁">
+                    <Segmented<LegMode>
+                      idPrefix="legmode"
+                      value={defaultLegMode}
+                      onChange={setDefaultLegMode}
+                      options={[
+                        { value: "First to", label: "First to" },
+                        { value: "Individuelle Legs", label: "Individuell" },
+                      ]}
+                    />
+                  </Row>
+                  <Row title="Legs zum Sieg" desc="Gilt für den Modus „First to“" icon="🏆" disabled={defaultLegMode !== "First to"}>
+                    <Segmented
+                      idPrefix="legs"
+                      value={defaultTargetLegs}
+                      onChange={setDefaultTargetLegs}
+                      options={[1, 2, 3, 5, 7].map((n) => ({ value: n, label: String(n) }))}
+                    />
+                  </Row>
+                </Card>
+
+                <Card title="Cricket" icon="🎲">
+                  <Row title="Cricket-Variante" desc="Vorausgewählte Regelvariante" icon="📋">
+                    <Segmented<"standard" | "cutthroat">
+                      idPrefix="cricket"
+                      value={defaultCricketVariant}
+                      onChange={setDefaultCricketVariant}
+                      options={[
+                        { value: "standard", label: "Standard" },
+                        { value: "cutthroat", label: "Cut-Throat" },
+                      ]}
+                    />
+                  </Row>
+                </Card>
+
+                <Card title="Bots" subtitle="Dein Standard-Gegner für schnelle Spiele" icon="🤖">
+                  <Row title="Bot automatisch hinzufügen" desc="Neue Spiele starten gleich mit einem Bot als Gegner" icon="⚡">
+                    <Toggle
+                      checked={defaultAddBot}
+                      onChange={() => setDefaultAddBot(!defaultAddBot)}
+                      label="Bot automatisch hinzufügen"
+                    />
+                  </Row>
+                  <Row title="Bot-Stärke" desc="Durchschnitt (AVG) des Standard-Bots" icon="📈">
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="range"
+                        min={20}
+                        max={120}
+                        step={5}
+                        value={defaultBotAvg}
+                        onChange={(e) => setDefaultBotAvg(Number(e.target.value))}
+                        aria-label="Bot-Stärke"
+                        className="w-40 cursor-pointer accent-cyan-300"
+                      />
+                      <span className="w-10 text-right text-sm font-semibold tabular-nums text-slate-300">{defaultBotAvg}</span>
+                    </div>
+                  </Row>
+                  <Row title="Bot-Tempo" desc="Wie schnell der Bot seine Würfe macht" icon="⏱️">
+                    <Segmented<BotSpeed>
+                      idPrefix="botspeed"
+                      value={botSpeed}
+                      onChange={setBotSpeed}
+                      options={[
+                        { value: "fast", label: "Schnell" },
+                        { value: "normal", label: "Normal" },
+                        { value: "slow", label: "Ruhig" },
+                      ]}
+                    />
+                  </Row>
+                </Card>
+
+                <Card title="Spielgefühl" subtitle="Komfort-Optionen während des Spiels" icon="✨">
+                  <Row title="Standard-Eingabe" desc="Wie du Würfe im X01-Match einträgst" icon="⌨️">
+                    <Segmented<"darts" | "total">
+                      idPrefix="input"
+                      value={defaultInputMode}
+                      onChange={setDefaultInputMode}
+                      options={[
+                        { value: "darts", label: "Einzelne Darts" },
+                        { value: "total", label: "Aufnahme" },
+                      ]}
+                    />
+                  </Row>
+                  <Row title="Checkout-Hinweise" desc="Zeigt den Finish-Weg an, sobald ein Rest checkbar ist" icon="💡">
+                    <Toggle
+                      checked={showCheckoutHints}
+                      onChange={() => setShowCheckoutHints(!showCheckoutHints)}
+                      label="Checkout-Hinweise"
+                    />
+                  </Row>
+                  <Row title="AeroFLY automatisch aktiv" desc="Autoscoring ist beim Start eines X01-Matches eingeschaltet" icon="⚡">
+                    <Toggle
+                      checked={aeroFlyDefault}
+                      onChange={() => setAeroFlyDefault(!aeroFlyDefault)}
+                      label="AeroFLY automatisch aktiv"
+                    />
+                  </Row>
+                </Card>
+              </>
             )}
 
             {activeTab === "support" && (

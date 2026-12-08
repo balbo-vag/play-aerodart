@@ -7,6 +7,8 @@ import BottomNav from "@/components/BottomNav";
 import Sidebar from "@/components/Sidebar";
 import UserProfileModal from "@/components/UserProfileModal";
 import { supabase } from "@/lib/supabase";
+import { INVITE_TTL_MS, PRESENCE_META, canInvite, getPresence } from "@/lib/presence";
+import { fetchUserPrefs } from "@/lib/userPrefs";
 
 // 1. ZENTRALES ROLLEN-MAPPING NACH UIDs
 const ROLE_MAPPING: Record<string, string> = {
@@ -23,6 +25,8 @@ export default function FriendsPage() {
   const [selectedUser, setSelectedUser] = useState<any>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ tone: "ok" | "warn"; text: string } | null>(null);
+  const [invitedIds, setInvitedIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     async function initUser() {
@@ -38,6 +42,71 @@ export default function FriendsPage() {
     }
     initUser();
   }, [router]);
+
+  // Freundes-Status (Online / Abwesend / Offline ...) alle 30 Sekunden aktualisieren
+  useEffect(() => {
+    if (!currentUserId) return;
+    const timer = setInterval(() => fetchFriends(currentUserId), 30000);
+    return () => clearInterval(timer);
+  }, [currentUserId]);
+
+  function showNotice(tone: "ok" | "warn", text: string) {
+    setNotice({ tone, text });
+    setTimeout(() => setNotice(null), 4000);
+  }
+
+  // Spieleinladung an einen Freund senden (nur Online oder Abwesend)
+  async function inviteFriend(friend: any) {
+    if (!currentUserId || !friend?.id) return;
+
+    if (!canInvite(getPresence(friend))) {
+      showNotice("warn", `${friend.username || "Dieser Spieler"} ist gerade nicht erreichbar.`);
+      return;
+    }
+
+    const { data: open } = await supabase
+      .from("game_invites")
+      .select("id")
+      .eq("sender_id", currentUserId)
+      .eq("receiver_id", friend.id)
+      .eq("status", "pending")
+      .gte("created_at", new Date(Date.now() - INVITE_TTL_MS).toISOString())
+      .limit(1);
+
+    if (open && open.length > 0) {
+      showNotice("warn", "Du hast diesem Spieler bereits eine Einladung geschickt.");
+      return;
+    }
+
+    const prefs = await fetchUserPrefs(currentUserId);
+    const { error } = await supabase.from("game_invites").insert({
+      sender_id: currentUserId,
+      receiver_id: friend.id,
+      game_mode: "x01",
+      config: {
+        startScore: prefs.defaultStartScore,
+        checkout: prefs.defaultCheckout,
+        legMode: prefs.defaultLegMode,
+        targetLegs: prefs.defaultTargetLegs,
+      },
+      status: "pending",
+    });
+
+    if (error) {
+      showNotice("warn", "Einladung konnte nicht gesendet werden: " + error.message);
+      return;
+    }
+
+    setInvitedIds((prev) => ({ ...prev, [friend.id]: true }));
+    setTimeout(() => {
+      setInvitedIds((prev) => {
+        const next = { ...prev };
+        delete next[friend.id];
+        return next;
+      });
+    }, 60000);
+    showNotice("ok", `Einladung an ${friend.username || "den Spieler"} gesendet!`);
+  }
 
   function getUserRole(user: any) {
     if (!user) return "darter";
@@ -229,6 +298,19 @@ export default function FriendsPage() {
           <p className="text-sm text-slate-400 leading-relaxed">Verwalte deine Anfragen und vernetze dich mit anderen Dartern.</p>
         </div>
 
+        {notice && (
+          <div
+            role="status"
+            className={`rounded-2xl px-4 py-3 text-sm ring-1 ring-inset ${
+              notice.tone === "ok"
+                ? "bg-emerald-400/10 text-emerald-200 ring-emerald-300/25"
+                : "bg-amber-400/10 text-amber-200 ring-amber-300/25"
+            }`}
+          >
+            {notice.text}
+          </div>
+        )}
+
         {/* EINGEHENDE ANFRAGEN SEKTION */}
         <section className="rounded-[2rem] border border-white/[0.08] bg-[#0a0e1a]/80 p-6 backdrop-blur-2xl space-y-4">
           <h3 className="text-base font-semibold text-white flex items-center gap-2">
@@ -290,24 +372,55 @@ export default function FriendsPage() {
             <div className="grid grid-cols-1 gap-3">
               {friendsList.map((item) => {
                 const friend = item.profiles;
+                const presence = getPresence(friend);
+                const presenceMeta = PRESENCE_META[presence];
+                const invitable = canInvite(presence);
+                const alreadyInvited = Boolean(invitedIds[friend?.id]);
                 return (
                   <div key={item.friendshipId} className="rounded-2xl border border-white/[0.06] bg-white/[0.03] p-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between transition-colors hover:bg-white/[0.05]">
                     <div 
                       className="group flex items-center gap-4 cursor-pointer flex-1"
                       onClick={() => { setSelectedUser(friend); setIsModalOpen(true); }}
                     >
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-400/25 to-purple-500/25 ring-1 ring-inset ring-white/10 font-semibold text-indigo-100 uppercase">
+                      <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-400/25 to-purple-500/25 ring-1 ring-inset ring-white/10 font-semibold text-indigo-100 uppercase">
                         {friend?.username ? friend.username.substring(0, 2) : "DA"}
+                        <span
+                          className={`absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-[3px] border-[#0a0e1a] ${presenceMeta.dot}`}
+                          aria-hidden="true"
+                        />
                       </div>
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold text-sm text-white transition-colors group-hover:text-cyan-300">{friend?.username || "Unbekannter Nutzer"}</span>
                           {renderRoleBadge(friend)}
                         </div>
-                        <div className="text-xs text-slate-400">ELO: <span className="text-indigo-300 font-semibold tabular-nums">{friend?.elo ?? 1000}</span></div>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
+                          <span>ELO: <span className="text-indigo-300 font-semibold tabular-nums">{friend?.elo ?? 1000}</span></span>
+                          <span className={`inline-flex items-center gap-1.5 font-medium ${presenceMeta.text}`}>
+                            <span className={`h-1.5 w-1.5 rounded-full ${presenceMeta.dot}`} aria-hidden="true" />
+                            {presenceMeta.label}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => inviteFriend(friend)}
+                        disabled={!invitable || alreadyInvited}
+                        title={
+                          invitable
+                            ? "Zu einem Spiel einladen"
+                            : "Einladen ist nur möglich, wenn der Spieler Online oder Abwesend ist"
+                        }
+                        className={`rounded-full px-4 py-2 text-xs font-semibold transition-colors ${focusRing} ${
+                          invitable && !alreadyInvited
+                            ? "cursor-pointer bg-gradient-to-r from-cyan-300 to-indigo-300 text-slate-950 hover:from-cyan-200 hover:to-indigo-200"
+                            : "cursor-not-allowed bg-white/[0.04] text-slate-600 ring-1 ring-inset ring-white/[0.06]"
+                        }`}
+                      >
+                        {alreadyInvited ? "Eingeladen ✓" : "🎯 Einladen"}
+                      </button>
                       <button 
                         onClick={() => { setSelectedUser(friend); setIsModalOpen(true); }}
                         className={`rounded-full bg-white/[0.06] px-4 py-2 text-xs font-semibold text-white ring-1 ring-inset ring-white/10 transition-colors hover:bg-white/[0.12] cursor-pointer ${focusRing}`}

@@ -13,6 +13,7 @@ import BottomNav from "@/components/BottomNav";
 import Sidebar from "@/components/Sidebar";
 import UserProfileModal from "@/components/UserProfileModal";
 import { supabase } from "@/lib/supabase";
+import { fetchUserPrefs } from "@/lib/userPrefs";
 
 /* ------------------------------------------------------------------ */
 /*  Kleine UI-Bausteine (nur Darstellung, keine Spiellogik)            */
@@ -283,7 +284,23 @@ export default function NewGamePage() {
           "Spieler 1";
 
         setCurrentUsername(username);
-        setPlayers((prev) => (prev.length === 0 ? [username] : prev));
+
+        // Persönliche Match-Voreinstellungen aus den Einstellungen übernehmen
+        const prefs = await fetchUserPrefs(uid);
+        setStartScore(prefs.defaultStartScore);
+        setCheckoutMode(prefs.defaultCheckout);
+        setLegMode(prefs.defaultLegMode);
+        setTargetLegs(prefs.defaultTargetLegs);
+        setCricketVariant(prefs.defaultCricketVariant);
+        setBotAvg(prefs.defaultBotAvg);
+
+        setPlayers((prev) =>
+          prev.length === 0
+            ? prefs.defaultAddBot
+              ? [username, `Bot ${prefs.defaultBotAvg}`]
+              : [username]
+            : prev
+        );
       }
     }
 

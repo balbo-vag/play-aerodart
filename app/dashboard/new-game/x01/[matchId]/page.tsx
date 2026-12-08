@@ -4,11 +4,14 @@
 
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase";
 import { useAeroFlyBridge } from "@/hooks/useAeroFlyBridge";
+import { useUserPrefs, botDelayMs } from "@/lib/userPrefs";
+import { playSound } from "@/lib/sound";
+import Celebration, { useCelebration } from "@/components/Celebration";
 
 const CHECKOUT_WAYS: { [key: number]: string } = {
   170: "T20 T20 Bull", 167: "T20 T19 Bull", 164: "T20 T18 Bull", 161: "T20 T17 Bull",
@@ -89,6 +92,29 @@ export default function X01MatchPage() {
   const [totalLegsPlayed, setTotalLegsPlayed] = useState<number>(1);
 
   const [aeroFlyEnabled, setAeroFlyEnabled] = useState<boolean>(true);
+
+  // Persönliche Einstellungen (Sound, Effekte, Voreinstellungen)
+  const { prefs, ready: prefsReady } = useUserPrefs();
+  const [celebration, celebrate] = useCelebration();
+  const prefsApplied = useRef(false);
+  useEffect(() => {
+    if (!prefsReady || prefsApplied.current) return;
+    prefsApplied.current = true;
+    setInputMode(prefs.defaultInputMode);
+    setAeroFlyEnabled(prefs.aeroFlyDefault);
+  }, [prefsReady, prefs]);
+  useEffect(() => {
+    if (isLegFinished && !isMatchFinished) {
+      playSound("legWin");
+      celebrate("confetti");
+    }
+  }, [isLegFinished]);
+  useEffect(() => {
+    if (isMatchFinished) {
+      playSound("matchWin");
+      celebrate("confetti");
+    }
+  }, [isMatchFinished]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
   // OBS Overlay Modal States
@@ -198,7 +224,7 @@ export default function X01MatchPage() {
       if (currentPlayer && currentPlayer.includes("Bot")) {
         const timer = setTimeout(() => {
           simulateBot(activePlayerIndex, currentScr);
-        }, 1000);
+        }, botDelayMs(1000, prefs.botSpeed));
         return () => clearTimeout(timer);
       }
     }
@@ -226,6 +252,7 @@ export default function X01MatchPage() {
   });
 
   const triggerBust = (player: string, reason: string) => {
+    playSound("bust");
     setBustMessage(`BUST! (${reason})`);
 
     setScores((prev) => {
@@ -393,6 +420,11 @@ export default function X01MatchPage() {
       }
     }
 
+    if (dartVal === 0) playSound("miss");
+    else if (activeMult === 3 && baseVal !== 25 && baseVal !== 50) playSound("triple");
+    else if (activeMult === 2 || dartVal === 50) playSound("double");
+    else playSound("dart");
+
     const updatedDarts = [...currentTurnDarts];
     updatedDarts[currentDartIndex] = dartVal;
     setCurrentTurnDarts(updatedDarts);
@@ -469,6 +501,13 @@ export default function X01MatchPage() {
     else if (turnScore >= 140) h.s140++;
     else if (turnScore >= 100) h.s100++;
     else if (turnScore >= 60) h.s60++;
+
+    if (turnScore >= 180) {
+      playSound("oneEighty");
+      celebrate("oneEighty");
+    } else if (turnScore >= 140) playSound("score140");
+    else if (turnScore >= 100) playSound("score100");
+    else if (turnScore >= 60) playSound("score60");
     setStatsHigh((prev) => ({ ...prev, [player]: h }));
   };
 
@@ -604,10 +643,11 @@ export default function X01MatchPage() {
   const currentPlayer = matchData.players[activePlayerIndex];
   const isBotActive = currentPlayer?.includes("Bot");
   const currentScoreVal = scores[currentPlayer] ?? matchData.startScore;
-  const finishWay = currentScoreVal <= 170 ? CHECKOUT_WAYS[currentScoreVal] : null;
+  const finishWay = prefs.showCheckoutHints && currentScoreVal <= 170 ? CHECKOUT_WAYS[currentScoreVal] : null;
 
   return (
     <div className="h-screen w-screen bg-[#06080f] text-white font-sans flex flex-col justify-between overflow-hidden select-none relative">
+      <Celebration event={celebration} />
       {/* HEADER */}
       <header className="px-6 py-3 flex items-center justify-between border-b border-white/10 bg-[#090d16] shrink-0">
         <div className="flex items-center cursor-pointer" onClick={() => router.push("/dashboard")}>
@@ -814,7 +854,7 @@ export default function X01MatchPage() {
             const isActive = activePlayerIndex === idx;
             const historyList = playerTurnHistory[player] || [];
             const playerSc = scores[player] !== undefined ? scores[player] : matchData.startScore;
-            const pFinish = isActive && playerSc <= 170 ? CHECKOUT_WAYS[playerSc] : null;
+            const pFinish = isActive && prefs.showCheckoutHints && playerSc <= 170 ? CHECKOUT_WAYS[playerSc] : null;
             const isStarter = matchData.players[currentLegStarterIndex] === player;
 
             return (
