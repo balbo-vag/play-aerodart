@@ -314,8 +314,6 @@ export default function NewGamePage() {
     { id: "halve", title: "HALVE-IT", tag: "Party", desc: "Sammle Punkte auf vorgegebene Ziele. Bei Fehlschuss halbiert sich dein Score.", active: true },
     { id: "shanghai", title: "SHANGHAI", tag: "Party", desc: "Runde für Runde ein neues Ziel. Single, Double und Triple in einer Aufnahme beendet das Spiel sofort.", active: true },
     { id: "highscore", title: "HIGH SCORE", tag: "Power", desc: "Wer erzielt in einer festen Rundenzahl die höchste Punktzahl?", active: true },
-    { id: "elim", title: "ELIMINATION", tag: "Party", desc: "Erreiche die genaue Punktzahl des Gegners, um ihn wieder auf 0 zu werfen.", active: false },
-    { id: "170", title: "170 / CHECKOUT TRAINER", tag: "Pro Training", desc: "Trainiere spezifische High-Finish-Wege ab 170 unter Zeitdruck.", active: false },
   ];
 
   const handleAddPlayer = () => {
