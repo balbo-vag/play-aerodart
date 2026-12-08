@@ -217,82 +217,97 @@ export default function TournamentDetailPage() {
   };
 
   if (loading) {
-    return <div className="min-h-screen bg-[#030408] text-white flex items-center justify-center font-mono">Lade Turnier-Arena...</div>;
+    return (
+      <div className="min-h-screen bg-[#05070f] text-slate-400 flex items-center justify-center gap-3 text-sm">
+        <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/10 border-t-cyan-300" />
+        Lade Turnier-Arena...
+      </div>
+    );
   }
 
   const isOwner = tournament?.created_by === user?.id;
   const isCancelled = tournament?.status === "cancelled";
   const isInProgress = tournament?.status === "in_progress";
 
+  const focusRing =
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070f]";
+
   return (
-    <div className="min-h-screen bg-[#030408] text-slate-100 font-sans pb-36 lg:pl-64 relative overflow-hidden selection:bg-cyan-500 selection:text-black">
-      <div className="absolute -top-32 left-1/4 w-[700px] h-[700px] bg-cyan-600/10 rounded-full blur-[180px] pointer-events-none animate-pulse duration-1000" />
+    <div className="min-h-screen bg-[#05070f] text-slate-100 font-sans pb-36 lg:pl-64 relative overflow-hidden selection:bg-cyan-300 selection:text-slate-950">
+      {/* Hintergrund: feines Raster + weicher Glow */}
+      <div
+        className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.035)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:radial-gradient(ellipse_70%_55%_at_50%_0%,black,transparent)]"
+        aria-hidden="true"
+      />
+      <div className="pointer-events-none absolute -top-40 left-1/3 h-[520px] w-[520px] rounded-full bg-indigo-600/20 blur-[160px]" aria-hidden="true" />
 
       <Sidebar user={user} onOpenProfile={() => setIsProfileOpen(true)} />
 
-      <header className="px-8 py-5 flex items-center justify-between border-b border-white/[0.08] bg-[#030408]/60 sticky top-0 z-40 backdrop-blur-3xl shadow-[0_4px_30px_rgba(0,0,0,0.3)]">
-        <button
-          onClick={() => router.push("/dashboard/tournaments")}
-          className="text-xs font-mono text-cyan-400 hover:text-cyan-300 transition-colors flex items-center gap-2 cursor-pointer"
-        >
-          ← Zurück zu den Turnieren
-        </button>
-        <span className="text-xs font-mono text-slate-500 uppercase tracking-widest truncate max-w-[200px]">
-          ID: {tournamentId}
-        </span>
+      <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-[#05070f]/70 backdrop-blur-2xl">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-6 py-4">
+          <button
+            onClick={() => router.push("/dashboard/tournaments")}
+            className={`flex cursor-pointer items-center gap-2 rounded-full bg-white/[0.05] px-4 py-2 text-xs font-medium text-slate-200 ring-1 ring-inset ring-white/10 transition-colors hover:bg-white/[0.1] hover:text-cyan-200 ${focusRing}`}
+          >
+            ← Zurück zu den Turnieren
+          </button>
+          <span className="max-w-[200px] truncate rounded-full bg-white/[0.04] px-3 py-1 font-mono text-[11px] text-slate-500 ring-1 ring-inset ring-white/[0.06]">
+            ID: {tournamentId}
+          </span>
+        </div>
       </header>
 
       <main className="max-w-4xl mx-auto px-6 py-10 space-y-6 relative z-10">
-        <div className="bg-white/[0.04] border border-white/[0.08] rounded-3xl p-8 backdrop-blur-2xl shadow-2xl space-y-6">
+        <div className="rounded-[2rem] border border-white/[0.08] bg-[#0a0e1a]/80 p-6 backdrop-blur-2xl sm:p-8 space-y-6">
           <div className="flex items-center justify-between flex-wrap gap-3">
-            <span className={`px-3 py-1 rounded-xl font-medium text-xs font-mono ${
-              isInProgress ? "bg-emerald-500/10 text-emerald-300 border border-emerald-500/20" :
-              isCancelled ? "bg-red-500/10 text-red-300 border border-red-500/20" :
-              "bg-amber-500/10 text-amber-300 border border-amber-500/20"
+            <span className={`rounded-full px-3.5 py-1.5 text-xs font-medium ring-1 ring-inset tabular-nums ${
+              isInProgress ? "bg-emerald-400/10 text-emerald-200 ring-emerald-300/25" :
+              isCancelled ? "bg-rose-400/10 text-rose-200 ring-rose-300/25" :
+              "bg-amber-400/10 text-amber-200 ring-amber-300/25"
             }`}>
               {isInProgress ? "🔥 TURNIER LÄUFT" : isCancelled ? "❌ ABGESAGT" : `⏱ Start in: ${timeLeft}`}
             </span>
             
             <div className="flex items-center gap-2">
-              <span className="text-cyan-400 bg-cyan-500/10 px-3 py-1 rounded-xl border border-cyan-500/20 font-medium text-xs font-mono">
+              <span className="rounded-full bg-cyan-400/10 px-3.5 py-1.5 text-xs font-medium text-cyan-200 ring-1 ring-inset ring-cyan-300/25">
                 {tournament?.status || "Anmeldung aktiv"}
               </span>
             </div>
           </div>
 
           <div>
-            <h1 className="text-3xl font-black text-white font-mono tracking-tight">
+            <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
               {tournament?.title || "Turnier Arena"}
             </h1>
-            <p className="text-xs text-slate-400 font-mono mt-1">
+            <p className="mt-1.5 text-sm text-slate-400">
               {tournament?.format || "501 - First to 5 Legs"}
             </p>
           </div>
 
           {/* TURNIER IST AKTIV -> TURNIERBAUM / BRACKET ZEIGEN */}
           {isInProgress ? (
-            <div className="bg-black/40 border border-white/[0.06] rounded-2xl p-6 space-y-6">
-              <h3 className="text-sm font-mono font-bold text-cyan-300 tracking-wider uppercase border-b border-white/10 pb-3">
+            <div className="rounded-3xl border border-white/[0.06] bg-white/[0.02] p-5 sm:p-6 space-y-5">
+              <h3 className="border-b border-white/[0.06] pb-3 text-base font-semibold text-white">
                 🏆 TURNIERBAUM (BRACKET) - RUNDE 1
               </h3>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {matches.map((m, idx) => (
-                  <div key={m.id || idx} className="bg-white/[0.03] border border-white/10 rounded-2xl p-4 space-y-3">
-                    <div className="text-[10px] font-mono text-slate-500 flex justify-between">
-                      <span>MATCH #{m.match_number}</span>
-                      <span className="text-amber-400">{m.status.toUpperCase()}</span>
+                  <div key={m.id || idx} className="rounded-2xl border border-white/[0.06] bg-white/[0.03] p-4 space-y-3 transition-colors hover:bg-white/[0.05]">
+                    <div className="flex items-center justify-between text-xs text-slate-500">
+                      <span className="font-medium">MATCH #{m.match_number}</span>
+                      <span className="rounded-full bg-amber-400/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-200 ring-1 ring-inset ring-amber-300/25">{m.status.toUpperCase()}</span>
                     </div>
 
-                    <div className="space-y-2 font-mono text-xs">
-                      <div className="flex items-center justify-between p-2 rounded-xl bg-white/5 border border-white/5">
-                        <span className="text-white font-bold">
+                    <div className="space-y-2 text-sm">
+                      <div className="flex items-center justify-between rounded-2xl bg-white/[0.04] px-3.5 py-2.5 ring-1 ring-inset ring-white/[0.06]">
+                        <span className="font-semibold text-white">
                           🎯 {m.p1?.username || "TBD"}
                         </span>
                       </div>
-                      <div className="text-center text-[10px] text-slate-500 font-mono">VS</div>
-                      <div className="flex items-center justify-between p-2 rounded-xl bg-white/5 border border-white/5">
-                        <span className="text-white font-bold">
+                      <div className="text-center text-[11px] font-medium text-slate-500">VS</div>
+                      <div className="flex items-center justify-between rounded-2xl bg-white/[0.04] px-3.5 py-2.5 ring-1 ring-inset ring-white/[0.06]">
+                        <span className="font-semibold text-white">
                           🎯 {m.p2?.username || "FREILOS / TBD"}
                         </span>
                       </div>
@@ -303,24 +318,24 @@ export default function TournamentDetailPage() {
             </div>
           ) : isCancelled ? (
             /* TURNIER ABGESAGT */
-            <div className="bg-red-500/10 border border-red-500/20 rounded-2xl p-6 text-center space-y-2">
-              <h3 className="text-red-400 font-mono font-bold text-base">Turnier wurde automatisch abgesagt</h3>
-              <p className="text-xs text-slate-400 font-mono">
+            <div className="rounded-3xl bg-rose-400/10 p-6 text-center space-y-2 ring-1 ring-inset ring-rose-300/25">
+              <h3 className="text-base font-semibold text-rose-200">Turnier wurde automatisch abgesagt</h3>
+              <p className="text-sm text-slate-400">
                 Es haben sich bis zum Startzeitpunkt nicht ausreichend Spieler (mindestens {tournament?.min_players || 4}) angemeldet.
               </p>
             </div>
           ) : (
             /* ANMELDE-PHASE */
-            <div className="bg-black/40 border border-white/[0.06] rounded-2xl p-5 space-y-4">
-              <div className="flex justify-between items-center text-sm font-mono border-b border-white/10 pb-3">
+            <div className="rounded-3xl border border-white/[0.06] bg-white/[0.02] p-5 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between border-b border-white/[0.06] pb-3 text-sm">
                 <span className="text-slate-400">Angemeldete Spieler:</span>
-                <strong className="text-cyan-300 text-base">
+                <strong className="text-base font-semibold text-cyan-200 tabular-nums">
                   {participants.length} / {tournament?.max_players || 32}
                 </strong>
               </div>
 
               {participants.length === 0 ? (
-                <p className="text-xs text-slate-500 font-mono py-2">
+                <p className="rounded-2xl border border-dashed border-white/[0.08] py-8 text-center text-sm text-slate-500">
                   Noch keine Spieler angemeldet.
                 </p>
               ) : (
@@ -328,18 +343,18 @@ export default function TournamentDetailPage() {
                   {participants.map((p, idx) => (
                     <div
                       key={p.userId || idx}
-                      className="flex items-center justify-between bg-white/[0.03] border border-white/[0.06] px-3.5 py-2.5 rounded-xl text-xs font-mono"
+                      className="flex items-center justify-between rounded-2xl border border-white/[0.06] bg-white/[0.03] px-4 py-2.5 text-sm"
                     >
-                      <span className="text-white font-semibold flex items-center gap-2">
-                        <span className="text-amber-400">🎯</span> {p.username}
+                      <span className="flex items-center gap-2 font-semibold text-white">
+                        <span className="text-amber-300">🎯</span> {p.username}
                       </span>
-                      <span className="text-cyan-400/80 text-[11px] font-mono">{p.elo} ELO</span>
+                      <span className="text-xs text-cyan-200/80 tabular-nums">{p.elo} ELO</span>
                     </div>
                   ))}
                 </div>
               )}
 
-              <p className="text-xs text-amber-300/80 pt-2 border-t border-white/[0.06]">
+              <p className="border-t border-white/[0.06] pt-3 text-xs leading-relaxed text-amber-200/80">
                 ⚠️ Hinweis: Startet das Turnier mit weniger als {tournament?.min_players || 4} Teilnehmern nach Ablauf der Anmeldezeit, wird es automatisch abgesagt.
               </p>
             </div>
@@ -351,10 +366,10 @@ export default function TournamentDetailPage() {
               <button
                 disabled={isSubmitting}
                 onClick={handleToggleRegistration}
-                className={`w-full py-4 font-mono text-xs font-bold uppercase tracking-wider rounded-xl transition-all shadow-lg cursor-pointer disabled:opacity-50 ${
+                className={`w-full cursor-pointer rounded-full py-3.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${focusRing} ${
                   isJoined
-                    ? "bg-red-500/20 text-red-300 border border-red-500/40 hover:bg-red-500/30"
-                    : "bg-amber-500 text-black hover:bg-amber-400 shadow-[0_0_20px_rgba(251,191,36,0.3)]"
+                    ? "bg-rose-400/10 text-rose-200 ring-1 ring-inset ring-rose-300/30 hover:bg-rose-400/20"
+                    : "bg-gradient-to-r from-amber-300 to-orange-400 text-slate-950 hover:from-amber-200 hover:to-orange-300"
                 }`}
               >
                 {isSubmitting
@@ -371,7 +386,7 @@ export default function TournamentDetailPage() {
             <div className="pt-2">
               <button
                 onClick={handleDeleteTournament}
-                className="w-full py-3 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 font-mono text-xs font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer"
+                className={`w-full cursor-pointer rounded-full bg-rose-400/10 py-3 text-sm font-semibold text-rose-200 ring-1 ring-inset ring-rose-300/25 transition-colors hover:bg-rose-400/20 ${focusRing}`}
               >
                 🗑 Turnier Als Ersteller Löschen
               </button>
