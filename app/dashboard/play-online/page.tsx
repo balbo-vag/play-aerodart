@@ -4,9 +4,9 @@ import React, { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
+import BottomNav from "@/components/BottomNav";
 import Sidebar from "@/components/Sidebar";
 import { supabase } from "@/lib/supabase";
-import BottomNav from "@/components/BottomNav";
 
 const SCORE_OPTIONS = [301, 501, 701] as const;
 const LEGS_OPTIONS = [
@@ -715,7 +715,8 @@ export default function PlayOnlinePage() {
           </motion.div>
         )}
       </AnimatePresence>
-          {/* BottomNav nur auf Mobile anzeigen */}
+
+      {/* BottomNav nur auf Mobile anzeigen */}
       <div className="lg:hidden">
         <BottomNav />
       </div>

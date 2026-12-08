@@ -204,15 +204,22 @@ export default function SettingsPage() {
       // Profil-Daten aus Supabase abrufen
       const { data: profile } = await supabase
         .from("profiles")
-        .select("username, accepts_friend_requests, status")
+        .select("username, accepts_friend_requests")
         .eq("id", session.user.id)
         .single();
 
       if (profile) {
         if (profile.username) setUsername(profile.username);
         if (profile.accepts_friend_requests !== null) setAcceptRequests(profile.accepts_friend_requests);
-        if (profile.status) setUserStatus(profile.status);
       }
+
+      // Eigener Status (nur für dich und deine Freunde lesbar)
+      const { data: presenceRow } = await supabase
+        .from("user_presence")
+        .select("status")
+        .eq("user_id", session.user.id)
+        .maybeSingle();
+      if (presenceRow?.status) setUserStatus(presenceRow.status);
 
       // Settings aus user_settings (JSONB settings_data)
       const { data: settingsRow } = await supabase
@@ -223,7 +230,7 @@ export default function SettingsPage() {
 
       if (settingsRow?.settings_data) {
         const s = settingsRow.settings_data;
-        if (s.status) setUserStatus(s.status);
+        if (s.status && !presenceRow?.status) setUserStatus(s.status);
         if (s.soundEnabled !== undefined) setSoundEnabled(s.soundEnabled);
         if (s.celebrationEffects !== undefined) setCelebrationEffects(s.celebrationEffects);
         if (s.defaultStartScore) setDefaultStartScore(s.defaultStartScore);
@@ -259,9 +266,15 @@ export default function SettingsPage() {
         .update({
           username: username,
           accepts_friend_requests: acceptRequests,
-          status: userStatus,
         })
         .eq("id", userId);
+
+      await supabase
+        .from("user_presence")
+        .upsert(
+          { user_id: userId, status: userStatus, last_seen: new Date().toISOString() },
+          { onConflict: "user_id" }
+        );
 
       const settingsPayload = {
         ...rawSettingsRef.current,

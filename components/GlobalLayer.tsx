@@ -3,7 +3,7 @@
 /* ------------------------------------------------------------------ */
 /*  GLOBAL LAYER - AERODART                                            */
 /*  Läuft auf allen /dashboard-Seiten (auch während eines Spiels):     */
-/*   1. Heartbeat -> profiles.last_seen (Basis für Auto-Offline)       */
+/*   1. Heartbeat -> user_presence   (Basis für Auto-Offline)       */
 /*   2. Spieleinladungen als Popup, die man still ignorieren und       */
 /*      später über die Einladungs-Ablage annehmen kann                */
 /* ------------------------------------------------------------------ */
@@ -31,6 +31,7 @@ interface Notice {
   text: string;
   tone: "ok" | "warn";
   toLobby?: boolean;
+  matchId?: string;
 }
 
 const TOAST_VISIBLE_MS = 15_000;
@@ -102,9 +103,9 @@ export default function GlobalLayer() {
 
       // Eigenen Status prüfen: bei "Nicht stören" bleibt es still (nur Ablage)
       const { data: me } = await supabase
-        .from("profiles")
+        .from("user_presence")
         .select("status")
-        .eq("id", row.receiver_id)
+        .eq("user_id", row.receiver_id)
         .maybeSingle();
       ownStatusRef.current = me?.status || "online";
 
@@ -209,7 +210,8 @@ export default function GlobalLayer() {
             const name = names.get(row.receiver_id) || "Dein Freund";
             if (row.status === "accepted") {
               playSound("invite");
-              pushNotice({ text: `${name} hat deine Einladung angenommen!`, tone: "ok", toLobby: true });
+              const mid = row.config?.match_id as string | undefined;
+              pushNotice({ text: `${name} hat deine Einladung angenommen!`, tone: "ok", toLobby: !mid, matchId: mid });
             } else {
               pushNotice({ text: `${name} hat deine Einladung abgelehnt.`, tone: "warn" });
             }
@@ -238,6 +240,20 @@ export default function GlobalLayer() {
 
   const respond = async (inv: Invite, status: "accepted" | "declined") => {
     if (!userId) return;
+    if (status === "accepted") {
+      // Legt das Online-Match an und markiert die Einladung als angenommen
+      const { data, error } = await supabase.rpc("accept_game_invite", { p_invite_id: inv.id });
+      setInvites((prev) => prev.filter((i) => i.id !== inv.id));
+      setToastIds((prev) => prev.filter((x) => x !== inv.id));
+      if (error || !data?.match_id) {
+        pushNotice({ text: data?.error || "Einladung konnte nicht angenommen werden.", tone: "warn" });
+        return;
+      }
+      setTrayOpen(false);
+      router.push(`/dashboard/play-online/${data.match_id}`);
+      return;
+    }
+
     await supabase
       .from("game_invites")
       .update({ status, responded_at: new Date().toISOString() })
@@ -246,10 +262,6 @@ export default function GlobalLayer() {
 
     setInvites((prev) => prev.filter((i) => i.id !== inv.id));
     setToastIds((prev) => prev.filter((x) => x !== inv.id));
-    if (status === "accepted") {
-      setTrayOpen(false);
-      router.push("/dashboard/play-online");
-    }
   };
 
   if (!userId || inGame) return null;
@@ -272,6 +284,15 @@ export default function GlobalLayer() {
             }`}
           >
             <span>{n.text}</span>
+            {n.matchId && (
+              <button
+                type="button"
+                onClick={() => router.push(`/dashboard/play-online/${n.matchId}`)}
+                className="shrink-0 cursor-pointer rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition-colors hover:bg-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70"
+              >
+                Zum Spiel
+              </button>
+            )}
             {n.toLobby && (
               <button
                 type="button"

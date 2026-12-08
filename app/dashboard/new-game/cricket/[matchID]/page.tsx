@@ -244,38 +244,40 @@ export default function CricketMatchPage() {
   const currentPlayer = matchData?.players?.[activePlayerIndex] || "Spieler 1";
 
   return (
-    <div className="h-screen w-screen bg-[#06080f] text-white font-sans flex flex-col justify-between overflow-hidden select-none relative">
+    <div className="relative flex h-screen w-screen select-none flex-col justify-between overflow-hidden bg-[#05070f] font-sans text-white antialiased">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.035)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:radial-gradient(ellipse_at_top,black,transparent_75%)]" />
+      <div aria-hidden="true" className="pointer-events-none absolute -top-40 left-1/2 h-[28rem] w-[44rem] -translate-x-1/2 rounded-full bg-indigo-500/15 blur-[120px]" />
       <Celebration event={celebration} />
       
       {/* HEADER */}
-      <header className="px-6 py-3 flex items-center justify-between border-b border-white/10 bg-[#090d16] shrink-0">
-        <div className="flex items-center cursor-pointer" onClick={() => router.push("/dashboard")}>
+      <header className="relative z-10 flex shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#05070f]/70 px-6 py-3 backdrop-blur-2xl">
+        <div className="flex cursor-pointer items-center" onClick={() => router.push("/dashboard")}>
           <div className="relative w-28 h-7">
             <Image src="/logo.png" alt="Logo" fill className="object-contain object-left" priority />
           </div>
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-mono font-bold px-4 py-1.5 rounded-full uppercase">
+          <div className="rounded-full bg-cyan-400/10 px-4 py-1.5 text-xs font-semibold text-cyan-200 ring-1 ring-inset ring-cyan-300/25">
             Cricket ({matchData?.cricketVariant === "cutthroat" ? "Cut-Throat" : "Standard"})
           </div>
-          <div className="bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-mono font-bold px-3 py-1.5 rounded-full uppercase">
+          <div role="status" className="rounded-full bg-amber-400/10 px-3.5 py-1.5 text-xs font-semibold text-amber-200 ring-1 ring-inset ring-amber-300/25">
             Am Zug: {currentPlayer} 🎯
           </div>
         </div>
 
-        <button onClick={() => router.push("/dashboard")} className="text-xs font-bold text-red-300 bg-red-500/10 border border-red-500/30 px-3 py-1.5 rounded-xl hover:bg-red-500/20 cursor-pointer">
+        <button onClick={() => router.push("/dashboard")} className="cursor-pointer rounded-full bg-rose-500/10 px-4 py-1.5 text-xs font-semibold text-rose-200 ring-1 ring-inset ring-rose-300/25 transition-colors hover:bg-rose-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70">
           Beenden ➔
         </button>
       </header>
 
       {/* MATCH BEENDET OVERLAY */}
       {isMatchFinished && (
-        <div className="absolute inset-0 bg-black/90 z-50 flex items-center justify-center p-6">
-          <div className="bg-[#090d16] border border-cyan-500/40 rounded-3xl p-8 max-w-md w-full text-center space-y-6 shadow-2xl">
-            <span className="text-xs font-mono uppercase text-cyan-400 font-bold">Cricket Match Beendet</span>
-            <h2 className="text-3xl font-black font-mono text-white">Sieger: <span className="text-cyan-400">{matchWinner}</span></h2>
-            <button onClick={() => router.push("/dashboard")} className="w-full py-4 bg-cyan-400 hover:bg-cyan-300 text-black font-black rounded-xl text-xs uppercase cursor-pointer">
+        <div role="dialog" aria-modal="true" className="absolute inset-0 z-50 flex items-center justify-center bg-[#05070f]/90 p-6 backdrop-blur-md">
+          <div className="w-full max-w-md space-y-6 rounded-[2rem] border border-white/[0.08] bg-[#0a0e1a]/90 p-8 text-center shadow-2xl backdrop-blur-2xl">
+            <span className="text-sm font-semibold text-cyan-300">Cricket Match Beendet</span>
+            <h2 className="text-3xl font-black tracking-tight text-white">Sieger: <span className="text-cyan-400">{matchWinner}</span></h2>
+            <button onClick={() => router.push("/dashboard")} className="w-full cursor-pointer rounded-full bg-white py-4 text-sm font-bold text-slate-950 transition-colors hover:bg-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70">
               Zurück zum Dashboard
             </button>
           </div>
@@ -283,16 +285,16 @@ export default function CricketMatchPage() {
       )}
 
       {/* MAIN CONTENT */}
-      <main className="flex-1 grid grid-cols-12 gap-6 p-6 min-h-0 overflow-hidden">
+      <main className="relative z-10 grid min-h-0 flex-1 grid-cols-12 gap-6 overflow-hidden p-6">
         
         {/* TABELLE / SCOREBOARD */}
-        <div className="col-span-12 lg:col-span-7 bg-[#090d16]/70 border border-white/10 rounded-3xl p-5 flex flex-col justify-between overflow-x-auto">
-          <table className="w-full text-center font-mono border-collapse">
+        <div className="col-span-12 flex flex-col justify-between overflow-x-auto rounded-[2rem] border border-white/[0.08] bg-[#0a0e1a]/80 p-5 backdrop-blur-2xl lg:col-span-7">
+          <table className="w-full border-collapse text-center tabular-nums">
             <thead>
-              <tr className="border-b border-white/10 text-slate-400 text-xs">
-                <th className="py-2 text-left">Ziel</th>
+              <tr className="border-b border-white/[0.08] text-xs text-slate-400">
+                <th className="py-2 text-left font-medium">Ziel</th>
                 {matchData?.players?.map((p: string, idx: number) => (
-                  <th key={p} className={`py-2 uppercase ${activePlayerIndex === idx ? "text-cyan-400 font-bold underline" : ""}`}>
+                  <th key={p} className={`py-2 font-medium ${activePlayerIndex === idx ? "font-bold text-cyan-300" : ""}`}>
                     {p}
                   </th>
                 ))}
@@ -300,8 +302,8 @@ export default function CricketMatchPage() {
             </thead>
             <tbody>
               {CRICKET_TARGETS.map((target) => (
-                <tr key={target} className="border-b border-white/5 hover:bg-white/[0.02]">
-                  <td className="py-3 text-left font-bold text-sm text-cyan-300">
+                <tr key={target} className="border-b border-white/[0.05] transition-colors hover:bg-white/[0.03]">
+                  <td className="py-3 text-left text-sm font-bold text-cyan-200">
                     {target === 25 ? "BULL" : target}
                   </td>
                   {matchData?.players?.map((p: string) => {
@@ -309,7 +311,7 @@ export default function CricketMatchPage() {
                     const markSymbol = mCount === 0 ? "·" : mCount === 1 ? "/" : mCount === 2 ? "X" : "⨂";
                     return (
                       <td key={p} className="py-3 text-lg font-black text-white">
-                        <span className={`px-3 py-1 rounded-lg ${mCount === 3 ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/30" : ""}`}>
+                        <span className={`rounded-full px-3 py-1 ${mCount === 3 ? "bg-cyan-400/15 text-cyan-200 ring-1 ring-inset ring-cyan-300/30" : mCount === 0 ? "text-slate-600" : ""}`}>
                           {markSymbol}
                         </span>
                       </td>
@@ -317,10 +319,10 @@ export default function CricketMatchPage() {
                   })}
                 </tr>
               ))}
-              <tr className="bg-black/30 font-bold text-sm">
-                <td className="py-3 text-left text-slate-400">Punkte</td>
+              <tr className="bg-white/[0.04] text-sm font-bold">
+                <td className="rounded-l-2xl py-3 pl-3 text-left text-slate-400">Punkte</td>
                 {matchData?.players?.map((p: string) => (
-                  <td key={p} className="py-3 text-cyan-400 text-base">
+                  <td key={p} className="py-3 text-lg text-cyan-300">
                     {scores[p] || 0}
                   </td>
                 ))}
@@ -330,22 +332,22 @@ export default function CricketMatchPage() {
         </div>
 
         {/* INPUT KEYPAD */}
-        <div className="col-span-12 lg:col-span-5 bg-[#090d16] border border-white/10 rounded-3xl p-5 flex flex-col justify-between h-full shadow-xl">
+        <div className="col-span-12 flex h-full flex-col justify-between rounded-[2rem] border border-white/[0.08] bg-[#0a0e1a]/80 p-5 shadow-xl backdrop-blur-2xl lg:col-span-5">
           
           {/* DART ANZEIGE */}
           <div className="grid grid-cols-3 gap-2 shrink-0 mb-3">
             {currentTurnDarts.map((dVal, dIdx) => (
-              <div key={dIdx} className={`h-11 rounded-xl border flex items-center justify-between px-3 font-mono font-black text-sm ${currentDartIndex === dIdx ? "bg-cyan-500/10 border-cyan-400 text-cyan-300" : "bg-black/40 border-white/10 text-white"}`}>
-                <span className="text-[9px] uppercase text-slate-500">D{dIdx + 1}</span>
+              <div key={dIdx} className={`flex h-11 items-center justify-between rounded-2xl px-3.5 text-sm font-black tabular-nums ring-1 ring-inset transition-colors ${currentDartIndex === dIdx ? "bg-cyan-400/10 text-cyan-200 ring-cyan-300/50" : "bg-white/[0.04] text-white ring-white/10"}`}>
+                <span className="text-[10px] font-medium text-slate-500">D{dIdx + 1}</span>
                 {dVal}
               </div>
             ))}
           </div>
 
           {/* MULTIPLIKATOR WAHL */}
-          <div className="grid grid-cols-3 gap-2 bg-black/40 p-1.5 rounded-xl border border-white/10 shrink-0 mb-3">
+          <div role="group" aria-label="Multiplikator" className="mb-3 grid shrink-0 grid-cols-3 gap-1.5 rounded-full bg-white/[0.04] p-1.5 ring-1 ring-inset ring-white/10">
             {[{ label: "Single 1x", val: 1 }, { label: "Double 2x", val: 2 }, { label: "Triple 3x", val: 3 }].map((m) => (
-              <button key={m.val} onClick={() => setMultiplier(m.val)} className={`py-2 rounded-lg font-bold text-xs uppercase cursor-pointer transition-all ${multiplier === m.val ? "bg-cyan-400 text-black font-black" : "text-slate-400 hover:text-white"}`}>
+              <button key={m.val} onClick={() => setMultiplier(m.val)} aria-pressed={multiplier === m.val} className={`cursor-pointer rounded-full py-2 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 ${multiplier === m.val ? "bg-white font-bold text-slate-950" : "text-slate-400 hover:text-white"}`}>
                 {m.label}
               </button>
             ))}
@@ -357,14 +359,14 @@ export default function CricketMatchPage() {
               <button
                 key={target}
                 onClick={() => handleSegmentHit(target, multiplier)}
-                className="bg-black/50 border border-white/10 hover:border-cyan-400 hover:bg-cyan-500/20 rounded-2xl font-mono font-black text-base text-white transition-all cursor-pointer flex items-center justify-center"
+                className="flex cursor-pointer items-center justify-center rounded-2xl bg-white/[0.04] text-base font-black tabular-nums text-white ring-1 ring-inset ring-white/10 transition-all hover:bg-cyan-400/15 hover:ring-cyan-300/50 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70"
               >
                 {target === 25 ? "BULL" : (multiplier > 1 ? `${multiplier === 3 ? "T" : "D"}${target}` : target)}
               </button>
             ))}
             <button
               onClick={() => processHit(currentPlayer, 0, 0)}
-              className="col-span-2 bg-red-500/10 border border-red-500/30 hover:bg-red-500/20 rounded-2xl font-mono font-bold text-xs text-red-300 cursor-pointer flex items-center justify-center py-3"
+              className="col-span-2 flex cursor-pointer items-center justify-center rounded-full bg-rose-500/10 py-3 text-xs font-semibold text-rose-200 ring-1 ring-inset ring-rose-300/25 transition-colors hover:bg-rose-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70"
             >
               Fehlwurf (Miss) ✕
             </button>

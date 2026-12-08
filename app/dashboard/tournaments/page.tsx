@@ -4,10 +4,10 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
+import BottomNav from "@/components/BottomNav";
 import Sidebar from "@/components/Sidebar";
 import UserProfileModal from "@/components/UserProfileModal";
 import { supabase } from "@/lib/supabase";
-import BottomNav from "@/components/BottomNav";
 
 export default function TournamentsPage() {
   const router = useRouter();
@@ -324,7 +324,8 @@ export default function TournamentsPage() {
         onClose={() => setIsProfileOpen(false)}
         userData={user}
       />
-          {/* BottomNav nur auf Mobile anzeigen */}
+
+      {/* BottomNav nur auf Mobile anzeigen */}
       <div className="lg:hidden">
         <BottomNav />
       </div>

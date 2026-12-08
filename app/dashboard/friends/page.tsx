@@ -7,7 +7,7 @@ import BottomNav from "@/components/BottomNav";
 import Sidebar from "@/components/Sidebar";
 import UserProfileModal from "@/components/UserProfileModal";
 import { supabase } from "@/lib/supabase";
-import { INVITE_TTL_MS, PRESENCE_META, canInvite, getPresence } from "@/lib/presence";
+import { INVITE_TTL_MS, PRESENCE_META, canInvite, fetchPresenceMap, getPresence } from "@/lib/presence";
 import { fetchUserPrefs } from "@/lib/userPrefs";
 
 // 1. ZENTRALES ROLLEN-MAPPING NACH UIDs
@@ -169,7 +169,18 @@ export default function FriendsPage() {
       })
     );
 
-    setFriendsList(enrichedFriends.filter(f => f.profiles !== null));
+    // Status kommt aus user_presence (nur für Freunde lesbar)
+    const presenceMap = await fetchPresenceMap(
+      enrichedFriends.map((f) => f.profiles?.id).filter(Boolean) as string[]
+    );
+    setFriendsList(
+      enrichedFriends
+        .filter((f) => f.profiles !== null)
+        .map((f) => ({
+          ...f,
+          profiles: { ...f.profiles, ...(presenceMap.get(f.profiles.id) || { status: "offline", last_seen: null }) },
+        }))
+    );
   }
 
   async function handleSearch(e: React.FormEvent) {

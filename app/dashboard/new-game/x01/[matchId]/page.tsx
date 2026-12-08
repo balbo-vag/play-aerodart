@@ -634,7 +634,7 @@ export default function X01MatchPage() {
 
   if (!matchData) {
     return (
-      <div className="h-screen bg-black text-white flex items-center justify-center font-mono">
+      <div role="status" className="flex h-screen items-center justify-center bg-[#05070f] text-slate-300">
         <span>Lade X01 Match...</span>
       </div>
     );
@@ -646,21 +646,23 @@ export default function X01MatchPage() {
   const finishWay = prefs.showCheckoutHints && currentScoreVal <= 170 ? CHECKOUT_WAYS[currentScoreVal] : null;
 
   return (
-    <div className="h-screen w-screen bg-[#06080f] text-white font-sans flex flex-col justify-between overflow-hidden select-none relative">
+    <div className="relative flex h-screen w-screen select-none flex-col justify-between overflow-hidden bg-[#05070f] font-sans text-white antialiased">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.035)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:radial-gradient(ellipse_at_top,black,transparent_75%)]" />
+      <div aria-hidden="true" className="pointer-events-none absolute -top-40 left-1/2 h-[28rem] w-[44rem] -translate-x-1/2 rounded-full bg-indigo-500/15 blur-[120px]" />
       <Celebration event={celebration} />
       {/* HEADER */}
-      <header className="px-6 py-3 flex items-center justify-between border-b border-white/10 bg-[#090d16] shrink-0">
-        <div className="flex items-center cursor-pointer" onClick={() => router.push("/dashboard")}>
+      <header className="relative z-10 flex shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#05070f]/70 px-6 py-3 backdrop-blur-2xl">
+        <div className="flex cursor-pointer items-center" onClick={() => router.push("/dashboard")}>
           <div className="relative w-28 h-7">
             <Image src="/logo.png" alt="Logo" fill className="object-contain object-left" priority />
           </div>
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-mono font-bold px-4 py-1.5 rounded-full uppercase">
+          <div className="rounded-full bg-cyan-400/10 px-4 py-1.5 text-xs font-semibold tabular-nums text-cyan-200 ring-1 ring-inset ring-cyan-300/25">
             X01 ({matchData.startScore}) • Leg {currentLegNumber} von {getTargetLegs()}
           </div>
-          <div className="bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-mono font-bold px-3 py-1.5 rounded-full uppercase">
+          <div className="rounded-full bg-amber-400/10 px-3.5 py-1.5 text-xs font-semibold text-amber-200 ring-1 ring-inset ring-amber-300/25">
             Anwurf: {matchData.players[currentLegStarterIndex]} 🎯
           </div>
         </div>
@@ -669,10 +671,11 @@ export default function X01MatchPage() {
           <button
             type="button"
             onClick={() => setAeroFlyEnabled((prev) => !prev)}
-            className={`text-xs font-mono font-bold px-3 py-1.5 rounded-xl border cursor-pointer transition-all ${
+            aria-pressed={aeroFlyEnabled}
+            className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold ring-1 ring-inset transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 ${
               aeroFlyEnabled
-                ? "bg-amber-500/20 border-amber-400/50 text-amber-300"
-                : "bg-white/5 border-white/15 text-slate-400 hover:text-white"
+                ? "bg-amber-400/15 text-amber-200 ring-amber-300/40"
+                : "bg-white/[0.05] text-slate-400 ring-white/10 hover:text-white"
             }`}
           >
             {aeroFlyEnabled
@@ -682,13 +685,13 @@ export default function X01MatchPage() {
 
           <button
             onClick={() => setIsObsModalOpen(true)}
-            className="text-xs font-bold text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 px-3 py-1.5 rounded-xl hover:bg-cyan-500/20 cursor-pointer flex items-center gap-1.5"
+            className="flex cursor-pointer items-center gap-1.5 rounded-full bg-cyan-400/10 px-4 py-1.5 text-xs font-semibold text-cyan-200 ring-1 ring-inset ring-cyan-300/25 transition-colors hover:bg-cyan-400/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70"
           >
             📺 OBS Overlay
           </button>
           <button
             onClick={() => finishMatch()}
-            className="text-xs font-bold text-red-300 bg-red-500/10 border border-red-500/30 px-3 py-1.5 rounded-xl hover:bg-red-500/20 cursor-pointer"
+            className="cursor-pointer rounded-full bg-rose-500/10 px-4 py-1.5 text-xs font-semibold text-rose-200 ring-1 ring-inset ring-rose-300/25 transition-colors hover:bg-rose-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70"
           >
             Match beenden ➔
           </button>
@@ -697,27 +700,27 @@ export default function X01MatchPage() {
 
       {/* OBS OVERLAY MODAL */}
       {isObsModalOpen && (
-        <div className="absolute inset-0 bg-black/90 z-50 flex items-center justify-center p-6">
-          <div className="bg-[#090d16] border border-cyan-500/40 rounded-3xl p-8 max-w-md w-full space-y-6 shadow-2xl animate-in zoom-in-95">
+        <div role="dialog" aria-modal="true" className="absolute inset-0 z-50 flex items-center justify-center bg-[#05070f]/90 p-6 backdrop-blur-md">
+          <div className="w-full max-w-md space-y-6 rounded-[2rem] border border-white/[0.08] bg-[#0a0e1a]/90 backdrop-blur-2xl p-8 shadow-2xl animate-in zoom-in-95">
             <div className="space-y-1">
-              <span className="text-xs font-mono uppercase text-cyan-400 font-bold">OBS Studio Integration</span>
-              <h3 className="text-xl font-black font-mono text-white">Broadcast Overlay</h3>
+              <span className="text-sm font-semibold text-cyan-300">OBS Studio Integration</span>
+              <h3 className="text-xl font-black tracking-tight text-white">Broadcast Overlay</h3>
               <p className="text-xs text-slate-400">Nutze diesen Link als Browserquelle in OBS (Transparenter Hintergrund aktiv).</p>
             </div>
 
-            <div className="space-y-4 font-mono text-xs">
+            <div className="space-y-4 text-xs">
               <div>
-                <label className="text-slate-400 block mb-1">Turnier- / Eventname unten:</label>
+                <label className="mb-1 block font-medium text-slate-400">Turnier- / Eventname unten:</label>
                 <div className="flex gap-2">
                   <input
                     type="text"
                     value={customTournamentName}
                     onChange={(e) => setCustomTournamentName(e.target.value)}
-                    className="flex-1 bg-black/50 border border-white/10 rounded-xl px-3 py-2 text-white focus:border-cyan-400 outline-none"
+                    className="flex-1 rounded-full bg-white/[0.05] px-4 py-2 text-white ring-1 ring-inset ring-white/10 outline-none transition focus:ring-2 focus:ring-cyan-300/60"
                   />
                   <button
                     onClick={handleSaveTournamentName}
-                    className="px-3 py-2 bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 hover:bg-cyan-500/30 font-bold rounded-xl text-xs uppercase cursor-pointer"
+                    className="cursor-pointer rounded-full bg-cyan-400/15 px-4 py-2 text-xs font-semibold text-cyan-200 ring-1 ring-inset ring-cyan-300/30 transition-colors hover:bg-cyan-400/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70"
                   >
                     Speichern
                   </button>
@@ -725,12 +728,12 @@ export default function X01MatchPage() {
               </div>
 
               <div>
-                <label className="text-slate-400 block mb-1">Deine OBS Browser-Source URL:</label>
+                <label className="mb-1 block font-medium text-slate-400">Deine OBS Browser-Source URL:</label>
                 <input
                   type="text"
                   readOnly
                   value={typeof window !== "undefined" ? `${window.location.origin}/overlay/${matchId}` : ""}
-                  className="w-full bg-black/50 border border-cyan-500/30 rounded-xl px-3 py-2 text-cyan-300 select-all"
+                  className="w-full select-all rounded-full bg-white/[0.05] px-4 py-2 text-cyan-200 ring-1 ring-inset ring-cyan-300/25"
                 />
               </div>
             </div>
@@ -738,13 +741,13 @@ export default function X01MatchPage() {
             <div className="flex flex-col gap-2 pt-2">
               <button
                 onClick={copyObsUrl}
-                className="w-full py-3.5 bg-cyan-400 hover:bg-cyan-300 text-black font-black rounded-xl text-xs uppercase cursor-pointer transition-all shadow-lg shadow-cyan-400/20"
+                className="w-full cursor-pointer rounded-full bg-white text-sm font-bold text-slate-950 transition-colors hover:bg-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 py-3.5"
               >
                 URL in Zwischenablage kopieren 📋
               </button>
               <button
                 onClick={() => setIsObsModalOpen(false)}
-                className="w-full py-3 bg-white/5 hover:bg-white/10 text-slate-300 font-bold rounded-xl text-xs uppercase cursor-pointer transition-all"
+                className="w-full cursor-pointer rounded-full bg-white/[0.06] text-sm font-semibold text-slate-300 ring-1 ring-inset ring-white/10 transition-colors hover:bg-white/[0.1] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 py-3"
               >
                 Schließen
               </button>
@@ -755,28 +758,28 @@ export default function X01MatchPage() {
 
       {/* BUST OVERLAY */}
       {bustMessage && (
-        <div className="absolute inset-0 bg-red-950/90 z-50 flex items-center justify-center animate-in fade-in">
+        <div role="alert" className="absolute inset-0 z-50 flex items-center justify-center bg-rose-950/90 backdrop-blur-md animate-in fade-in">
           <div className="text-center space-y-3">
-            <h2 className="text-5xl font-black text-white font-mono">{bustMessage}</h2>
-            <p className="text-sm font-mono text-red-200">Punkte werden zurückgesetzt...</p>
+            <h2 className="text-5xl font-black tracking-tight text-white">{bustMessage}</h2>
+            <p className="text-sm text-rose-200">Punkte werden zurückgesetzt...</p>
           </div>
         </div>
       )}
 
       {/* LEG BEENDET OVERLAY */}
       {isLegFinished && !isMatchFinished && (
-        <div className="absolute inset-0 bg-black/90 z-50 flex items-center justify-center p-6">
-          <div className="bg-[#090d16] border border-cyan-500/40 rounded-3xl p-8 max-w-md w-full text-center space-y-6 shadow-2xl animate-in zoom-in-95">
+        <div role="dialog" aria-modal="true" className="absolute inset-0 z-50 flex items-center justify-center bg-[#05070f]/90 p-6 backdrop-blur-md">
+          <div className="w-full max-w-md space-y-6 rounded-[2rem] border border-white/[0.08] bg-[#0a0e1a]/90 backdrop-blur-2xl p-8 text-center shadow-2xl animate-in zoom-in-95">
             <div className="space-y-2">
-              <span className="text-xs font-mono uppercase text-cyan-400 tracking-widest font-bold">Leg {currentLegNumber} Beendet</span>
-              <h2 className="text-3xl font-black font-mono text-white">Gewinner: <span className="text-cyan-400">{legWinner}</span></h2>
-              <p className="text-xs text-slate-400 font-mono">Stand: {matchData.players.map((p: string) => `${p}: ${legWins[p] || 0}`).join(" | ")}</p>
+              <span className="text-sm font-semibold text-cyan-300">Leg {currentLegNumber} Beendet</span>
+              <h2 className="text-3xl font-black tracking-tight text-white">Gewinner: <span className="text-cyan-300">{legWinner}</span></h2>
+              <p className="text-xs tabular-nums text-slate-400">Stand: {matchData.players.map((p: string) => `${p}: ${legWins[p] || 0}`).join(" | ")}</p>
             </div>
 
             <div className="flex flex-col gap-3 pt-2">
               <button
                 onClick={startNextLeg}
-                className="w-full py-4 bg-cyan-400 hover:bg-cyan-300 text-black font-black rounded-xl text-xs uppercase cursor-pointer transition-all shadow-lg shadow-cyan-400/20"
+                className="w-full cursor-pointer rounded-full bg-white text-sm font-bold text-slate-950 transition-colors hover:bg-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 py-4"
               >
                 Nächstes Leg starten (Leg {currentLegNumber + 1}) ➔
               </button>
@@ -785,7 +788,7 @@ export default function X01MatchPage() {
                   finishMatch();
                   router.push("/dashboard");
                 }}
-                className="w-full py-3 bg-white/5 hover:bg-white/10 text-slate-300 font-bold rounded-xl text-xs uppercase cursor-pointer transition-all"
+                className="w-full cursor-pointer rounded-full bg-white/[0.06] text-sm font-semibold text-slate-300 ring-1 ring-inset ring-white/10 transition-colors hover:bg-white/[0.1] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 py-3"
               >
                 Match beenden & zum Dashboard
               </button>
@@ -796,12 +799,12 @@ export default function X01MatchPage() {
 
       {/* MATCH BEENDET OVERLAY */}
       {isMatchFinished && (
-        <div className="absolute inset-0 bg-black/90 z-50 flex items-center justify-center p-6 overflow-y-auto">
-          <div className="bg-[#090d16] border border-cyan-500/40 rounded-3xl p-8 max-w-3xl w-full space-y-6 shadow-2xl">
+        <div role="dialog" aria-modal="true" className="absolute inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#05070f]/90 p-6 backdrop-blur-md">
+          <div className="w-full max-w-3xl space-y-6 rounded-[2rem] border border-white/[0.08] bg-[#0a0e1a]/90 backdrop-blur-2xl p-8 shadow-2xl">
             <div className="text-center space-y-2">
-              <span className="text-xs font-mono uppercase text-cyan-400 tracking-widest font-bold">Match Beendet</span>
-              <h2 className="text-3xl font-black font-mono text-white">Sieger: <span className="text-cyan-400">{matchWinner}</span></h2>
-              <p className="text-xs text-slate-400 font-mono">X01 ({matchData.startScore}) • Gespielte Legs: {totalLegsPlayed}</p>
+              <span className="text-sm font-semibold text-cyan-300">Match Beendet</span>
+              <h2 className="text-3xl font-black tracking-tight text-white">Sieger: <span className="text-cyan-300">{matchWinner}</span></h2>
+              <p className="text-xs tabular-nums text-slate-400">X01 ({matchData.startScore}) • Gespielte Legs: {totalLegsPlayed}</p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -813,19 +816,19 @@ export default function X01MatchPage() {
                 const breaks = breaksCount[player] || 0;
 
                 return (
-                  <div key={player} className="bg-black/40 border border-white/10 rounded-2xl p-5 space-y-3">
-                    <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                      <span className="font-bold text-sm text-white uppercase">{player}</span>
-                      <span className="text-cyan-400 font-mono font-bold text-xs">Legs: {legsWon} | Breaks: ⚡ {breaks}</span>
+                  <div key={player} className="space-y-3 rounded-3xl border border-white/[0.08] bg-white/[0.03] p-5">
+                    <div className="flex items-center justify-between border-b border-white/[0.08] pb-2">
+                      <span className="text-sm font-bold text-white">{player}</span>
+                      <span className="text-xs font-semibold tabular-nums text-cyan-300">Legs: {legsWon} | Breaks: ⚡ {breaks}</span>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 font-mono text-xs">
-                      <div className="bg-white/5 p-2.5 rounded-xl border border-white/5">
-                        <span className="text-slate-500 block text-[10px]">Match Average</span>
+                    <div className="grid grid-cols-2 gap-3 text-xs tabular-nums">
+                      <div className="rounded-2xl bg-white/[0.05] p-3 ring-1 ring-inset ring-white/[0.06]">
+                        <span className="block text-[11px] text-slate-500">Match Average</span>
                         <span className="text-base font-black text-white">{avg}</span>
                       </div>
-                      <div className="bg-white/5 p-2.5 rounded-xl border border-white/5">
-                        <span className="text-slate-500 block text-[10px]">Gesamt Darts</span>
+                      <div className="rounded-2xl bg-white/[0.05] p-3 ring-1 ring-inset ring-white/[0.06]">
+                        <span className="block text-[11px] text-slate-500">Gesamt Darts</span>
                         <span className="text-base font-black text-white">{darts}</span>
                       </div>
                     </div>
@@ -837,7 +840,7 @@ export default function X01MatchPage() {
             <div className="flex gap-3 pt-2">
               <button
                 onClick={() => router.push("/dashboard")}
-                className="flex-1 py-3.5 bg-cyan-400 hover:bg-cyan-300 text-black font-black rounded-xl text-xs uppercase cursor-pointer transition-all"
+                className="flex-1 cursor-pointer rounded-full bg-white py-3.5 text-sm font-bold text-slate-950 transition-colors hover:bg-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70"
               >
                 Zurück zum Dashboard
               </button>
@@ -847,9 +850,9 @@ export default function X01MatchPage() {
       )}
 
       {/* MAIN CONTENT AREA */}
-      <main className="flex-1 grid grid-cols-12 gap-6 p-6 min-h-0 overflow-hidden">
+      <main className="relative z-10 grid min-h-0 flex-1 grid-cols-12 gap-6 overflow-hidden p-6">
         {/* LINKE SEITE: SPIELER-SCORES */}
-        <div className="col-span-12 lg:col-span-7 flex flex-col gap-4 justify-center h-full">
+        <div className="col-span-12 flex h-full flex-col justify-center gap-4 lg:col-span-7">
           {matchData.players.map((player: string, idx: number) => {
             const isActive = activePlayerIndex === idx;
             const historyList = playerTurnHistory[player] || [];
@@ -860,14 +863,14 @@ export default function X01MatchPage() {
             return (
               <div
                 key={player}
-                className={`p-6 rounded-3xl border flex items-center justify-between transition-all ${
+                className={`flex items-center justify-between rounded-[2rem] border p-6 backdrop-blur-2xl transition-all ${
                   isActive
-                    ? "bg-[#0e1628] border-cyan-400 shadow-[0_0_30px_rgba(34,211,238,0.1)]"
-                    : "bg-[#090d16]/50 border-white/10 opacity-60"
+                    ? "border-cyan-300/50 bg-cyan-400/[0.07] shadow-[0_0_40px_rgba(34,211,238,0.12)] ring-1 ring-cyan-300/30"
+                    : "border-white/[0.08] bg-[#0a0e1a]/70 opacity-60"
                 }`}
               >
-                <div className="w-24 flex flex-col gap-1 font-mono text-xs text-slate-400 border-r border-white/10 pr-4">
-                  <span className="text-[10px] uppercase text-slate-500 font-bold mb-1">Letzte Würfe</span>
+                <div className="flex w-24 flex-col gap-1 border-r border-white/[0.08] pr-4 text-xs tabular-nums text-slate-400">
+                  <span className="mb-1 text-[11px] font-semibold text-slate-500">Letzte Würfe</span>
                   {historyList.length === 0 ? (
                     <span className="text-slate-600 italic">-</span>
                   ) : (
@@ -877,28 +880,28 @@ export default function X01MatchPage() {
                   )}
                 </div>
 
-                <div className="flex-1 text-center px-4">
-                  <div className="flex items-center justify-center gap-2 mb-1">
-                    <span className="font-bold text-sm uppercase tracking-wider text-slate-200">{player}</span>
-                    {isStarter && <span className="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-md font-mono">Anwurf</span>}
-                    {isActive && <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />}
+                <div className="flex-1 px-4 text-center">
+                  <div className="mb-1 flex items-center justify-center gap-2">
+                    <span className="text-sm font-bold text-slate-200">{player}</span>
+                    {isStarter && <span className="rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-200">Anwurf</span>}
+                    {isActive && <span className="h-2 w-2 animate-pulse rounded-full bg-cyan-300" />}
                   </div>
-                  <div className="text-8xl font-black font-mono tracking-tighter text-white">
+                  <div className="text-8xl font-black tabular-nums tracking-tighter text-white">
                     {playerSc}
                   </div>
                   {pFinish && (
-                    <div className="mt-2 inline-block bg-amber-400/10 border border-amber-400/30 text-amber-300 text-xs font-mono font-bold px-3 py-1 rounded-lg">
+                    <div className="mt-2 inline-block rounded-full bg-amber-400/10 px-3.5 py-1 text-xs font-semibold text-amber-200 ring-1 ring-inset ring-amber-300/30">
                       Finish: {pFinish}
                     </div>
                   )}
                 </div>
 
-                <div className="w-28 flex flex-col items-end font-mono text-xs border-l border-white/10 pl-4 text-right">
-                  <span className="text-slate-500 text-[10px] uppercase font-bold">Legs</span>
-                  <span className="text-xl font-black text-cyan-400 mb-2">{legWins[player] || 0}</span>
-                  <span className="text-slate-500 text-[10px] uppercase font-bold">Breaks</span>
-                  <span className="text-sm font-bold text-amber-400 mb-2">⚡ {breaksCount[player] || 0}</span>
-                  <span className="text-slate-500 text-[10px] uppercase font-bold">Average</span>
+                <div className="flex w-28 flex-col items-end border-l border-white/[0.08] pl-4 text-right text-xs tabular-nums">
+                  <span className="text-[11px] font-semibold text-slate-500">Legs</span>
+                  <span className="mb-2 text-xl font-black text-cyan-300">{legWins[player] || 0}</span>
+                  <span className="text-[11px] font-semibold text-slate-500">Breaks</span>
+                  <span className="mb-2 text-sm font-bold text-amber-300">⚡ {breaksCount[player] || 0}</span>
+                  <span className="text-[11px] font-semibold text-slate-500">Average</span>
                   <span className="text-sm font-bold text-slate-200">{getLegAvg(player)}</span>
                 </div>
               </div>
@@ -907,28 +910,30 @@ export default function X01MatchPage() {
         </div>
 
         {/* RECHTE SEITE: KEYPAD */}
-        <div className="col-span-12 lg:col-span-5 bg-[#090d16] border border-white/10 rounded-3xl p-5 flex flex-col justify-between h-full relative shadow-xl">
+        <div className="relative col-span-12 flex h-full flex-col justify-between rounded-[2rem] border border-white/[0.08] bg-[#0a0e1a]/80 p-5 shadow-xl backdrop-blur-2xl lg:col-span-5">
           {isBotActive && (
-            <div className="absolute inset-0 bg-black/70 backdrop-blur-xs z-20 rounded-3xl flex flex-col items-center justify-center space-y-2">
+            <div role="status" className="absolute inset-0 z-20 flex flex-col items-center justify-center space-y-2 rounded-[2rem] bg-[#05070f]/70 backdrop-blur-sm">
               <span className="text-3xl animate-bounce">🤖</span>
-              <p className="text-xs font-mono text-cyan-400 font-bold">{currentPlayer} wirft...</p>
+              <p className="text-xs font-semibold text-cyan-200">{currentPlayer} wirft...</p>
             </div>
           )}
 
           <div className="space-y-3 shrink-0">
-            <div className="grid grid-cols-2 gap-2 bg-black/40 p-1 rounded-2xl border border-white/10">
+            <div role="group" aria-label="Eingabemodus" className="grid grid-cols-2 gap-1.5 rounded-full bg-white/[0.04] p-1 ring-1 ring-inset ring-white/10">
               <button
                 onClick={() => setInputMode("darts")}
-                className={`py-2 rounded-xl font-bold text-xs uppercase cursor-pointer transition-all ${
-                  inputMode === "darts" ? "bg-cyan-400 text-black font-black" : "text-slate-400 hover:text-white"
+                aria-pressed={inputMode === "darts"}
+                className={`cursor-pointer rounded-full py-2 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 ${
+                  inputMode === "darts" ? "bg-white font-bold text-slate-950" : "text-slate-400 hover:text-white"
                 }`}
               >
                 Einzelne Darts
               </button>
               <button
                 onClick={() => setInputMode("total")}
-                className={`py-2 rounded-xl font-bold text-xs uppercase cursor-pointer transition-all ${
-                  inputMode === "total" ? "bg-cyan-400 text-black font-black" : "text-slate-400 hover:text-white"
+                aria-pressed={inputMode === "total"}
+                className={`cursor-pointer rounded-full py-2 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 ${
+                  inputMode === "total" ? "bg-white font-bold text-slate-950" : "text-slate-400 hover:text-white"
                 }`}
               >
                 Aufnahme Gesamt
@@ -940,27 +945,27 @@ export default function X01MatchPage() {
                 {currentTurnDarts.map((dVal, dIdx) => (
                   <div
                     key={dIdx}
-                    className={`h-11 rounded-xl border flex items-center justify-between px-3 font-mono font-black text-base ${
+                    className={`flex h-11 items-center justify-between rounded-2xl px-3.5 text-base font-black tabular-nums ring-1 ring-inset transition-colors ${
                       currentDartIndex === dIdx
-                        ? "bg-cyan-500/10 border-cyan-400 text-cyan-300 ring-1 ring-cyan-400/50"
-                        : "bg-black/40 border-white/10 text-white"
+                        ? "bg-cyan-400/10 text-cyan-200 ring-cyan-300/50"
+                        : "bg-white/[0.04] text-white ring-white/10"
                     }`}
                   >
-                    <span className="text-[9px] uppercase text-slate-500 font-sans">D{dIdx + 1}</span>
+                    <span className="text-[10px] font-medium text-slate-500">D{dIdx + 1}</span>
                     {dVal}
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="h-11 rounded-xl border bg-black/40 border-cyan-400 text-cyan-300 flex items-center justify-center font-mono font-black text-xl">
+              <div aria-live="polite" className="flex h-11 items-center justify-center rounded-2xl bg-cyan-400/10 text-xl font-black tabular-nums text-cyan-200 ring-1 ring-inset ring-cyan-300/50">
                 {totalInputString || "0"}
               </div>
             )}
           </div>
 
           {inputMode === "darts" ? (
-            <div className="flex-1 flex flex-col gap-2 justify-center my-2">
-              <div className="grid grid-cols-3 gap-2 bg-black/40 p-1.5 rounded-xl border border-white/10 shrink-0">
+            <div className="my-2 flex flex-1 flex-col justify-center gap-2">
+              <div role="group" aria-label="Multiplikator" className="grid shrink-0 grid-cols-3 gap-1.5 rounded-full bg-white/[0.04] p-1.5 ring-1 ring-inset ring-white/10">
                 {[
                   { label: "Single 1x", val: 1 },
                   { label: "Double 2x", val: 2 },
@@ -969,9 +974,10 @@ export default function X01MatchPage() {
                   <button
                     key={m.val}
                     onClick={() => setMultiplier(m.val)}
-                    className={`py-2.5 rounded-lg font-bold text-xs uppercase transition-all cursor-pointer ${
+                    aria-pressed={multiplier === m.val}
+                    className={`cursor-pointer rounded-full py-2.5 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 ${
                       multiplier === m.val
-                        ? m.val === 3 ? "bg-amber-400 text-black font-black" : m.val === 2 ? "bg-cyan-400 text-black font-black" : "bg-white/20 text-white"
+                        ? m.val === 3 ? "bg-amber-400 font-bold text-slate-950" : m.val === 2 ? "bg-cyan-300 font-bold text-slate-950" : "bg-white font-bold text-slate-950"
                         : "text-slate-400 hover:text-white"
                     }`}
                   >
@@ -980,22 +986,22 @@ export default function X01MatchPage() {
                 ))}
               </div>
 
-              <div className="grid grid-cols-5 gap-1.5 flex-1">
+              <div className="grid flex-1 grid-cols-5 gap-1.5">
                 {[20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((num) => (
                   <button
                     key={num}
                     onClick={() => handleDartSegmentClick(num)}
-                    className="bg-black/50 border border-white/10 hover:border-cyan-400 hover:bg-cyan-500/20 rounded-xl font-mono font-bold text-sm text-white transition-all cursor-pointer active:scale-95 flex items-center justify-center"
+                    className="flex cursor-pointer items-center justify-center rounded-2xl bg-white/[0.04] font-bold tabular-nums text-white ring-1 ring-inset ring-white/10 transition-all hover:bg-cyan-400/15 hover:ring-cyan-300/50 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 rounded-xl text-sm"
                   >
                     {multiplier > 1 ? `${multiplier === 3 ? "T" : "D"}${num}` : num}
                   </button>
                 ))}
               </div>
 
-              <div className="grid grid-cols-3 gap-1.5 shrink-0">
-                <button onClick={() => handleDartSegmentClick(25)} className="py-3 bg-black/50 border border-white/10 hover:border-cyan-400 rounded-xl font-mono font-bold text-xs text-white cursor-pointer">25</button>
-                <button onClick={() => handleDartSegmentClick(50)} className="py-3 bg-black/50 border border-white/10 hover:border-cyan-400 rounded-xl font-mono font-bold text-xs text-white cursor-pointer">Bull</button>
-                <button onClick={() => handleDartSegmentClick(0)} className="py-3 bg-black/50 border border-white/10 hover:border-cyan-400 rounded-xl font-mono font-bold text-xs text-white cursor-pointer">0</button>
+              <div className="grid shrink-0 grid-cols-3 gap-1.5">
+                <button onClick={() => handleDartSegmentClick(25)} className="flex cursor-pointer items-center justify-center rounded-2xl bg-white/[0.04] font-bold tabular-nums text-white ring-1 ring-inset ring-white/10 transition-all hover:bg-cyan-400/15 hover:ring-cyan-300/50 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 rounded-xl py-3 text-xs">25</button>
+                <button onClick={() => handleDartSegmentClick(50)} className="flex cursor-pointer items-center justify-center rounded-2xl bg-white/[0.04] font-bold tabular-nums text-white ring-1 ring-inset ring-white/10 transition-all hover:bg-cyan-400/15 hover:ring-cyan-300/50 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 rounded-xl py-3 text-xs">Bull</button>
+                <button onClick={() => handleDartSegmentClick(0)} className="flex cursor-pointer items-center justify-center rounded-2xl bg-white/[0.04] font-bold tabular-nums text-white ring-1 ring-inset ring-white/10 transition-all hover:bg-cyan-400/15 hover:ring-cyan-300/50 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 rounded-xl py-3 text-xs">0</button>
               </div>
             </div>
           ) : (
@@ -1004,26 +1010,26 @@ export default function X01MatchPage() {
                 <button
                   key={num}
                   onClick={() => handleTotalKeypadPress(num)}
-                  className="py-5 bg-[#121929] hover:bg-cyan-500/20 border border-white/10 hover:border-cyan-400 rounded-2xl font-mono font-bold text-lg text-white transition-all cursor-pointer active:scale-95"
+                  className="flex cursor-pointer items-center justify-center rounded-2xl bg-white/[0.04] font-bold tabular-nums text-white ring-1 ring-inset ring-white/10 transition-all hover:bg-cyan-400/15 hover:ring-cyan-300/50 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 py-5 text-lg"
                 >
                   {num}
                 </button>
               ))}
               <button
                 onClick={() => handleTotalKeypadPress("DEL")}
-                className="py-5 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-300 rounded-2xl font-mono font-bold text-xs uppercase cursor-pointer"
+                className="cursor-pointer rounded-2xl bg-rose-500/10 py-5 text-xs font-bold text-rose-200 ring-1 ring-inset ring-rose-300/25 transition-colors hover:bg-rose-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70"
               >
                 DEL
               </button>
               <button
                 onClick={() => handleTotalKeypadPress(0)}
-                className="py-5 bg-[#121929] hover:bg-cyan-500/20 border border-white/10 hover:border-cyan-400 rounded-2xl font-mono font-bold text-lg text-white transition-all cursor-pointer active:scale-95"
+                className="flex cursor-pointer items-center justify-center rounded-2xl bg-white/[0.04] font-bold tabular-nums text-white ring-1 ring-inset ring-white/10 transition-all hover:bg-cyan-400/15 hover:ring-cyan-300/50 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 py-5 text-lg"
               >
                 0
               </button>
               <button
                 onClick={() => handleTotalKeypadPress("ENTER")}
-                className="py-5 bg-cyan-400 hover:bg-cyan-300 text-black rounded-2xl font-mono font-black text-xs uppercase tracking-wider cursor-pointer shadow-lg shadow-cyan-400/10"
+                className="cursor-pointer rounded-2xl bg-white py-5 text-xs font-black text-slate-950 transition-colors hover:bg-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70"
               >
                 ENTER ↵
               </button>

@@ -193,9 +193,11 @@ export default function Bobs27MatchPage() {
   };
 
   return (
-    <div className="h-screen w-screen bg-[#030408] text-slate-100 font-sans flex flex-col justify-between overflow-hidden relative selection:bg-cyan-500 selection:text-black">
+    <div className="relative flex h-screen w-screen flex-col justify-between overflow-hidden bg-[#05070f] font-sans text-slate-100 antialiased selection:bg-cyan-300 selection:text-slate-950">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.035)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:radial-gradient(ellipse_at_top,black,transparent_75%)]" />
+      <div aria-hidden="true" className="pointer-events-none absolute -top-40 left-1/2 h-[28rem] w-[44rem] -translate-x-1/2 rounded-full bg-indigo-500/15 blur-[120px]" />
       <Celebration event={celebration} />
-      <header className="px-6 py-3 flex items-center justify-between border-b border-white/[0.08] bg-[#030408]/80 backdrop-blur-3xl shrink-0 z-20">
+      <header className="relative z-20 flex shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#05070f]/70 px-6 py-3 backdrop-blur-2xl">
         <div className="flex items-center cursor-pointer" onClick={() => router.push("/dashboard")}>
           <div className="relative w-28 h-7">
             <Image src="/logo.png" alt="AeroDart Logo" fill className="object-contain object-left" priority />
@@ -203,12 +205,12 @@ export default function Bobs27MatchPage() {
         </div>
 
         <div className="flex items-center gap-3">
-          <span className="bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 text-xs font-mono font-bold px-4 py-1.5 rounded-full uppercase">
+          <span role="status" className="rounded-full bg-cyan-400/10 px-4 py-1.5 text-xs font-semibold tabular-nums text-cyan-200 ring-1 ring-inset ring-cyan-300/25">
             BOB'S 27 • Ziel: <strong className="text-white">{currentTarget.label}</strong> ({currentTargetIndex + 1}/21)
           </span>
         </div>
 
-        <button onClick={() => router.push("/dashboard")} className="text-xs font-semibold text-cyan-300 bg-cyan-500/10 border border-cyan-500/30 px-3 py-1.5 rounded-xl hover:bg-cyan-500/20 cursor-pointer">
+        <button onClick={() => router.push("/dashboard")} className="cursor-pointer rounded-full bg-rose-500/10 px-4 py-1.5 text-xs font-semibold text-rose-200 ring-1 ring-inset ring-rose-300/25 transition-colors hover:bg-rose-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70">
           ✕ Beenden
         </button>
       </header>
@@ -219,17 +221,17 @@ export default function Bobs27MatchPage() {
           <h1 className="text-3xl font-black text-white tracking-tight">Training beendet!</h1>
           <p className="text-sm text-cyan-300 font-bold">Gewinner: {winner}</p>
 
-          <div className="w-full bg-white/[0.03] border border-white/10 rounded-3xl p-5 space-y-3 backdrop-blur-xl">
-            <h3 className="text-xs font-mono uppercase tracking-widest text-slate-400 border-b border-white/10 pb-2">Endergebnisse</h3>
+          <div className="w-full space-y-3 rounded-[2rem] border border-white/[0.08] bg-[#0a0e1a]/80 p-5 backdrop-blur-2xl">
+            <h3 className="border-b border-white/[0.08] pb-2 text-sm font-semibold text-slate-400">Endergebnisse</h3>
             {players.map((p: string) => (
-              <div key={p} className="flex justify-between items-center text-sm font-mono">
+              <div key={p} className="flex items-center justify-between text-sm tabular-nums">
                 <span className="text-slate-200">{p}</span>
-                <span className="text-cyan-400 font-bold">{scores[p] ?? 27} Punkte</span>
+                <span className="font-bold text-cyan-300">{scores[p] ?? 27} Punkte</span>
               </div>
             ))}
           </div>
 
-          <button onClick={() => router.push("/dashboard")} className="w-full py-4 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black rounded-2xl uppercase tracking-wider text-xs transition-all shadow-lg cursor-pointer">
+          <button onClick={() => router.push("/dashboard")} className="w-full cursor-pointer rounded-full bg-white py-4 text-sm font-bold text-slate-950 transition-colors hover:bg-cyan-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70">
             Zurück zum Dashboard ➔
           </button>
         </main>
@@ -237,7 +239,7 @@ export default function Bobs27MatchPage() {
         <main className="flex-1 grid grid-cols-12 gap-6 p-6 max-w-6xl mx-auto w-full items-center z-10 overflow-hidden">
           {/* Spielerübersicht links: Zeigt alle Spieler (Tim, Bot 60 etc.) */}
           <div className="col-span-12 lg:col-span-6 flex flex-col gap-3 justify-center h-full">
-            <h2 className="text-xs font-mono font-bold uppercase tracking-widest text-slate-400 mb-1">Spielerstand</h2>
+            <h2 className="mb-1 text-sm font-semibold text-slate-400">Spielerstand</h2>
             <div className={`grid gap-3 ${players.length > 2 ? 'grid-cols-2' : 'grid-cols-1'}`}>
               {players.map((player: string, idx: number) => {
                 const isActive = activePlayerIndex === idx;
@@ -245,23 +247,23 @@ export default function Bobs27MatchPage() {
                 return (
                   <div
                     key={player}
-                    className={`p-5 rounded-3xl border flex flex-col justify-between backdrop-blur-2xl transition-all duration-300 ${
+                    className={`flex flex-col justify-between rounded-[2rem] border p-5 backdrop-blur-2xl transition-all duration-300 ${
                       isActive
-                        ? "bg-cyan-950/30 border-cyan-400 ring-2 ring-cyan-500/30 shadow-[0_0_40px_rgba(34,211,238,0.15)]"
-                        : "bg-white/[0.02] border-white/[0.08] opacity-70"
+                        ? "border-cyan-300/50 bg-cyan-400/[0.07] shadow-[0_0_40px_rgba(34,211,238,0.12)] ring-1 ring-cyan-300/30"
+                        : "border-white/[0.08] bg-[#0a0e1a]/70 opacity-70"
                     }`}
                   >
                     <div className="flex items-center justify-between border-b border-white/[0.08] pb-2">
-                      <span className="font-extrabold text-sm text-white uppercase tracking-wider flex items-center gap-2">
+                      <span className="flex items-center gap-2 text-sm font-bold text-white">
                         {player} {isActive && <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping" />}
                       </span>
                       {isEliminated && (
-                        <span className="text-[10px] bg-rose-500/20 text-rose-300 border border-rose-500/40 px-2 py-0.5 rounded-md font-mono">Bust / Out</span>
+                        <span className="rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-rose-200 ring-1 ring-inset ring-rose-300/30">Bust / Out</span>
                       )}
                     </div>
                     <div className="flex items-baseline justify-between py-2">
-                      <span className="text-xs font-mono text-slate-400">Score:</span>
-                      <span className="text-6xl font-black font-mono tracking-tighter text-white">
+                      <span className="text-xs font-medium text-slate-400">Score:</span>
+                      <span className="text-6xl font-black tabular-nums tracking-tighter text-white">
                         {scores[player] ?? 27}
                       </span>
                     </div>
@@ -272,16 +274,16 @@ export default function Bobs27MatchPage() {
           </div>
 
           {/* Eingabefeld rechts */}
-          <div className="col-span-12 lg:col-span-6 bg-white/[0.03] backdrop-blur-2xl border border-white/[0.08] rounded-3xl p-6 flex flex-col justify-between h-[420px] shadow-2xl relative">
+          <div className="relative col-span-12 flex h-[420px] flex-col justify-between rounded-[2rem] border border-white/[0.08] bg-[#0a0e1a]/80 p-6 shadow-2xl backdrop-blur-2xl lg:col-span-6">
             {isBotActive && (
-              <div className="absolute inset-0 bg-black/60 backdrop-blur-sm z-20 rounded-3xl flex flex-col items-center justify-center space-y-3">
+              <div role="status" className="absolute inset-0 z-20 flex flex-col items-center justify-center space-y-3 rounded-[2rem] bg-[#05070f]/70 backdrop-blur-sm">
                 <span className="text-5xl animate-bounce">🤖</span>
-                <p className="text-sm font-mono font-bold text-cyan-300">{currentPlayer} wirft auf {currentTarget.label}...</p>
+                <p className="text-sm font-semibold text-cyan-200">{currentPlayer} wirft auf {currentTarget.label}...</p>
               </div>
             )}
 
             <div className="space-y-2 text-center">
-              <span className="text-[10px] font-mono text-cyan-400 uppercase tracking-widest bg-cyan-500/10 px-3 py-1 rounded-full border border-cyan-500/20">
+              <span className="rounded-full bg-cyan-400/10 px-3 py-1 text-xs font-semibold text-cyan-200 ring-1 ring-inset ring-cyan-300/25">
                 Aktuelles Ziel
               </span>
               <h2 className="text-2xl font-black text-white">{currentTarget.label}</h2>
@@ -291,7 +293,7 @@ export default function Bobs27MatchPage() {
             </div>
 
             <div className="space-y-3">
-              <label className="text-xs font-mono font-bold text-slate-300 uppercase tracking-widest block text-center">
+              <label className="block text-center text-sm font-medium text-slate-300">
                 Wie viele Darts wurden im Doppel getroffen? (0 - 3)
               </label>
 
@@ -301,10 +303,10 @@ export default function Bobs27MatchPage() {
                     key={hits}
                     whileTap={{ scale: 0.95 }}
                     onClick={() => processThrow(hits)}
-                    className={`py-5 rounded-2xl font-mono font-black text-xl border transition-all cursor-pointer ${
+                    aria-label={`${hits} Treffer`} className={`cursor-pointer rounded-2xl py-5 text-xl font-black tabular-nums ring-1 ring-inset transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 ${
                       hits === 0
-                        ? "bg-rose-500/10 border-rose-500/30 text-rose-300 hover:bg-rose-500/20"
-                        : "bg-cyan-500/10 border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/20 shadow-[0_0_20px_rgba(34,211,238,0.1)]"
+                        ? "bg-rose-500/10 text-rose-200 ring-rose-300/25 hover:bg-rose-500/20"
+                        : "bg-cyan-400/10 text-cyan-200 ring-cyan-300/25 hover:bg-cyan-400/20"
                     }`}
                   >
                     {hits}
@@ -313,8 +315,8 @@ export default function Bobs27MatchPage() {
               </div>
             </div>
 
-            <div className="text-center pt-2 border-t border-white/[0.06]">
-              <p className="text-[11px] text-slate-500 font-mono">
+            <div className="border-t border-white/[0.06] pt-2 text-center">
+              <p className="text-xs text-slate-500">
                 Am Zug: <strong className="text-slate-300">{currentPlayer}</strong>
               </p>
             </div>

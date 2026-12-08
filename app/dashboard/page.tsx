@@ -9,10 +9,10 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
+import BottomNav from "@/components/BottomNav";
 import Sidebar from "@/components/Sidebar";
 import UserProfileModal from "@/components/UserProfileModal";
 import { supabase } from "@/lib/supabase";
-import BottomNav from "@/components/BottomNav";
 
 const TIERS = [
   { name: "Newcomer", min: 0, max: 1000, rgb: "200,201,230", icon: "☘️" },
@@ -502,7 +502,8 @@ export default function DashboardPage() {
         onClose={() => setIsProfileOpen(false)}
         userData={user}
       />
-          {/* BottomNav nur auf Mobile anzeigen */}
+
+      {/* BottomNav nur auf Mobile anzeigen */}
       <div className="lg:hidden">
         <BottomNav />
       </div>

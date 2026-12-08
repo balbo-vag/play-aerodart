@@ -1,7 +1,7 @@
 /* ------------------------------------------------------------------ */
 /*  PRÄSENZ / STATUS - AERODART                                        */
-/*  - Der gewählte Status liegt in profiles.status                     */
-/*  - profiles.last_seen wird per Heartbeat aktualisiert               */
+/*  - Status + last_seen liegen in user_presence (nur Freunde lesen)   */
+/*  - last_seen wird per Heartbeat aktualisiert                        */
 /*  - Ist last_seen zu alt, gilt der Spieler automatisch als Offline   */
 /* ------------------------------------------------------------------ */
 
@@ -51,9 +51,20 @@ export function canInvite(presence: PresenceStatus): boolean {
 
 export async function sendHeartbeat(userId: string) {
   await supabase
-    .from("profiles")
-    .update({ last_seen: new Date().toISOString() })
-    .eq("id", userId);
+    .from("user_presence")
+    .upsert({ user_id: userId, last_seen: new Date().toISOString() }, { onConflict: "user_id" });
+}
+
+/** Status + last_seen mehrerer Spieler (RLS liefert nur Freunde und dich selbst). */
+export async function fetchPresenceMap(userIds: string[]) {
+  const map = new Map<string, { status: string; last_seen: string }>();
+  if (userIds.length === 0) return map;
+  const { data } = await supabase
+    .from("user_presence")
+    .select("user_id, status, last_seen")
+    .in("user_id", userIds);
+  (data || []).forEach((r: any) => map.set(r.user_id, { status: r.status, last_seen: r.last_seen }));
+  return map;
 }
 
 /** Beim Schließen des Tabs sofort Offline setzen (best effort). */
@@ -62,16 +73,16 @@ export function markOfflineOnClose(userId: string, accessToken: string) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     if (!url || !key) return;
-    void fetch(`${url}/rest/v1/profiles?id=eq.${userId}`, {
-      method: "PATCH",
+    void fetch(`${url}/rest/v1/user_presence?on_conflict=user_id`, {
+      method: "POST",
       keepalive: true,
       headers: {
         apikey: key,
         Authorization: `Bearer ${accessToken}`,
         "Content-Type": "application/json",
-        Prefer: "return=minimal",
+        Prefer: "resolution=merge-duplicates,return=minimal",
       },
-      body: JSON.stringify({ last_seen: new Date(0).toISOString() }),
+      body: JSON.stringify({ user_id: userId, last_seen: new Date(0).toISOString() }),
     });
   } catch {
     /* ignorieren */
