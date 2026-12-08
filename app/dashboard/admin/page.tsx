@@ -133,40 +133,51 @@ export default function AdminPanelPage() {
     setTimeout(() => setCopiedId(null), 2000);
   };
 
+  const focusRing =
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[#05070f]";
+
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#02030a] font-mono text-xs uppercase tracking-[0.3em] text-slate-300">
+      <div className="flex min-h-screen items-center justify-center gap-3 bg-[#05070f] text-sm text-slate-400">
+        <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/10 border-t-cyan-300" />
         Prüfe Admin-Zugang...
       </div>
     );
   }
 
   return (
-    <div className="relative flex min-h-screen overflow-hidden bg-[#02030a] font-sans text-slate-100 selection:bg-cyan-400 selection:text-black">
+    <div className="relative flex min-h-screen overflow-hidden bg-[#05070f] font-sans text-slate-100 selection:bg-cyan-300 selection:text-slate-950">
+      {/* Hintergrund: feines Raster + weicher Glow */}
+      <div
+        className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.035)_1px,transparent_1px)] bg-[size:48px_48px] [mask-image:radial-gradient(ellipse_70%_55%_at_50%_0%,black,transparent)]"
+        aria-hidden="true"
+      />
+      <div className="pointer-events-none absolute -top-40 left-1/3 h-[520px] w-[520px] rounded-full bg-indigo-600/20 blur-[160px]" aria-hidden="true" />
+
       <Sidebar />
 
-      <main className="relative z-10 mx-auto max-w-5xl flex-1 space-y-7 p-6 pb-28 lg:ml-64 lg:p-10">
+      <main className="relative z-10 mx-auto max-w-5xl flex-1 space-y-6 p-6 pb-28 lg:ml-64 lg:p-10">
         {/* HEADER */}
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          className="border-b border-white/[0.08] pb-6"
+          className="border-b border-white/[0.06] pb-7"
         >
-          <h1 className="flex items-center gap-3 font-mono text-3xl font-black tracking-tight text-white">
-            <span>🛡️</span>
-            <span className="bg-gradient-to-r from-white via-cyan-300 to-white bg-clip-text text-transparent">
+          <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.05] text-xl ring-1 ring-inset ring-white/10">🛡️</span>
+            <span>
               ADMIN PORTAL
             </span>
           </h1>
-          <p className="mt-1 font-mono text-xs text-slate-400">
+          <p className="mt-3 text-sm text-slate-400">
             Closed-Beta Einladungscodes generieren, per E-Mail versenden & verwalten
           </p>
         </motion.div>
 
         {/* NEUE EINLADUNG ERSTELLEN */}
-        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-white/[0.12] via-white/[0.03] to-cyan-500/20 p-px shadow-xl">
-          <div className="relative space-y-5 rounded-[1.45rem] bg-[#070b14]/95 p-6 backdrop-blur-2xl">
-            <h2 className="font-mono text-sm font-bold uppercase tracking-[0.16em] text-cyan-300">
+        <section className="relative overflow-hidden rounded-[2rem] border border-white/[0.08] bg-[#0a0e1a]/80 p-6 backdrop-blur-2xl sm:p-8">
+          <div className="relative space-y-5">
+            <h2 className="text-base font-semibold text-white">
               Neue Einladung erstellen
             </h2>
 
@@ -177,23 +188,23 @@ export default function AdminPanelPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="E-Mail des Testspielers (leer lassen für freien Code)"
-                  className="flex-1 rounded-xl border border-white/[0.1] bg-black/40 px-4 py-3 font-mono text-xs text-white focus:border-cyan-400 focus:outline-none"
+                  className="flex-1 rounded-full border border-white/[0.08] bg-white/[0.04] px-5 py-3 text-sm text-white transition-colors placeholder:text-slate-600 focus:border-cyan-300/60 focus:bg-white/[0.06] focus:outline-none focus:ring-2 focus:ring-cyan-300/30"
                 />
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="cursor-pointer rounded-xl bg-cyan-400 px-6 py-3 font-mono text-xs font-black uppercase tracking-wider text-slate-950 shadow-[0_0_24px_rgba(34,211,238,0.35)] hover:bg-cyan-300 disabled:opacity-50"
+                  className={`cursor-pointer rounded-full bg-white px-7 py-3 text-sm font-semibold text-slate-950 transition-colors hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
                 >
                   {submitting ? "Wird erstellt..." : email.trim() && sendEmail ? "Code erstellen & mailen" : "Code generieren"}
                 </button>
               </div>
 
-              <label className="flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer select-none">
+              <label className="flex items-center gap-2.5 text-sm text-slate-300 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={sendEmail}
                   onChange={(e) => setSendEmail(e.target.checked)}
-                  className="h-4 w-4 accent-cyan-400"
+                  className="h-4 w-4 accent-cyan-300"
                 />
                 <span>Einladung direkt per E-Mail über no-reply@aerodart.de versenden (wenn E-Mail angegeben)</span>
               </label>
@@ -201,10 +212,11 @@ export default function AdminPanelPage() {
 
             {feedback && (
               <div
-                className={`rounded-xl border p-3 font-mono text-xs ${
+                role="status"
+                className={`rounded-2xl px-4 py-3 text-sm ring-1 ring-inset ${
                   feedback.type === "success"
-                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                    : "border-rose-500/30 bg-rose-500/10 text-rose-400"
+                    ? "bg-emerald-400/10 text-emerald-200 ring-emerald-300/25"
+                    : "bg-rose-400/10 text-rose-200 ring-rose-300/25"
                 }`}
               >
                 {feedback.text}
@@ -214,62 +226,62 @@ export default function AdminPanelPage() {
         </section>
 
         {/* LISTE ALLER CODES */}
-        <section className="relative overflow-hidden rounded-3xl border border-white/[0.08] bg-[#070b14]/95 p-6 backdrop-blur-2xl space-y-4">
+        <section className="relative overflow-hidden rounded-[2rem] border border-white/[0.08] bg-[#0a0e1a]/80 p-6 backdrop-blur-2xl sm:p-8 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-mono text-sm font-bold uppercase tracking-[0.16em] text-cyan-300">
+            <h2 className="text-base font-semibold text-white">
               Alle Einladungscodes ({invites.length})
             </h2>
           </div>
 
           {invites.length === 0 ? (
-            <p className="font-mono text-xs text-slate-500">Noch keine Einladungscodes vorhanden.</p>
+            <p className="rounded-2xl border border-dashed border-white/[0.08] py-10 text-center text-sm text-slate-500">Noch keine Einladungscodes vorhanden.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left font-mono text-xs">
+              <table className="w-full text-left text-sm">
                 <thead>
-                  <tr className="border-b border-white/[0.08] text-[10px] uppercase tracking-wider text-slate-400">
-                    <th className="py-3 pr-4">Code</th>
-                    <th className="py-3 pr-4">E-Mail</th>
-                    <th className="py-3 pr-4">Status</th>
-                    <th className="py-3 pr-4">Erstellt</th>
-                    <th className="py-3 text-right">Aktionen</th>
+                  <tr className="border-b border-white/[0.08] text-xs font-medium text-slate-500">
+                    <th className="py-3 pr-4 font-medium">Code</th>
+                    <th className="py-3 pr-4 font-medium">E-Mail</th>
+                    <th className="py-3 pr-4 font-medium">Status</th>
+                    <th className="py-3 pr-4 font-medium">Erstellt</th>
+                    <th className="py-3 text-right font-medium">Aktionen</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.05]">
                   {invites.map((inv) => {
                     const isUsed = Boolean(inv.used_by);
                     return (
-                      <tr key={inv.id} className="hover:bg-white/[0.02]">
-                        <td className="py-3 pr-4 font-bold text-cyan-300">{inv.code}</td>
-                        <td className="py-3 pr-4 text-slate-300">{inv.email || "— (Frei)"}</td>
-                        <td className="py-3 pr-4">
+                      <tr key={inv.id} className="transition-colors hover:bg-white/[0.03]">
+                        <td className="py-3.5 pr-4 font-mono text-xs font-semibold text-cyan-200">{inv.code}</td>
+                        <td className="py-3.5 pr-4 text-slate-300">{inv.email || "— (Frei)"}</td>
+                        <td className="py-3.5 pr-4">
                           {isUsed ? (
-                            <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] text-emerald-300">
+                            <span className="rounded-full bg-emerald-400/10 px-2.5 py-0.5 text-xs font-medium text-emerald-200 ring-1 ring-inset ring-emerald-300/25">
                               Eingelöst
                             </span>
                           ) : (
-                            <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[10px] text-amber-300">
+                            <span className="rounded-full bg-amber-400/10 px-2.5 py-0.5 text-xs font-medium text-amber-200 ring-1 ring-inset ring-amber-300/25">
                               Offen
                             </span>
                           )}
                         </td>
-                        <td className="py-3 pr-4 text-slate-500">
+                        <td className="py-3.5 pr-4 text-slate-500 tabular-nums">
                           {new Date(inv.created_at).toLocaleDateString("de-DE")}
                         </td>
-                        <td className="py-3 text-right space-x-2 whitespace-nowrap">
+                        <td className="py-3.5 text-right space-x-2 whitespace-nowrap">
                           {!isUsed && (
                             <>
                               <button
                                 type="button"
                                 onClick={() => copyLink(inv)}
-                                className="cursor-pointer rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] text-slate-200 hover:border-cyan-400/40 hover:text-cyan-300"
+                                className={`cursor-pointer rounded-full bg-white/[0.06] px-3.5 py-1.5 text-xs font-semibold text-slate-200 ring-1 ring-inset ring-white/10 transition-colors hover:bg-white/[0.12] hover:text-cyan-200 ${focusRing}`}
                               >
                                 {copiedId === inv.id ? "✓ Kopiert" : "Link kopieren"}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleDelete(inv.id)}
-                                className="cursor-pointer rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-[10px] text-rose-400 hover:bg-rose-500/20"
+                                className={`cursor-pointer rounded-full bg-rose-400/10 px-3.5 py-1.5 text-xs font-semibold text-rose-200 ring-1 ring-inset ring-rose-300/25 transition-colors hover:bg-rose-400/20 ${focusRing}`}
                               >
                                 Löschen
                               </button>
