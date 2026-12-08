@@ -4,9 +4,28 @@
 /*  Around the Clock, Halve-It, High Score, Shanghai                   */
 /* ------------------------------------------------------------------ */
 
-export type NewModeId = "atc" | "halve" | "highscore" | "shanghai";
+export type NewModeId =
+  | "atc"
+  | "halve"
+  | "highscore"
+  | "shanghai"
+  | "killer"
+  | "countup"
+  | "tictactoe"
+  | "pressure"
+  | "bullgroup";
 
-export const NEW_MODE_IDS: NewModeId[] = ["atc", "halve", "highscore", "shanghai"];
+export const NEW_MODE_IDS: NewModeId[] = [
+  "atc",
+  "halve",
+  "highscore",
+  "shanghai",
+  "killer",
+  "countup",
+  "tictactoe",
+  "pressure",
+  "bullgroup",
+];
 
 export function isNewMode(mode: any): mode is NewModeId {
   return NEW_MODE_IDS.includes(mode);
@@ -18,6 +37,11 @@ export const MODE_ROUTE: Record<NewModeId, string> = {
   halve: "halve",
   highscore: "highscore",
   shanghai: "shanghai",
+  killer: "killer",
+  countup: "countup",
+  tictactoe: "tictactoe",
+  pressure: "pressure",
+  bullgroup: "bullgroup",
 };
 
 export const MODE_TITLE: Record<NewModeId, string> = {
@@ -25,6 +49,11 @@ export const MODE_TITLE: Record<NewModeId, string> = {
   halve: "Halve-It",
   highscore: "High Score",
   shanghai: "Shanghai",
+  killer: "Killer",
+  countup: "Count Up",
+  tictactoe: "Tic-Tac-Toe",
+  pressure: "Pressure Round",
+  bullgroup: "Bull Grouping",
 };
 
 /* ---------- Konfigurationen ---------- */
@@ -56,9 +85,42 @@ export interface ShanghaiConfig {
   rounds: 7 | 20;
 }
 
+export interface KillerConfig {
+  lives: 3 | 5;
+}
+
+export interface CountUpConfig {
+  end: "rounds" | "target";
+  rounds: number;
+  target: number;
+}
+
+export interface TicTacToeConfig {
+  claim: "any" | "double";
+}
+
+export interface PressureConfig {
+  rounds: 5 | 7 | 10;
+}
+
+export interface BullGroupConfig {
+  rounds: 5 | 10 | 15;
+}
+
+/** Spieleranzahl pro Modus (min/max). Nicht genannte Modi: 1 bis 8. */
+export const MODE_PLAYERS: Partial<Record<NewModeId, { min: number; max: number }>> = {
+  killer: { min: 2, max: 8 },
+  tictactoe: { min: 2, max: 2 },
+};
+
 export const DEFAULT_ATC: AtcConfig = { order: "asc", bull: false, skip: false };
 export const DEFAULT_HIGH: HighScoreConfig = { rounds: 10, scoring: "all" };
 export const DEFAULT_SHANGHAI: ShanghaiConfig = { rounds: 20 };
+export const DEFAULT_KILLER: KillerConfig = { lives: 3 };
+export const DEFAULT_COUNTUP: CountUpConfig = { end: "rounds", rounds: 8, target: 300 };
+export const DEFAULT_TTT: TicTacToeConfig = { claim: "any" };
+export const DEFAULT_PRESSURE: PressureConfig = { rounds: 7 };
+export const DEFAULT_BULLGROUP: BullGroupConfig = { rounds: 10 };
 
 /* ---------- Halve-It Ziele ---------- */
 
@@ -121,6 +183,38 @@ export const MODE_RULES: Record<NewModeId, string[]> = {
     "Single, Double und Triple derselben Zahl in einer Aufnahme ergeben ein Shanghai und gewinnen sofort.",
     "Ohne Shanghai gewinnt nach der letzten Runde die höchste Punktzahl. Es gibt eine kurze Variante mit nur 7 Runden.",
   ],
+  killer: [
+    "Jeder Spieler bekommt eine eigene Zahl. Die Zahl steht beim Spieler und bleibt das ganze Spiel gleich.",
+    "Zuerst musst du dein eigenes Double treffen, um Killer zu werden.",
+    "Als Killer nimmst du Gegnern Leben, indem du deren Double triffst. Jeder Treffer kostet ein Leben.",
+    "Wer kein Leben mehr hat, scheidet aus. Der letzte verbliebene Spieler gewinnt sofort.",
+    "Es zählen nur Doubles. Single und Triple bringen nichts.",
+  ],
+  countup: [
+    "Alle starten bei 0. Jeder Dart zählt mit seinem vollen Wert (Single, Double, Triple, Bull 25 und Bullseye 50).",
+    "Es gibt kein Checkout und kein Bust. Du sammelst einfach Punkte.",
+    "Variante Runden: Nach der gewählten Rundenzahl gewinnt die höchste Punktzahl.",
+    "Variante Ziel-Score: Das Spiel endet nach der Runde, in der jemand das Ziel erreicht. Alle haben gleich viele Aufnahmen, es gewinnt die höchste Punktzahl.",
+  ],
+  tictactoe: [
+    "Das 3x3-Feld hat neun zufällige Zahlen. Spieler 1 spielt X, Spieler 2 spielt O.",
+    "Triffst du die Zahl eines freien Feldes, gehört es dir. Besetzte Felder bleiben besetzt.",
+    "Bei der Variante „Double“ musst du das Feld mit einem Double oder Triple treffen.",
+    "Wer zuerst drei Felder in einer Reihe, Spalte oder Diagonale hat, gewinnt. Sind alle Felder besetzt oder 12 Runden vorbei, endet es unentschieden.",
+    "Dieser Modus wird mit genau 2 Spielern gespielt (ein Bot ist möglich).",
+  ],
+  pressure: [
+    "Vor jedem Dart zeigt das Spiel ein zufälliges Ziel (1 bis 20 oder Bull). Nach jedem Wurf wechselt es.",
+    "Triffst du das Ziel, bekommst du den Multiplikator als Punkte (Single 1, Double 2, Triple 3).",
+    "Triffst du mehrfach hintereinander, gibt es Serienbonus: +1 ab dem zweiten Treffer, bis maximal +3.",
+    "Ein Fehlwurf setzt die Serie zurück. Nach der letzten Runde gewinnt die höchste Punktzahl.",
+  ],
+  bullgroup: [
+    "Alle Darts gehen nur auf das Bull. Es zählen keine anderen Felder.",
+    "Außenbull (25) bringt 1 Punkt, Bullseye (50) bringt 2 Punkte.",
+    "Gespielt wird eine feste Rundenzahl mit je drei Darts. Es gewinnt die höchste Punktzahl.",
+    "Die Trefferquote wird im Spiel mit angezeigt.",
+  ],
 };
 
 /* ---------- Anzeigename für Match-Listen ---------- */
@@ -131,6 +225,11 @@ export function getModeLabel(match: any): string {
     const cfg = match?.modeConfig || {};
     if (mode === "highscore") return `High Score (${cfg.rounds ?? DEFAULT_HIGH.rounds} Runden)`;
     if (mode === "shanghai") return `Shanghai (${cfg.rounds ?? DEFAULT_SHANGHAI.rounds} Runden)`;
+    if (mode === "countup") {
+      return cfg.end === "target" ? `Count Up (Ziel ${cfg.target ?? DEFAULT_COUNTUP.target})` : `Count Up (${cfg.rounds ?? DEFAULT_COUNTUP.rounds} Runden)`;
+    }
+    if (mode === "pressure") return `Pressure Round (${cfg.rounds ?? DEFAULT_PRESSURE.rounds} Runden)`;
+    if (mode === "bullgroup") return `Bull Grouping (${cfg.rounds ?? DEFAULT_BULLGROUP.rounds} Runden)`;
     return MODE_TITLE[mode];
   }
   if (mode === "bob" || mode === "bobs27") return "Bob's 27";

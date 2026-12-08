@@ -15,13 +15,28 @@ import UserProfileModal from "@/components/UserProfileModal";
 import { supabase } from "@/lib/supabase";
 import {
   DEFAULT_ATC,
+  DEFAULT_BULLGROUP,
+  DEFAULT_COUNTUP,
   DEFAULT_HIGH,
+  DEFAULT_KILLER,
+  DEFAULT_PRESSURE,
   DEFAULT_SHANGHAI,
+  DEFAULT_TTT,
   MODE_ROUTE,
   isNewMode,
   makeHalveTargets,
 } from "@/lib/gameModes";
-import type { AtcConfig, HalveConfig, HighScoreConfig, ShanghaiConfig } from "@/lib/gameModes";
+import type {
+  AtcConfig,
+  BullGroupConfig,
+  CountUpConfig,
+  HalveConfig,
+  HighScoreConfig,
+  KillerConfig,
+  PressureConfig,
+  ShanghaiConfig,
+  TicTacToeConfig,
+} from "@/lib/gameModes";
 
 /* ------------------------------------------------------------------ */
 /*  Kleine UI-Bausteine (nur Darstellung, keine Spiellogik)            */
@@ -266,6 +281,11 @@ export default function NewGamePage() {
   const [halvePenalty, setHalvePenalty] = useState<"halve" | "minus50">("halve");
   const [highCfg, setHighCfg] = useState<HighScoreConfig>(DEFAULT_HIGH);
   const [shanghaiCfg, setShanghaiCfg] = useState<ShanghaiConfig>(DEFAULT_SHANGHAI);
+  const [killerCfg, setKillerCfg] = useState<KillerConfig>(DEFAULT_KILLER);
+  const [countCfg, setCountCfg] = useState<CountUpConfig>(DEFAULT_COUNTUP);
+  const [tttCfg, setTttCfg] = useState<TicTacToeConfig>(DEFAULT_TTT);
+  const [pressCfg, setPressCfg] = useState<PressureConfig>(DEFAULT_PRESSURE);
+  const [bullCfg, setBullCfg] = useState<BullGroupConfig>(DEFAULT_BULLGROUP);
 
   // AeroFLY State (Autoscoring)
   const [isAeroFlyEnabled, setIsAeroFlyEnabled] = useState<boolean>(false);
@@ -314,6 +334,11 @@ export default function NewGamePage() {
     { id: "halve", title: "HALVE-IT", tag: "Party", desc: "Sammle Punkte auf vorgegebene Ziele. Bei Fehlschuss halbiert sich dein Score.", active: true },
     { id: "shanghai", title: "SHANGHAI", tag: "Party", desc: "Runde für Runde ein neues Ziel. Single, Double und Triple in einer Aufnahme beendet das Spiel sofort.", active: true },
     { id: "highscore", title: "HIGH SCORE", tag: "Power", desc: "Wer erzielt in einer festen Rundenzahl die höchste Punktzahl?", active: true },
+    { id: "killer", title: "KILLER", tag: "Duell", desc: "Werde mit deinem Double zum Killer und nimm den anderen alle Leben ab. Der Letzte gewinnt.", active: true },
+    { id: "countup", title: "COUNT UP", tag: "Power", desc: "Sammle in festen Runden oder bis zum Ziel-Score so viele Punkte wie möglich.", active: true },
+    { id: "tictactoe", title: "TIC-TAC-TOE", tag: "Duell", desc: "Besetze Felder mit deinen Darts und bilde als Erster eine Dreierreihe.", active: true },
+    { id: "pressure", title: "PRESSURE ROUND", tag: "Party", desc: "Das Ziel wechselt nach jedem Dart. Triff in Serie für Bonuspunkte.", active: true },
+    { id: "bullgroup", title: "BULL GROUPING", tag: "Präzision", desc: "Alle Darts auf das Bull. Außenbull 1 Punkt, Bullseye 2 Punkte.", active: true },
   ];
 
   const handleAddPlayer = () => {
@@ -335,6 +360,14 @@ export default function NewGamePage() {
   const handleStartMatch = async () => {
     if (players.length === 0) {
       alert("Bitte füge mindestens einen Spieler oder Bot hinzu!");
+      return;
+    }
+    if (selectedMode === "killer" && players.length < 2) {
+      alert("Killer braucht mindestens 2 Spieler oder Bots.");
+      return;
+    }
+    if (selectedMode === "tictactoe" && players.length !== 2) {
+      alert("Tic-Tac-Toe wird mit genau 2 Spielern gespielt (Spieler oder Bot).");
       return;
     }
 
@@ -372,6 +405,16 @@ export default function NewGamePage() {
                 ? ({ variant: halveVariant, penalty: halvePenalty, targets: makeHalveTargets(halveVariant) } as HalveConfig)
                 : selectedMode === "highscore"
                 ? highCfg
+                : selectedMode === "killer"
+                ? killerCfg
+                : selectedMode === "countup"
+                ? countCfg
+                : selectedMode === "tictactoe"
+                ? tttCfg
+                : selectedMode === "pressure"
+                ? pressCfg
+                : selectedMode === "bullgroup"
+                ? bullCfg
                 : shanghaiCfg,
           }
         : {}),
@@ -985,6 +1028,331 @@ export default function NewGamePage() {
               </div>
 
               <PrimaryCta onClick={handleStartMatch}>High Score starten 🎯</PrimaryCta>
+            </ConfigShell>
+          )}
+        </AnimatePresence>
+
+        {/* KILLER KONFIGURATOR */}
+        <AnimatePresence>
+          {selectedMode === "killer" && (
+            <ConfigShell
+              key="killer-config"
+              title="Killer Konfigurator"
+              subtitle="Werde Killer und schalte alle Gegner aus."
+              onClose={() => setSelectedMode(null)}
+            >
+              <div className="space-y-3">
+                <SectionLabel step={1}>Leben pro Spieler</SectionLabel>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <OptionButton
+                    active={killerCfg.lives === 3}
+                    onClick={() => setKillerCfg({ lives: 3 })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">3 Leben</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      Kurzes, hartes Spiel.
+                    </div>
+                  </OptionButton>
+                  <OptionButton
+                    active={killerCfg.lives === 5}
+                    onClick={() => setKillerCfg({ lives: 5 })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">5 Leben</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      Längeres Spiel mit mehr Comebacks.
+                    </div>
+                  </OptionButton>
+                </div>
+              </div>
+
+              {/* SPIELER & BOTS */}
+              <div className="space-y-4">
+                <SectionLabel step={2}>Spieler & Bots hinzufügen (mindestens 2)</SectionLabel>
+                <PlayerPanel {...playerPanelProps} />
+              </div>
+
+              <PrimaryCta onClick={handleStartMatch}>Killer starten 🎯</PrimaryCta>
+            </ConfigShell>
+          )}
+        </AnimatePresence>
+
+        {/* COUNT UP KONFIGURATOR */}
+        <AnimatePresence>
+          {selectedMode === "countup" && (
+            <ConfigShell
+              key="countup-config"
+              title="Count Up Konfigurator"
+              subtitle="Sammle so viele Punkte wie möglich."
+              onClose={() => setSelectedMode(null)}
+            >
+              <div className="space-y-3">
+                <SectionLabel step={1}>Spielende</SectionLabel>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <OptionButton
+                    active={countCfg.end === "rounds"}
+                    onClick={() => setCountCfg({ ...countCfg, end: "rounds" })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">Feste Runden</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      Nach der gewählten Rundenzahl gewinnt die höchste Punktzahl.
+                    </div>
+                  </OptionButton>
+                  <OptionButton
+                    active={countCfg.end === "target"}
+                    onClick={() => setCountCfg({ ...countCfg, end: "target" })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">Ziel-Score</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      Endet nach der Runde, in der jemand das Ziel erreicht.
+                    </div>
+                  </OptionButton>
+                </div>
+              </div>
+              <AnimatePresence initial={false} mode="wait">
+                {countCfg.end === "rounds" ? (
+                  <motion.div key="cu-rounds" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-3">
+                    <SectionLabel step={2}>Runden</SectionLabel>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <OptionButton
+                    active={countCfg.rounds === 8}
+                    onClick={() => setCountCfg({ ...countCfg, rounds: 8 })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">8 Runden</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      24 Darts pro Spieler.
+                    </div>
+                  </OptionButton>
+                  <OptionButton
+                    active={countCfg.rounds === 10}
+                    onClick={() => setCountCfg({ ...countCfg, rounds: 10 })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">10 Runden</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      30 Darts pro Spieler.
+                    </div>
+                  </OptionButton>
+                  <OptionButton
+                    active={countCfg.rounds === 15}
+                    onClick={() => setCountCfg({ ...countCfg, rounds: 15 })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">15 Runden</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      45 Darts pro Spieler.
+                    </div>
+                  </OptionButton>
+                    </div>
+                  </motion.div>
+                ) : (
+                  <motion.div key="cu-target" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-3">
+                    <SectionLabel step={2}>Ziel-Score</SectionLabel>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <OptionButton
+                    active={countCfg.target === 300}
+                    onClick={() => setCountCfg({ ...countCfg, target: 300 })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">300 Punkte</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      Schnelle Partie.
+                    </div>
+                  </OptionButton>
+                  <OptionButton
+                    active={countCfg.target === 500}
+                    onClick={() => setCountCfg({ ...countCfg, target: 500 })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">500 Punkte</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      Mittlere Partie.
+                    </div>
+                  </OptionButton>
+                  <OptionButton
+                    active={countCfg.target === 1000}
+                    onClick={() => setCountCfg({ ...countCfg, target: 1000 })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">1000 Punkte</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      Lange Partie.
+                    </div>
+                  </OptionButton>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* SPIELER & BOTS */}
+              <div className="space-y-4">
+                <SectionLabel step={3}>Spieler & Bots hinzufügen</SectionLabel>
+                <PlayerPanel {...playerPanelProps} />
+              </div>
+
+              <PrimaryCta onClick={handleStartMatch}>Count Up starten 🎯</PrimaryCta>
+            </ConfigShell>
+          )}
+        </AnimatePresence>
+
+        {/* TIC-TAC-TOE KONFIGURATOR */}
+        <AnimatePresence>
+          {selectedMode === "tictactoe" && (
+            <ConfigShell
+              key="tictactoe-config"
+              title="Tic-Tac-Toe Konfigurator"
+              subtitle="Dreierreihe mit Dartpfeilen."
+              onClose={() => setSelectedMode(null)}
+            >
+              <div className="space-y-3">
+                <SectionLabel step={1}>Felder besetzen</SectionLabel>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <OptionButton
+                    active={tttCfg.claim === "any"}
+                    onClick={() => setTttCfg({ claim: "any" })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">Jeder Treffer</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      Jeder Treffer auf ein freies Feld besetzt es.
+                    </div>
+                  </OptionButton>
+                  <OptionButton
+                    active={tttCfg.claim === "double"}
+                    onClick={() => setTttCfg({ claim: "double" })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">Double oder Triple</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      Nur Double- und Triple-Treffer besetzen ein Feld.
+                    </div>
+                  </OptionButton>
+                </div>
+              </div>
+
+              {/* SPIELER & BOTS */}
+              <div className="space-y-4">
+                <SectionLabel step={2}>Spieler & Bots hinzufügen (genau 2)</SectionLabel>
+                <PlayerPanel {...playerPanelProps} />
+              </div>
+
+              <PrimaryCta onClick={handleStartMatch}>Tic-Tac-Toe starten 🎯</PrimaryCta>
+            </ConfigShell>
+          )}
+        </AnimatePresence>
+
+        {/* PRESSURE ROUND KONFIGURATOR */}
+        <AnimatePresence>
+          {selectedMode === "pressure" && (
+            <ConfigShell
+              key="pressure-config"
+              title="Pressure Round Konfigurator"
+              subtitle="Das Ziel wechselt nach jedem Dart."
+              onClose={() => setSelectedMode(null)}
+            >
+              <div className="space-y-3">
+                <SectionLabel step={1}>Runden</SectionLabel>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <OptionButton
+                    active={pressCfg.rounds === 5}
+                    onClick={() => setPressCfg({ rounds: 5 })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">5 Runden</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      15 Darts pro Spieler.
+                    </div>
+                  </OptionButton>
+                  <OptionButton
+                    active={pressCfg.rounds === 7}
+                    onClick={() => setPressCfg({ rounds: 7 })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">7 Runden</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      21 Darts pro Spieler.
+                    </div>
+                  </OptionButton>
+                  <OptionButton
+                    active={pressCfg.rounds === 10}
+                    onClick={() => setPressCfg({ rounds: 10 })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">10 Runden</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      30 Darts pro Spieler.
+                    </div>
+                  </OptionButton>
+                </div>
+              </div>
+
+              {/* SPIELER & BOTS */}
+              <div className="space-y-4">
+                <SectionLabel step={2}>Spieler & Bots hinzufügen</SectionLabel>
+                <PlayerPanel {...playerPanelProps} />
+              </div>
+
+              <PrimaryCta onClick={handleStartMatch}>Pressure Round starten 🎯</PrimaryCta>
+            </ConfigShell>
+          )}
+        </AnimatePresence>
+
+        {/* BULL GROUPING KONFIGURATOR */}
+        <AnimatePresence>
+          {selectedMode === "bullgroup" && (
+            <ConfigShell
+              key="bullgroup-config"
+              title="Bull Grouping Konfigurator"
+              subtitle="Alles auf das Bull."
+              onClose={() => setSelectedMode(null)}
+            >
+              <div className="space-y-3">
+                <SectionLabel step={1}>Runden</SectionLabel>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <OptionButton
+                    active={bullCfg.rounds === 5}
+                    onClick={() => setBullCfg({ rounds: 5 })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">5 Runden</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      15 Darts pro Spieler.
+                    </div>
+                  </OptionButton>
+                  <OptionButton
+                    active={bullCfg.rounds === 10}
+                    onClick={() => setBullCfg({ rounds: 10 })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">10 Runden</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      30 Darts pro Spieler.
+                    </div>
+                  </OptionButton>
+                  <OptionButton
+                    active={bullCfg.rounds === 15}
+                    onClick={() => setBullCfg({ rounds: 15 })}
+                    className="p-5 text-left"
+                  >
+                    <div className="text-base font-semibold">15 Runden</div>
+                    <div className="mt-1.5 text-sm font-normal leading-relaxed text-slate-400">
+                      45 Darts pro Spieler.
+                    </div>
+                  </OptionButton>
+                </div>
+              </div>
+
+              {/* SPIELER & BOTS */}
+              <div className="space-y-4">
+                <SectionLabel step={2}>Spieler & Bots hinzufügen</SectionLabel>
+                <PlayerPanel {...playerPanelProps} />
+              </div>
+
+              <PrimaryCta onClick={handleStartMatch}>Bull Grouping starten 🎯</PrimaryCta>
             </ConfigShell>
           )}
         </AnimatePresence>

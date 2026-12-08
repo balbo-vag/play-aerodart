@@ -5,6 +5,7 @@
 /* ------------------------------------------------------------------ */
 
 import { supabase } from "@/lib/supabase";
+import { getModeLabel, isNewMode } from "@/lib/gameModes";
 
 export const TIERS = [
   { name: "Newcomer", min: 0, max: 1000, rgb: "200,201,230", icon: "☘️" },
@@ -52,6 +53,7 @@ export function formatPlayTime(seconds: number): string {
 
 function modeLabel(m: any): string {
   const mode = String(m?.mode || m?.gameType || "x01").toLowerCase();
+  if (isNewMode(mode)) return getModeLabel(m);
   if (mode.includes("cricket")) return "Cricket";
   if (mode.includes("bob")) return "Bob's 27";
   return m?.startScore ? `X01 (${m.startScore})` : "X01";
